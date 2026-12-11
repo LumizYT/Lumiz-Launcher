@@ -53,7 +53,7 @@
                                     <StackPanel>
                                         <TextBlock Text="{Binding Title}" Foreground="{StaticResource LumizText}"
                                                    FontWeight="SemiBold" FontSize="12"/>
-                                        <TextBlock Text="{Binding Status}" Foreground="{StaticResource LumizAccent}"
+                                        <TextBlock Text="{Binding StatusLabel}" Foreground="{StaticResource LumizAccent}"
                                                    FontSize="9" Margin="0,5,0,0"/>
                                     </StackPanel>
                                 </Border>
