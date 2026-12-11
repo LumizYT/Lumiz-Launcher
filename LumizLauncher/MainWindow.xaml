@@ -1,0 +1,17 @@
+﻿<Window x:Class="LumizLauncher.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:LumizLauncher.UI.Views"
+        Title="Lumiz Launcher"
+        Height="750"
+        Width="1200"
+        MinHeight="600"
+        MinWidth="900"
+        WindowStartupLocation="CenterScreen"
+        Background="#101116">
+
+    <Grid Background="#101116">
+        <ui:MainView/>
+    </Grid>
+
+</Window>

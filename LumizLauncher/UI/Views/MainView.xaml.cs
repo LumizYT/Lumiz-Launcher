@@ -1,0 +1,893 @@
+﻿using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using LumizLauncher.Modules.GamingHub.Views;
+using LumizLauncher.Infrastructure.Windows;
+using System.Diagnostics;
+using System.Linq;
+using System.Windows.Input;
+using System.Collections.Generic;
+
+namespace LumizLauncher.UI.Views;
+
+public partial class MainView : UserControl
+{
+    private readonly ScaleTransform _panelScale = new(0.96, 0.96);
+
+    private readonly TranslateTransform _navigationOffset = new();
+
+private static readonly Duration NavigationDuration =
+    new(TimeSpan.FromMilliseconds(180));
+
+    private sealed class LauncherNotification
+{
+    public string Title { get; set; } = "";
+    public string Message { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public bool IsRead { get; set; }
+}
+
+private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+{
+    if (e.OriginalSource is not DependencyObject source)
+        return;
+
+    DependencyObject? current = source;
+
+    while (current != null)
+    {
+        if (current == GlobalSearchBox)
+            return;
+
+        current = current is Visual || current is System.Windows.Media.Media3D.Visual3D
+            ? VisualTreeHelper.GetParent(current)
+            : LogicalTreeHelper.GetParent(current);
+    }
+
+    Keyboard.ClearFocus();
+}
+
+private readonly List<LauncherNotification> _notifications = new()
+{
+    new LauncherNotification
+    {
+        Title = "Lumiz Launcher est prêt",
+        Message = "Le studio est opérationnel. Bienvenue dans ton espace Lumiz !",
+        CreatedAt = DateTime.Now,
+        IsRead = false
+    }
+};
+
+    private static readonly Duration PanelDuration =
+        new(TimeSpan.FromMilliseconds(190));
+
+    public MainView()
+    {
+        InitializeComponent();
+        ModuleContent.RenderTransform = _navigationOffset;
+        ModuleContent.RenderTransform = _navigationOffset;
+
+        ContextPanel.RenderTransformOrigin = new Point(1, 0);
+        ContextPanel.RenderTransform = _panelScale;
+
+        ShowGamingHub();
+        UpdateNotificationBadge();
+    }
+
+    private void GamingHub_Click(object sender, RoutedEventArgs e)
+    {
+        ShowGamingHub();
+        ClosePanel();
+    }
+
+    private void NavigateTo(UserControl newContent)
+{
+    if (ModuleContent.Content is not null)
+    {
+        var fadeOut = new DoubleAnimation(1, 0,
+            TimeSpan.FromMilliseconds(90));
+
+        fadeOut.EasingFunction = new CubicEase
+        {
+            EasingMode = EasingMode.EaseIn
+        };
+
+        fadeOut.Completed += (_, _) =>
+        {
+            ModuleContent.Content = newContent;
+            ModuleContent.Opacity = 0;
+            _navigationOffset.Y = 10;
+
+            var fadeIn = new DoubleAnimation(0, 1, NavigationDuration);
+            var slideIn = new DoubleAnimation(10, 0, NavigationDuration);
+
+            fadeIn.EasingFunction = new CubicEase
+            {
+                EasingMode = EasingMode.EaseOut
+            };
+
+            slideIn.EasingFunction = new CubicEase
+            {
+                EasingMode = EasingMode.EaseOut
+            };
+
+            ModuleContent.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+            _navigationOffset.BeginAnimation(TranslateTransform.YProperty, slideIn);
+        };
+
+        ModuleContent.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+    }
+    else
+    {
+        ModuleContent.Content = newContent;
+    }
+}
+
+private void ShowGamingHub()
+{
+    NavigateTo(new GamingHubView());
+}
+
+    private void GlobalSearchBox_TextChanged(
+        object sender, TextChangedEventArgs e)
+    {
+        SearchPlaceholder.Visibility =
+            string.IsNullOrEmpty(GlobalSearchBox.Text)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+    }
+
+    private Brush ThemeBrush(string key)
+    {
+        return (Brush)FindResource(key);
+    }
+
+    private TextBlock CreateText(
+        string text,
+        double size,
+        Brush color,
+        FontWeight weight)
+    {
+        return new TextBlock
+        {
+            Text = text,
+            FontSize = size,
+            Foreground = color,
+            FontWeight = weight,
+            TextWrapping = TextWrapping.Wrap
+        };
+    }
+private void UpdateNotificationBadge()
+{
+    int unreadCount = _notifications.Count(n => !n.IsRead);
+
+    if (unreadCount > 0)
+    {
+        NotificationBadgeText.Text =
+            unreadCount > 99 ? "99+" : unreadCount.ToString();
+
+        NotificationBadge.Visibility = Visibility.Visible;
+    }
+    else
+    {
+        NotificationBadge.Visibility = Visibility.Collapsed;
+    }
+}
+
+    private UIElement BuildNotificationsContent()
+    {
+        UpdateNotificationBadge();
+        var container = new StackPanel();
+
+        // En-tête de la section
+        // En-tête de la section
+var header = new Grid
+{
+    Margin = new Thickness(0, 0, 0, 17)
+};
+
+header.ColumnDefinitions.Add(
+    new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+header.ColumnDefinitions.Add(
+    new ColumnDefinition { Width = GridLength.Auto });
+
+header.ColumnDefinitions.Add(
+    new ColumnDefinition { Width = GridLength.Auto });
+
+var recentTitle = CreateText(
+    "RÉCENTES",
+    10,
+    ThemeBrush("LumizSecondaryText"),
+    FontWeights.Bold);
+
+recentTitle.VerticalAlignment = VerticalAlignment.Center;
+
+var counter = new Border
+{
+    Background = new SolidColorBrush(Color.FromRgb(41, 37, 31)),
+    BorderBrush = new SolidColorBrush(Color.FromRgb(105, 80, 45)),
+    BorderThickness = new Thickness(1),
+    CornerRadius = new CornerRadius(7),
+    Padding = new Thickness(9, 5, 9, 5),
+    Child = CreateText(
+     $"{_notifications.FindAll(n => !n.IsRead).Count} NON LUES",
+        9,
+        ThemeBrush("LumizAccentLight"),
+        FontWeights.Bold)
+};
+
+var clearButton = new Button
+{
+    Content = "Tout effacer",
+    Background = Brushes.Transparent,
+    Foreground = ThemeBrush("LumizAccent"),
+    BorderThickness = new Thickness(0),
+    FontSize = 10,
+    Cursor = System.Windows.Input.Cursors.Hand,
+    Padding = new Thickness(8, 5, 8, 5),
+    Margin = new Thickness(8, 0, 0, 0)
+};
+
+clearButton.Click += (_, _) =>
+{
+    _notifications.Clear();
+    ContextPanelContent.Content = BuildNotificationsContent();
+};
+
+Grid.SetColumn(recentTitle, 0);
+Grid.SetColumn(counter, 1);
+Grid.SetColumn(clearButton, 2);
+
+header.Children.Add(recentTitle);
+header.Children.Add(counter);
+header.Children.Add(clearButton);
+
+container.Children.Add(header);
+
+if (_notifications.Count > 0)
+{
+    foreach (var notification in _notifications)
+    {
+        var notificationCard = new Border
+        {
+            Background = ThemeBrush("LumizCard"),
+            BorderBrush = ThemeBrush("LumizBorder"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(11),
+            Padding = new Thickness(12),
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+
+        var content = new StackPanel();
+
+        content.Children.Add(CreateText(
+            notification.Title,
+            12,
+            ThemeBrush("LumizText"),
+            FontWeights.SemiBold));
+
+        var message = CreateText(
+            notification.Message,
+            10,
+            ThemeBrush("LumizSecondaryText"),
+            FontWeights.Normal);
+
+        message.Margin = new Thickness(0, 5, 0, 0);
+        content.Children.Add(message);
+
+        content.Children.Add(CreateText(
+            notification.CreatedAt.ToString("dd/MM/yyyy HH:mm"),
+            9,
+            ThemeBrush("LumizSecondaryText"),
+            FontWeights.Normal));
+
+if (!notification.IsRead)
+{
+    var readButton = new Button
+    {
+        Content = "Marquer comme lu",
+        Background = Brushes.Transparent,
+        Foreground = ThemeBrush("LumizAccent"),
+        BorderThickness = new Thickness(0),
+        FontSize = 10,
+        Cursor = System.Windows.Input.Cursors.Hand,
+        HorizontalAlignment = HorizontalAlignment.Left,
+        Padding = new Thickness(0, 7, 0, 0)
+    };
+
+    readButton.Click += (_, _) =>
+    {
+        notification.IsRead = true;
+        ContextPanelContent.Content = BuildNotificationsContent();
+    };
+
+    content.Children.Add(readButton);
+}
+
+        notificationCard.Child = content;
+        container.Children.Add(notificationCard);
+    }
+}
+
+        // Carte d'état vide
+        if (_notifications.Count == 0)
+{
+        var emptyCard = new Border
+        {
+            Background = ThemeBrush("LumizCard"),
+            BorderBrush = ThemeBrush("LumizBorder"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(13),
+            Padding = new Thickness(15),
+            Margin = new Thickness(0, 0, 0, 16)
+        };
+
+        var emptyContent = new StackPanel
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 13, 0, 13)
+        };
+
+        var icon = new Border
+        {
+            Width = 48,
+            Height = 48,
+            CornerRadius = new CornerRadius(15),
+            Background = new SolidColorBrush(
+                Color.FromRgb(41, 37, 27)),
+            BorderBrush = new SolidColorBrush(
+                Color.FromRgb(105, 80, 45)),
+            BorderThickness = new Thickness(1),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = "♧",
+                FontSize = 25,
+                Foreground = ThemeBrush("LumizAccent"),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        };
+
+        emptyContent.Children.Add(icon);
+
+        var emptyTitle = CreateText(
+            "Tout est tranquille",
+            14,
+            ThemeBrush("LumizText"),
+            FontWeights.SemiBold);
+
+        emptyTitle.HorizontalAlignment = HorizontalAlignment.Center;
+        emptyTitle.Margin = new Thickness(0, 15, 0, 6);
+
+        emptyContent.Children.Add(emptyTitle);
+
+        var emptyDescription = CreateText(
+            "Tu n'as aucune notification pour le moment.",
+            11,
+            ThemeBrush("LumizSecondaryText"),
+            FontWeights.Normal);
+
+        emptyDescription.TextAlignment = TextAlignment.Center;
+
+        emptyContent.Children.Add(emptyDescription);
+
+        emptyCard.Child = emptyContent;
+        container.Children.Add(emptyCard);}
+
+        // Pied de panneau
+        var footer = CreateText(
+            "Les notifications de tes modules apparaîtront ici.",
+            10,
+            ThemeBrush("LumizSecondaryText"),
+            FontWeights.Normal);
+
+        footer.TextAlignment = TextAlignment.Center;
+        container.Children.Add(footer);
+
+        return container;
+    }
+
+   private void OpenPanel(string title, string description)
+{
+    if (ContextPanel.Visibility == Visibility.Visible &&
+        ContextPanelTitle.Text == title)
+    {
+        ClosePanel();
+        return;
+    }
+
+    StopPanelAnimations();
+
+        ContextPanelTitle.Text = title;
+
+        if (title == "Notifications")
+        {
+            ContextPanelContent.Content = BuildNotificationsContent();
+        }
+        else
+        {
+            ContextPanelContent.Content = new TextBlock
+            {
+                Text = description,
+                Foreground = ThemeBrush("LumizSecondaryText"),
+                FontSize = 13,
+                TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Top
+            };
+        }
+
+        ContextPanel.Visibility = Visibility.Visible;
+        ContextPanel.Opacity = 0;
+
+        _panelScale.ScaleX = 0.96;
+        _panelScale.ScaleY = 0.96;
+
+        var easing = new CubicEase
+        {
+            EasingMode = EasingMode.EaseOut
+        };
+
+        var fadeIn = new DoubleAnimation(0, 1, PanelDuration)
+        {
+            EasingFunction = easing
+        };
+
+        var scaleX = new DoubleAnimation(0.96, 1, PanelDuration)
+        {
+            EasingFunction = easing
+        };
+
+        var scaleY = new DoubleAnimation(0.96, 1, PanelDuration)
+        {
+            EasingFunction = easing
+        };
+
+        ContextPanel.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+        _panelScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleX);
+        _panelScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleY);
+    }
+
+    private void StopPanelAnimations()
+    {
+        ContextPanel.BeginAnimation(UIElement.OpacityProperty, null);
+        _panelScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        _panelScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+    }
+
+    private void ClosePanel()
+    {
+        if (ContextPanel.Visibility != Visibility.Visible)
+            return;
+
+        StopPanelAnimations();
+
+        ContextPanel.Opacity = 1;
+        _panelScale.ScaleX = 1;
+        _panelScale.ScaleY = 1;
+
+        var easing = new CubicEase
+        {
+            EasingMode = EasingMode.EaseIn
+        };
+
+        var fadeOut = new DoubleAnimation(1, 0, PanelDuration)
+        {
+            EasingFunction = easing
+        };
+
+        fadeOut.Completed += (_, _) =>
+        {
+            ContextPanel.Visibility = Visibility.Collapsed;
+            ContextPanel.Opacity = 1;
+            _panelScale.ScaleX = 1;
+            _panelScale.ScaleY = 1;
+        };
+
+        var scaleX = new DoubleAnimation(1, 0.96, PanelDuration)
+        {
+            EasingFunction = easing
+        };
+
+        var scaleY = new DoubleAnimation(1, 0.96, PanelDuration)
+        {
+            EasingFunction = easing
+        };
+
+        ContextPanel.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+        _panelScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleX);
+        _panelScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleY);
+    }
+
+    private void ClosePanel_Click(object sender, RoutedEventArgs e)
+    {
+        ClosePanel();
+    }
+
+    private void Notifications_Click(object sender, RoutedEventArgs e)
+{
+    if (ContextPanel.Visibility == Visibility.Visible &&
+        ContextPanelTitle.Text == "Notifications")
+    {
+        ClosePanel();
+        return;
+    }
+
+    OpenPanel("Notifications", "");
+}
+
+    private void PCStatus_Click(object sender, RoutedEventArgs e)
+{
+    var pc = PCStatusService.GetSnapshot();
+    var container = new StackPanel();
+
+    void AddInfo(string title, string value)
+    {
+        var card = new Border
+        {
+            Background = ThemeBrush("LumizCard"),
+            BorderBrush = ThemeBrush("LumizBorder"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(12),
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+
+        var content = new StackPanel();
+
+        content.Children.Add(CreateText(
+            title.ToUpper(),
+            9,
+            ThemeBrush("LumizSecondaryText"),
+            FontWeights.Bold));
+
+        var valueText = CreateText(
+            value,
+            13,
+            ThemeBrush("LumizText"),
+            FontWeights.SemiBold);
+
+        valueText.Margin = new Thickness(0, 5, 0, 0);
+        content.Children.Add(valueText);
+
+        card.Child = content;
+        container.Children.Add(card);
+    }
+
+    AddInfo("Processeur", pc.Processor);
+    AddInfo("Carte graphique", pc.GraphicsCard);
+
+    AddInfo(
+        "Mémoire vive",
+        $"{pc.UsedMemoryGb} Go utilisés / {pc.TotalMemoryGb} Go ({pc.MemoryUsagePercent} %)");
+
+       AddInfo(
+        "Stockage système",
+        $"{pc.FreeStorageGb} Go libres / {pc.TotalStorageGb} Go");
+
+    OpenPanel("État du PC", "");
+
+ContextPanelContent.Content = new ScrollViewer
+{
+    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+    Content = container,
+    Style = (Style)FindResource("LumizScrollViewerStyle")
+};
+  }
+   
+
+private void QuickActions_Click(object sender, RoutedEventArgs e)
+{
+    var container = new StackPanel();
+
+    var heading = CreateText(
+        "RACCOURCIS SYSTÈME",
+        10,
+        ThemeBrush("LumizSecondaryText"),
+        FontWeights.Bold);
+
+    heading.Margin = new Thickness(2, 0, 0, 12);
+
+    var grid = new Grid();
+
+    grid.ColumnDefinitions.Add(
+        new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+    grid.ColumnDefinitions.Add(
+        new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+    for (int i = 0; i < 3; i++)
+    {
+        grid.RowDefinitions.Add(
+            new RowDefinition { Height = GridLength.Auto });
+    }
+
+    Border CreateTile(
+        string icon,
+        string title,
+        string description,
+        Action action)
+    {
+        var card = new Border
+        {
+            Background = ThemeBrush("LumizCard"),
+            BorderBrush = ThemeBrush("LumizBorder"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(13),
+            Padding = new Thickness(10),
+            Margin = new Thickness(4),
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+
+        var content = new StackPanel();
+
+        var iconBox = new Border
+        {
+            Width = 32,
+            Height = 32,
+            CornerRadius = new CornerRadius(9),
+            Background = new SolidColorBrush(
+                Color.FromRgb(48, 42, 31)),
+            BorderBrush = ThemeBrush("LumizAccentDark"),
+            BorderThickness = new Thickness(1),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Child = new TextBlock
+            {
+                Text = icon,
+                FontSize = 16,
+                Foreground = ThemeBrush("LumizAccent"),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        };
+
+        content.Children.Add(iconBox);
+
+        var titleText = CreateText(
+            title,
+            11,
+            ThemeBrush("LumizText"),
+            FontWeights.SemiBold);
+
+        titleText.Margin = new Thickness(0, 9, 0, 3);
+        content.Children.Add(titleText);
+
+        content.Children.Add(CreateText(
+            description,
+            9,
+            ThemeBrush("LumizSecondaryText"),
+            FontWeights.Normal));
+
+        card.Child = content;
+
+        card.MouseEnter += (_, _) =>
+        {
+            card.Background = ThemeBrush("LumizHover");
+            card.BorderBrush = ThemeBrush("LumizAccentDark");
+        };
+
+        card.MouseLeave += (_, _) =>
+        {
+            card.Background = ThemeBrush("LumizCard");
+            card.BorderBrush = ThemeBrush("LumizBorder");
+        };
+
+        card.MouseLeftButtonUp += (_, _) => action();
+
+        return card;
+    }
+
+    void AddTile(
+        int column,
+        int row,
+        string icon,
+        string title,
+        string description,
+        Action action)
+    {
+        var tile = CreateTile(icon, title, description, action);
+
+        Grid.SetColumn(tile, column);
+        Grid.SetRow(tile, row);
+
+        grid.Children.Add(tile);
+    }
+
+    // Ligne 1
+    AddTile(0, 0, "▥", "Gestionnaire des tâches",
+        "Processus et performances",
+        () => Process.Start(new ProcessStartInfo("taskmgr.exe")
+        {
+            UseShellExecute = true
+        }));
+
+    AddTile(1, 0, "⚙", "Paramètres",
+        "Configuration Windows",
+        () => Process.Start(new ProcessStartInfo("ms-settings:")
+        {
+            UseShellExecute = true
+        }));
+
+    // Ligne 2
+    AddTile(0, 1, "▰", "Explorateur",
+        "Tes fichiers et dossiers",
+        () => Process.Start(new ProcessStartInfo("explorer.exe")
+        {
+            UseShellExecute = true
+        }));
+
+    AddTile(1, 1, "↓", "Téléchargements",
+        "Accès à tes téléchargements",
+        () => Process.Start(new ProcessStartInfo(
+            "explorer.exe", "shell:Downloads")
+        {
+            UseShellExecute = true
+        }));
+
+    // Ligne 3
+    AddTile(0, 2, "▣", "Affichage",
+        "Résolution et écran",
+        () => Process.Start(new ProcessStartInfo("ms-settings:display")
+        {
+            UseShellExecute = true
+        }));
+
+    AddTile(1, 2, "♫", "Audio",
+        "Paramètres sonores",
+        () => Process.Start(new ProcessStartInfo("ms-settings:sound")
+        {
+            UseShellExecute = true
+        }));
+
+var panelLayout = new Grid();
+
+panelLayout.RowDefinitions.Add(
+    new RowDefinition { Height = GridLength.Auto });
+
+panelLayout.RowDefinitions.Add(
+    new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+Grid.SetRow(heading, 0);
+
+panelLayout.Children.Add(heading);
+
+var scrollViewer = new ScrollViewer
+{
+    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+    Content = grid,
+    Style = (Style)FindResource("LumizScrollViewerStyle")
+};
+
+Grid.SetRow(scrollViewer, 1);
+container.Children.Remove(heading);
+panelLayout.Children.Add(scrollViewer);
+
+OpenPanel("Actions rapides", "");
+ContextPanelContent.Content = panelLayout;
+}
+
+private UIElement BuildProfileContent()
+{
+    var container = new StackPanel();
+
+    // IDENTITÉ DU STUDIO
+    var identityCard = new Border
+    {
+        Background = ThemeBrush("LumizCard"),
+        BorderBrush = ThemeBrush("LumizBorder"),
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(14),
+        Padding = new Thickness(15),
+        Margin = new Thickness(0, 0, 0, 14)
+    };
+
+    var identity = new StackPanel();
+
+    var logo = new Border
+    {
+        Width = 54,
+        Height = 54,
+        CornerRadius = new CornerRadius(16),
+        Background = ThemeBrush("LumizSurface"),
+        BorderBrush = ThemeBrush("LumizAccentDark"),
+        BorderThickness = new Thickness(1),
+        HorizontalAlignment = HorizontalAlignment.Left,
+        Child = new TextBlock
+        {
+            Text = "L",
+            FontSize = 28,
+            FontWeight = FontWeights.Bold,
+            Foreground = ThemeBrush("LumizAccent"),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        }
+    };
+
+    identity.Children.Add(logo);
+
+    var studioName = CreateText(
+        "LABORATOIRE LUMIZ",
+        14,
+        ThemeBrush("LumizText"),
+        FontWeights.Bold);
+
+    studioName.Margin = new Thickness(0, 12, 0, 4);
+    identity.Children.Add(studioName);
+
+    identity.Children.Add(CreateText(
+        "Studio de développement",
+        11,
+        ThemeBrush("LumizSecondaryText"),
+        FontWeights.Normal));
+
+    identityCard.Child = identity;
+    container.Children.Add(identityCard);
+
+    // INFORMATIONS APPLICATION
+    var appCard = new Border
+    {
+        Background = ThemeBrush("LumizCard"),
+        BorderBrush = ThemeBrush("LumizBorder"),
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(14),
+        Padding = new Thickness(15),
+        Margin = new Thickness(0, 0, 0, 14)
+    };
+
+    var appInfo = new StackPanel();
+
+    appInfo.Children.Add(CreateText(
+        "LUMIZ LAUNCHER",
+        10,
+        ThemeBrush("LumizAccent"),
+        FontWeights.Bold));
+
+    appInfo.Children.Add(CreateText(
+        "Version de développement",
+        12,
+        ThemeBrush("LumizText"),
+        FontWeights.SemiBold));
+
+    appInfo.Children.Add(CreateText(
+        "Votre espace de travail signé Laboratoire Lumiz.",
+        10,
+        ThemeBrush("LumizSecondaryText"),
+        FontWeights.Normal));
+
+    appCard.Child = appInfo;
+    container.Children.Add(appCard);
+
+    // BOUTON PARAMÈTRES
+    var settingsButton = new Button
+    {
+        Content = "⚙   Ouvrir les paramètres     ›",
+        Style = (Style)FindResource("LumizButtonStyle"),
+        HorizontalContentAlignment = HorizontalAlignment.Left,
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        Margin = new Thickness(0, 2, 0, 0)
+    };
+
+
+     settingsButton.Click += (_, _) =>
+{
+    ClosePanel();
+    NavigateTo(new LumizLauncher.UI.Settings.SettingsView());
+};
+
+    container.Children.Add(settingsButton);
+
+    return container;
+}
+
+private void Profile_Click(object sender, RoutedEventArgs e)
+{
+    OpenPanel("Profil", "");
+
+    ContextPanelContent.Content = BuildProfileContent();
+}
+}

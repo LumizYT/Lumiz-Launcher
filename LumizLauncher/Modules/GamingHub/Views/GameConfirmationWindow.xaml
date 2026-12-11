@@ -1,0 +1,111 @@
+
+<Window x:Class="LumizLauncher.Modules.GamingHub.Views.GameConfirmationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Lumiz Intelligence"
+        Height="430"
+        Width="480"
+        MinHeight="430"
+        MinWidth="480"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize"
+        Background="#101116"
+        Foreground="White"
+        ShowInTaskbar="True">
+
+    <Grid Margin="28">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="LABORATOIRE LUMIZ"
+                       Foreground="#D9B978"
+                       FontSize="12"
+                       FontWeight="Bold"/>
+
+            <TextBlock Text="Lumiz Intelligence"
+                       FontSize="25"
+                       FontWeight="SemiBold"
+                       Margin="0,10,0,4"/>
+
+            <TextBlock Text="Un élément nécessite ta confirmation."
+                       Foreground="#A5A5AE"
+                       FontSize="13"/>
+        </StackPanel>
+
+        <Border Grid.Row="1"
+                Background="#202127"
+                BorderBrush="#383941"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="18"
+                Margin="0,25,0,20">
+
+            <StackPanel>
+                <TextBlock Text="ÉLÉMENT DÉTECTÉ"
+                           Foreground="#D9B978"
+                           FontSize="10"
+                           FontWeight="Bold"/>
+
+                <TextBlock x:Name="GameNameText"
+                           Text="Nom du jeu"
+                           FontSize="21"
+                           FontWeight="SemiBold"
+                           Margin="0,9,0,5"
+                           TextWrapping="Wrap"/>
+
+                <TextBlock x:Name="PlatformText"
+                           Text="Plateforme"
+                           Foreground="#A5A5AE"
+                           FontSize="12"/>
+
+                <Separator Background="#383941"
+                           Margin="0,15,0,12"/>
+
+                <TextBlock Text="Pourquoi Lumiz hésite ?"
+                           FontWeight="SemiBold"
+                           FontSize="12"/>
+
+                <TextBlock x:Name="ReasonText"
+                           Text="Exécutable détecté, nature à confirmer."
+                           Foreground="#A5A5AE"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           Margin="0,6,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Grid.Row="3">
+            <Button x:Name="AddButton"
+                    Content="Ajouter à ma bibliothèque"
+                    Height="42"
+                    Background="#D9B978"
+                    Foreground="#171717"
+                    FontWeight="Bold"
+                    BorderThickness="0"
+                    Cursor="Hand"
+                    Margin="0,0,0,9"/>
+
+            <Button x:Name="IgnoreButton"
+                    Content="Ignorer"
+                    Height="38"
+                    Background="#292A31"
+                    Foreground="White"
+                    BorderThickness="0"
+                    Cursor="Hand"
+                    Margin="0,0,0,9"/>
+
+            <Button x:Name="LaterButton"
+                    Content="Me demander plus tard"
+                    Height="38"
+                    Background="Transparent"
+                    Foreground="#B5B5BE"
+                    BorderBrush="#454650"
+                    Cursor="Hand"/>
+        </StackPanel>
+    </Grid>
+</Window>

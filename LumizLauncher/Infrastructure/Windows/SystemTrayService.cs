@@ -1,0 +1,90 @@
+
+using System.Drawing;
+using System.Windows;
+using Forms = System.Windows.Forms;
+
+namespace LumizLauncher.Infrastructure.Windows;
+
+public class SystemTrayService : IDisposable
+{
+    private readonly Forms.NotifyIcon _notifyIcon;
+    private readonly Icon _applicationIcon;
+
+    public SystemTrayService()
+    {
+        _applicationIcon = LoadApplicationIcon();
+
+        _notifyIcon = new Forms.NotifyIcon
+        {
+            Text = "Lumiz Launcher",
+            Icon = _applicationIcon,
+            Visible = true,
+            ContextMenuStrip = CreateContextMenu()
+        };
+
+        _notifyIcon.DoubleClick += (_, _) => ShowMainWindow();
+    }
+
+    private Forms.ContextMenuStrip CreateContextMenu()
+    {
+        var menu = new Forms.ContextMenuStrip();
+
+        menu.Items.Add("Ouvrir Lumiz Launcher", null, (_, _) =>
+        {
+            ShowMainWindow();
+        });
+
+        menu.Items.Add(new Forms.ToolStripSeparator());
+
+        menu.Items.Add("Quitter Lumiz Launcher", null, (_, _) =>
+        {
+            ((App)Application.Current).ExitApplication();
+        });
+
+        return menu;
+    }
+
+    private static Icon LoadApplicationIcon()
+    {
+        var exePath = Environment.ProcessPath;
+
+        if (!string.IsNullOrWhiteSpace(exePath))
+        {
+            var icon = Icon.ExtractAssociatedIcon(exePath);
+
+            if (icon is not null)
+                return icon;
+        }
+
+        return (Icon)SystemIcons.Application.Clone();
+    }
+
+    public void ShowMainWindow()
+    {
+        var window = Application.Current.MainWindow;
+
+        if (window == null)
+            return;
+
+        window.Show();
+        window.WindowState = WindowState.Normal;
+        window.Activate();
+    }
+
+
+public void ShowNotification(string title, string message)
+{
+    _notifyIcon.BalloonTipTitle = title;
+    _notifyIcon.BalloonTipText = message;
+    _notifyIcon.BalloonTipIcon = Forms.ToolTipIcon.Info;
+
+    _notifyIcon.ShowBalloonTip(5000);
+}
+
+    public void Dispose()
+    {
+        _notifyIcon.Visible = false;
+        _notifyIcon.Dispose();
+        _applicationIcon.Dispose();
+    }
+}
