@@ -48,8 +48,11 @@ public partial class SystemCleanerView : UserControl
         try
         {
             var result = _service.Clean();
+            _preview = _service.Preview();
+            PreviewCountText.Text = $"{_preview.Count:N0} fichier(s) ancien(s) restant(s)";
+            PreviewSizeText.Text = $"{FormatBytes(_preview.Bytes)} potentiellement récupérables.";
+            CleanButton.IsEnabled = _preview.Count > 0;
             StatusText.Text = $"Nettoyage terminé : {result.Deleted} fichier(s) supprimé(s), {result.Skipped} ignoré(s), {FormatBytes(result.BytesFreed)} récupérés.";
-            Scan_Click(sender, e);
         }
         catch (Exception ex)
         {
