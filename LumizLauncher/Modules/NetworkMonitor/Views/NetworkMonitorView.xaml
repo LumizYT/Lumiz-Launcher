@@ -1,0 +1,86 @@
+﻿<UserControl x:Class="LumizLauncher.Modules.NetworkMonitor.Views.NetworkMonitorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Background="{StaticResource LumizBackground}" Margin="30,26,30,30">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <StackPanel Margin="0,0,0,22">
+            <TextBlock Text="LUMIZ / SYSTEM" Foreground="{StaticResource LumizAccent}"
+                       FontSize="10" FontWeight="Bold"/>
+            <TextBlock Text="Network Monitor" Foreground="{StaticResource LumizText}"
+                       FontSize="30" FontWeight="Bold" Margin="0,7,0,0"/>
+            <TextBlock Text="État des interfaces réseau et débit local en temps réel."
+                       Foreground="{StaticResource LumizSecondaryText}"
+                       FontSize="13" Margin="0,7,0,0"/>
+        </StackPanel>
+        <Border Grid.Row="1" Background="{StaticResource LumizSurface}" BorderBrush="{StaticResource LumizBorder}"
+                BorderThickness="1" CornerRadius="12" Padding="13" Margin="0,0,0,16">
+            <DockPanel>
+                <TextBlock Text="INTERFACES RÉSEAU" Foreground="{StaticResource LumizAccent}"
+                           FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
+                <TextBlock x:Name="RefreshStatusText" DockPanel.Dock="Right"
+                           Text="Actualisation chaque seconde"
+                           Foreground="{StaticResource LumizSecondaryText}" FontSize="10"/>
+            </DockPanel>
+        </Border>
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <ItemsControl x:Name="AdaptersList">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="{StaticResource LumizSurface}" BorderBrush="{StaticResource LumizBorder}"
+                                BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,0,0,12">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource LumizText}"
+                                                   FontSize="15" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding Description}" Foreground="{StaticResource LumizSecondaryText}"
+                                                   FontSize="10" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Background="#29251F" BorderBrush="{StaticResource LumizAccentDark}"
+                                            BorderThickness="1" CornerRadius="7" Padding="9,5">
+                                        <TextBlock Text="{Binding Status}" Foreground="{StaticResource LumizAccentLight}"
+                                                   FontSize="9" FontWeight="Bold"/>
+                                    </Border>
+                                </Grid>
+                                <Grid Grid.Row="1" Margin="0,15,0,13">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="ADRESSE IPv4" Foreground="{StaticResource LumizSecondaryText}" FontSize="9"/>
+                                        <TextBlock Text="{Binding IPv4}" Foreground="{StaticResource LumizText}" FontSize="12" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="TÉLÉCHARGEMENT" Foreground="{StaticResource LumizSecondaryText}" FontSize="9"/>
+                                        <TextBlock Text="{Binding DownloadMbps, StringFormat={}{0:F2} Mb/s}" Foreground="{StaticResource LumizText}" FontSize="12" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="ENVOI" Foreground="{StaticResource LumizSecondaryText}" FontSize="9"/>
+                                        <TextBlock Text="{Binding UploadMbps, StringFormat={}{0:F2} Mb/s}" Foreground="{StaticResource LumizText}" FontSize="12" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Grid.Row="2" Text="{Binding AdapterType}"
+                                           Foreground="{StaticResource LumizSecondaryText}" FontSize="9"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

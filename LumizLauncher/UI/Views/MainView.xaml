@@ -170,6 +170,10 @@
                             Content="◉    Game Tracker"
                             Click="GameTracker_Click"/>
 
+                    <Button Style="{StaticResource SidebarButton}"
+                            Content="⌁    Network Monitor"
+                            Click="NetworkMonitor_Click"/>
+
                 </StackPanel>
 
                 <!-- FUTURS MODULES -->
