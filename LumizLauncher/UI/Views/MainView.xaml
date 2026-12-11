@@ -178,6 +178,10 @@
                             Content="▣    Backup Manager"
                             Click="BackupManager_Click"/>
 
+                    <Button Style="{StaticResource SidebarButton}"
+                            Content="⚙    Toolbox"
+                            Click="Toolbox_Click"/>
+
                 </StackPanel>
 
                 <!-- FUTURS MODULES -->
