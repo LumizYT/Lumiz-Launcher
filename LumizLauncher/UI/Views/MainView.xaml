@@ -162,6 +162,10 @@
                             Content="✎    Notes"
                             Click="Notes_Click"/>
 
+                    <Button Style="{StaticResource SidebarButton}"
+                            Content="▰    File Manager"
+                            Click="FileManager_Click"/>
+
                 </StackPanel>
 
                 <!-- FUTURS MODULES -->
