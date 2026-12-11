@@ -1,0 +1,85 @@
+﻿<UserControl x:Class="LumizLauncher.Modules.BackupManager.Views.BackupManagerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Background="{StaticResource LumizBackground}" Margin="30,26,30,30">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <StackPanel Margin="0,0,0,22">
+            <TextBlock Text="LUMIZ / SYSTEM" Foreground="{StaticResource LumizAccent}"
+                       FontSize="10" FontWeight="Bold"/>
+            <TextBlock Text="Backup Manager" Foreground="{StaticResource LumizText}"
+                       FontSize="30" FontWeight="Bold" Margin="0,7,0,0"/>
+            <TextBlock Text="Protège les données locales de tes modules avec des archives ZIP vérifiées."
+                       Foreground="{StaticResource LumizSecondaryText}"
+                       FontSize="13" Margin="0,7,0,0"/>
+        </StackPanel>
+        <Border Grid.Row="1" Background="{StaticResource LumizSurface}" BorderBrush="{StaticResource LumizBorder}"
+                BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,0,0,18">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="SAUVEGARDE LOCALE" Foreground="{StaticResource LumizAccent}"
+                               FontSize="10" FontWeight="Bold"/>
+                    <TextBlock Text="Gaming Hub · Project Manager · Notes · Game Tracker"
+                               Foreground="{StaticResource LumizText}" FontSize="12" Margin="0,7,0,4"/>
+                    <TextBlock x:Name="BackupLocationText" Foreground="{StaticResource LumizSecondaryText}"
+                               FontSize="10" TextWrapping="Wrap"/>
+                </StackPanel>
+                <Button Grid.Column="1" Content="Créer une sauvegarde"
+                        Click="CreateBackup_Click" VerticalAlignment="Center"
+                        Background="{StaticResource LumizAccentDark}" Foreground="{StaticResource LumizText}"
+                        BorderThickness="0" Padding="16,11"/>
+            </Grid>
+        </Border>
+        <Border Grid.Row="2" Background="{StaticResource LumizSurface}" BorderBrush="{StaticResource LumizBorder}"
+                BorderThickness="1" CornerRadius="14" Padding="17">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <DockPanel>
+                    <TextBlock Text="SAUVEGARDES DISPONIBLES" Foreground="{StaticResource LumizAccent}"
+                               FontSize="10" FontWeight="Bold"/>
+                    <Button DockPanel.Dock="Right" Content="Actualiser" Click="Refresh_Click"
+                            Background="{StaticResource LumizCard}" Foreground="{StaticResource LumizSecondaryText}"
+                            BorderBrush="{StaticResource LumizBorder}" Padding="9,5"/>
+                </DockPanel>
+                <ListBox x:Name="BackupsList" Grid.Row="1" Margin="0,13,0,13"
+                         Background="Transparent" BorderThickness="0">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{StaticResource LumizCard}" BorderBrush="{StaticResource LumizBorder}"
+                                    BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource LumizText}"
+                                                   FontWeight="SemiBold" FontSize="12"/>
+                                        <TextBlock Text="{Binding LastWriteTime, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}"
+                                                   Foreground="{StaticResource LumizSecondaryText}" FontSize="9" Margin="0,5,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="{Binding Length, StringFormat='{}{0:N0} octets'}"
+                                               Foreground="{StaticResource LumizSecondaryText}" FontSize="10"
+                                               VerticalAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock x:Name="StatusText" Grid.Row="2" Foreground="{StaticResource LumizSecondaryText}"
+                           FontSize="10" Text="Aucune sauvegarde créée pour le moment."/>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
