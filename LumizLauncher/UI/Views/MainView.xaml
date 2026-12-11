@@ -182,6 +182,10 @@
                             Content="⚙    Toolbox"
                             Click="Toolbox_Click"/>
 
+                    <Button Style="{StaticResource SidebarButton}"
+                            Content="✧    System Cleaner"
+                            Click="SystemCleaner_Click"/>
+
                 </StackPanel>
 
                 <!-- FUTURS MODULES -->
