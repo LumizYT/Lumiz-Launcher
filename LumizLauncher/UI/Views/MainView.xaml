@@ -192,57 +192,23 @@
 
                 </StackPanel>
 
-                <!-- FUTURS MODULES -->
-                <StackPanel Grid.Row="2"
-                            Margin="0,35,0,0">
-
-                    <TextBlock Text="BIENTÔT DISPONIBLE"
+                <!-- IDENTITÉ ET PHILOSOPHIE -->
+                <StackPanel Grid.Row="2" Margin="0,35,0,0">
+                    <TextBlock Text="LABORATOIRE EN ÉVOLUTION"
                                Foreground="#747F91"
                                FontSize="10"
                                FontWeight="Bold"
                                Margin="5,0,0,15"/>
-
-                    <StackPanel Orientation="Horizontal"
-                                Margin="5,9">
-                        <TextBlock Text="▦"
-                                   Foreground="#697386"
-                                   FontSize="16"
-                                   Width="27"/>
-                        <TextBlock Text="Project Manager"
-                                   Foreground="#697386"
-                                   FontSize="12"/>
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal"
-                                Margin="5,9">
-                        <TextBlock Text="⌁"
-                                   Foreground="#697386"
-                                   FontSize="16"
-                                   Width="27"/>
-                        <TextBlock Text="Hardware Monitor"
-                                   Foreground="#697386"
-                                   FontSize="12"/>
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal"
-                                Margin="5,9">
-                        <TextBlock Text="⚙"
-                                   Foreground="#697386"
-                                   FontSize="15"
-                                   Width="27"/>
-                        <TextBlock Text="Toolbox"
-                                   Foreground="#697386"
-                                   FontSize="12"/>
-                    </StackPanel>
-
-                    <Border Height="1"
-                            Background="#252D39"
-                            Margin="5,22,5,18"/>
-
-                    <TextBlock Text="Un laboratoire en évolution."
-                               Foreground="#626D7E"
+                    <TextBlock Text="Des outils réunis dans un espace unique, conçus pour fonctionner ensemble sans perdre leur indépendance."
+                               Foreground="{StaticResource LumizSecondaryText}"
                                FontSize="11"
                                TextWrapping="Wrap"
+                               Margin="5,0,5,0"/>
+                    <Border Height="1" Background="#252D39" Margin="5,22,5,18"/>
+                    <TextBlock Text="Confort avant tout."
+                               Foreground="{StaticResource LumizAccentLight}"
+                               FontSize="11"
+                               FontWeight="SemiBold"
                                Margin="5,0"/>
                 </StackPanel>
 
