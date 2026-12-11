@@ -109,7 +109,7 @@ public partial class GamingHubView : UserControl
 
         try
         {
-            Process.Start(new ProcessStartInfo(game.ExecutablePath)
+            var process = Process.Start(new ProcessStartInfo(game.ExecutablePath)
             {
                 UseShellExecute = true,
                 WorkingDirectory = string.IsNullOrWhiteSpace(game.InstallPath)
@@ -119,11 +119,39 @@ public partial class GamingHubView : UserControl
 
             game.LastPlayed = DateTime.Now;
             _libraryService.UpdateGame(game);
+
+            if (process is not null)
+                _ = TrackPlayTimeAsync(process, game, DateTime.Now);
         }
         catch (Exception ex)
         {
             MessageBox.Show(ex.Message, $"Impossible de lancer {game.Name}",
                 MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async Task TrackPlayTimeAsync(Process process, GameEntry game, DateTime startedAt)
+    {
+        using (process)
+        {
+            try
+            {
+                await process.WaitForExitAsync();
+                var elapsed = DateTime.Now - startedAt;
+                if (elapsed > TimeSpan.Zero)
+                {
+                    game.PlayTime += elapsed;
+                    _libraryService.UpdateGame(game);
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                // Certains lanceurs externes ne fournissent pas de processus suivi.
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                // Le jeu peut être lancé via un processus intermédiaire non suivable.
+            }
         }
     }
 
