@@ -1,8 +1,8 @@
-using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using LumizLauncher.Modules.ProjectManager.Models;
 using LumizLauncher.Modules.ProjectManager.Services;
+using System.Windows.Threading;
 
 namespace LumizLauncher.Modules.ProjectManager.Views;
 
@@ -11,12 +11,18 @@ public partial class ProjectManagerView : UserControl
     private readonly ProjectStore _store = new();
     private ProjectEntry? _selectedProject;
     private bool _loading;
-    private bool _refreshing;
+    private readonly DispatcherTimer _saveTimer;
 
     public ProjectManagerView()
     {
         InitializeComponent();
         _store.Load();
+        _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
+        _saveTimer.Tick += (_, _) =>
+        {
+            _saveTimer.Stop();
+            SaveCurrent();
+        };
         ProjectsList.ItemsSource = _store.Projects;
         if (_store.Projects.Count > 0)
             ProjectsList.SelectedIndex = 0;
@@ -76,7 +82,6 @@ public partial class ProjectManagerView : UserControl
     private void RefreshProgress()
     {
         if (_selectedProject is not { } project) return;
-        project.RefreshProgress();
         ProjectProgressBar.Value = project.Progress;
         ProgressText.Text = $"{project.Progress}%";
         ProjectsList.Items.Refresh();
@@ -86,6 +91,7 @@ public partial class ProjectManagerView : UserControl
     private void SaveCurrent()
     {
         if (_loading || _selectedProject is null) return;
+        _saveTimer.Stop();
         _selectedProject.UpdatedAt = DateTime.Now;
         _store.Save();
         ProjectsList.Items.Refresh();
@@ -95,14 +101,17 @@ public partial class ProjectManagerView : UserControl
     {
         if (_loading || _selectedProject is null) return;
         _selectedProject.Name = ProjectTitleBox.Text;
-        SaveCurrent();
+        _saveTimer.Stop();
+        _saveTimer.Start();
+        ProjectsList.Items.Refresh();
     }
 
     private void ProjectNotesBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (_loading || _selectedProject is null) return;
         _selectedProject.Notes = ProjectNotesBox.Text;
-        SaveCurrent();
+        _saveTimer.Stop();
+        _saveTimer.Start();
     }
 
     private void ProjectStatusBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
