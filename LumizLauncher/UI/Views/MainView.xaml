@@ -186,6 +186,10 @@
                             Content="✧    System Cleaner"
                             Click="SystemCleaner_Click"/>
 
+                    <Button Style="{StaticResource SidebarButton}"
+                            Content="⌁    Hardware Monitor"
+                            Click="HardwareMonitor_Click"/>
+
                 </StackPanel>
 
                 <!-- FUTURS MODULES -->
