@@ -166,6 +166,10 @@
                             Content="▰    File Manager"
                             Click="FileManager_Click"/>
 
+                    <Button Style="{StaticResource SidebarButton}"
+                            Content="◉    Game Tracker"
+                            Click="GameTracker_Click"/>
+
                 </StackPanel>
 
                 <!-- FUTURS MODULES -->
