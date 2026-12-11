@@ -40,6 +40,12 @@ public partial class NotesView : UserControl
 
     private void NotesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_saveTimer.IsEnabled)
+        {
+            _saveTimer.Stop();
+            SaveCurrent();
+        }
+
         _selected = NotesList.SelectedItem as NoteEntry;
         _loading = true;
         Editor.Visibility = _selected is null ? Visibility.Collapsed : Visibility.Visible;

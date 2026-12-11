@@ -48,6 +48,12 @@ public partial class ProjectManagerView : UserControl
 
     private void ProjectsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_saveTimer.IsEnabled)
+        {
+            _saveTimer.Stop();
+            SaveCurrent();
+        }
+
         _selectedProject = ProjectsList.SelectedItem as ProjectEntry;
         ShowProject();
     }
