@@ -50,6 +50,80 @@ public sealed class BackupService
         return files.Count;
     }
 
+    public (int RestoredFiles, string? SafetyBackupPath) RestoreBackup(string archivePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(archivePath);
+        if (!File.Exists(archivePath))
+            throw new FileNotFoundException("Archive de sauvegarde introuvable.", archivePath);
+
+        var stagingDirectory = Path.Combine(_dataRoot, ".restore-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(stagingDirectory);
+
+        try
+        {
+            int restoredFiles = 0;
+            string stagingRoot = Path.GetFullPath(stagingDirectory) + Path.DirectorySeparatorChar;
+
+            using (var archive = ZipFile.OpenRead(archivePath))
+            {
+                foreach (var entry in archive.Entries)
+                {
+                    if (string.IsNullOrWhiteSpace(entry.FullName) || entry.FullName.EndsWith('/'))
+                        continue;
+
+                    var segments = entry.FullName.Replace('\\', '/').Split('/');
+                    if (segments.Length < 2 ||
+                        !IncludedFolders.Contains(segments[0], StringComparer.OrdinalIgnoreCase) ||
+                        segments.Any(segment => segment is "" or "." or ".."))
+                        throw new InvalidDataException("L'archive contient un chemin non autorisé.");
+
+                    string relativePath = Path.Combine(segments);
+                    string destination = Path.GetFullPath(Path.Combine(stagingDirectory, relativePath));
+                    if (!destination.StartsWith(stagingRoot, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("L'archive tente de sortir du dossier de restauration.");
+
+                    Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                    entry.ExtractToFile(destination, overwrite: false);
+                    restoredFiles++;
+                }
+            }
+
+            if (restoredFiles == 0)
+                throw new InvalidDataException("Cette archive ne contient aucune donnée Lumiz reconnue.");
+
+            var existingData = IncludedFolders
+                .Select(folder => Path.Combine(_dataRoot, folder))
+                .Where(Directory.Exists)
+                .SelectMany(directory => Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
+                .ToList();
+
+            string? safetyBackup = null;
+            if (existingData.Count > 0)
+            {
+                Directory.CreateDirectory(DefaultBackupDirectory);
+                safetyBackup = Path.Combine(
+                    DefaultBackupDirectory,
+                    $"LumizBackup_before_restore_{DateTime.Now:yyyyMMdd_HHmmss}.zip");
+                CreateBackup(safetyBackup);
+            }
+
+            foreach (var stagedFile in Directory.EnumerateFiles(stagingDirectory, "*", SearchOption.AllDirectories))
+            {
+                string relative = Path.GetRelativePath(stagingDirectory, stagedFile);
+                string destination = Path.Combine(_dataRoot, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                File.Copy(stagedFile, destination, overwrite: true);
+            }
+
+            return (restoredFiles, safetyBackup);
+        }
+        finally
+        {
+            if (Directory.Exists(stagingDirectory))
+                Directory.Delete(stagingDirectory, recursive: true);
+        }
+    }
+
     public IReadOnlyList<FileInfo> GetBackups()
     {
         if (!Directory.Exists(DefaultBackupDirectory))

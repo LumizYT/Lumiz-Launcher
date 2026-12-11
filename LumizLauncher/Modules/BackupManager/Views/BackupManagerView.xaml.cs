@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using System.IO.Compression;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -28,6 +29,43 @@ public partial class BackupManagerView : UserControl
     }
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => RefreshBackups();
+
+    private void RestoreBackup_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Choisir une sauvegarde Lumiz",
+            InitialDirectory = _service.DefaultBackupDirectory,
+            Filter = "Sauvegarde Lumiz (*.zip)|*.zip|Toutes les archives ZIP (*.zip)|*.zip",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog() != true) return;
+
+        var answer = MessageBox.Show(
+            "Les données présentes seront fusionnées avec celles de l'archive. Les fichiers correspondants seront remplacés.\n\nUne sauvegarde de sécurité des données actuelles sera créée avant la restauration. Continuer ?",
+            "Confirmer la restauration",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (answer != MessageBoxResult.Yes) return;
+
+        try
+        {
+            var result = _service.RestoreBackup(dialog.FileName);
+            string safety = result.SafetyBackupPath is null
+                ? "Aucune donnée précédente à sauvegarder."
+                : $"Sauvegarde de sécurité : {result.SafetyBackupPath}";
+            StatusText.Text = $"Restauration terminée : {result.RestoredFiles} fichier(s). {safety}";
+            RefreshBackups();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Lumiz Backup Manager",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
 
     private void CreateBackup_Click(object sender, RoutedEventArgs e)
     {

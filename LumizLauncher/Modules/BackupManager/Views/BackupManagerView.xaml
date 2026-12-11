@@ -31,10 +31,16 @@
                     <TextBlock x:Name="BackupLocationText" Foreground="{StaticResource LumizSecondaryText}"
                                FontSize="10" TextWrapping="Wrap"/>
                 </StackPanel>
-                <Button Grid.Column="1" Content="Créer une sauvegarde"
-                        Click="CreateBackup_Click" VerticalAlignment="Center"
-                        Background="{StaticResource LumizAccentDark}" Foreground="{StaticResource LumizText}"
-                        BorderThickness="0" Padding="16,11"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <Button Content="Créer une sauvegarde"
+                            Click="CreateBackup_Click"
+                            Background="{StaticResource LumizAccentDark}" Foreground="{StaticResource LumizText}"
+                            BorderThickness="0" Padding="16,9"/>
+                    <Button Content="Restaurer une sauvegarde"
+                            Click="RestoreBackup_Click" Margin="0,7,0,0"
+                            Background="{StaticResource LumizCard}" Foreground="{StaticResource LumizSecondaryText}"
+                            BorderBrush="{StaticResource LumizBorder}" Padding="16,8"/>
+                </StackPanel>
             </Grid>
         </Border>
         <Border Grid.Row="2" Background="{StaticResource LumizSurface}" BorderBrush="{StaticResource LumizBorder}"
