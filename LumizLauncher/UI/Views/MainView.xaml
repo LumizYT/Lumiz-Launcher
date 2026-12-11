@@ -158,6 +158,10 @@
                             Content="▦    Project Manager"
                             Click="ProjectManager_Click"/>
 
+                    <Button Style="{StaticResource SidebarButton}"
+                            Content="✎    Notes"
+                            Click="Notes_Click"/>
+
                 </StackPanel>
 
                 <!-- FUTURS MODULES -->
