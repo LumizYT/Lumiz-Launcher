@@ -94,8 +94,8 @@
 
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
@@ -140,7 +140,9 @@
                 </StackPanel>
 
                 <!-- NAVIGATION -->
-                <StackPanel Grid.Row="1">
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
 
                     <TextBlock Text="ESPACE DE TRAVAIL"
                                Foreground="#747F91"
@@ -191,6 +193,7 @@
                             Click="HardwareMonitor_Click"/>
 
                 </StackPanel>
+                </ScrollViewer>
 
                 <!-- IDENTITÉ ET PHILOSOPHIE -->
                 <StackPanel Grid.Row="2" Margin="0,35,0,0">
