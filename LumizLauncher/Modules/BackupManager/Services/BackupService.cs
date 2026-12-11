@@ -74,7 +74,8 @@ public sealed class BackupService
                     var segments = entry.FullName.Replace('\\', '/').Split('/');
                     if (segments.Length < 2 ||
                         !IncludedFolders.Contains(segments[0], StringComparer.OrdinalIgnoreCase) ||
-                        segments.Any(segment => segment is "" or "." or ".."))
+                        segments.Any(segment => segment is "" or "." or ".." || segment.Contains(':') ||
+                            segment.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
                         throw new InvalidDataException("L'archive contient un chemin non autorisé.");
 
                     string relativePath = Path.Combine(segments);
