@@ -112,9 +112,9 @@ public partial class GamingHubView : UserControl
             var process = Process.Start(new ProcessStartInfo(game.ExecutablePath)
             {
                 UseShellExecute = true,
-                WorkingDirectory = string.IsNullOrWhiteSpace(game.InstallPath)
-                    ? Path.GetDirectoryName(game.ExecutablePath) ?? Environment.CurrentDirectory
-                    : game.InstallPath
+                WorkingDirectory = !string.IsNullOrWhiteSpace(game.InstallPath) && Directory.Exists(game.InstallPath)
+                    ? game.InstallPath
+                    : Path.GetDirectoryName(game.ExecutablePath) ?? Environment.CurrentDirectory
             });
 
             game.LastPlayed = DateTime.Now;
@@ -151,6 +151,10 @@ public partial class GamingHubView : UserControl
             catch (System.ComponentModel.Win32Exception)
             {
                 // Le jeu peut être lancé via un processus intermédiaire non suivable.
+            }
+            catch (Exception)
+            {
+                // Le suivi du temps ne doit jamais interrompre le fonctionnement du launcher.
             }
         }
     }
