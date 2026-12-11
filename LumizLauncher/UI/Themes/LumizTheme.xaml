@@ -11,26 +11,26 @@
     <!-- ================================= -->
 
     <!-- PALETTE -->
-    <Color x:Key="LumizBackgroundColor">#111827</Color>
-    <Color x:Key="LumizSurfaceColor">#1A2435</Color>
-    <Color x:Key="LumizCardColor">#202D42</Color>
-    <Color x:Key="LumizHoverColor">#2B3B54</Color>
-    <Color x:Key="LumizBorderColor">#34445D</Color>
+    <Color x:Key="LumizBackgroundColor">#111315</Color>
+    <Color x:Key="LumizSurfaceColor">#191C20</Color>
+    <Color x:Key="LumizCardColor">#20242A</Color>
+    <Color x:Key="LumizHoverColor">#2B3038</Color>
+    <Color x:Key="LumizBorderColor">#383D46</Color>
 
-    <Color x:Key="LumizAccentColor">#38BDF8</Color>
-    <Color x:Key="LumizAccentLightColor">#7DD3FC</Color>
-    <Color x:Key="LumizAccentDarkColor">#2563A6</Color>
+    <Color x:Key="LumizAccentColor">#D9B978</Color>
+    <Color x:Key="LumizAccentLightColor">#F2D9A0</Color>
+    <Color x:Key="LumizAccentDarkColor">#8D704C</Color>
 
-    <Color x:Key="LumizTextColor">#F3F5FA</Color>
-    <Color x:Key="LumizSecondaryTextColor">#A1AEC2</Color>
+    <Color x:Key="LumizTextColor">#F5F5F3</Color>
+    <Color x:Key="LumizSecondaryTextColor">#AEB3BB</Color>
 
     <!-- FONDS -->
     <LinearGradientBrush x:Key="LumizBackground"
                          StartPoint="0,0"
                          EndPoint="1,1">
-        <GradientStop Color="#111827" Offset="0"/>
+        <GradientStop Color="#111315" Offset="0"/>
         <GradientStop Color="#172338" Offset="0.55"/>
-        <GradientStop Color="#111827" Offset="1"/>
+        <GradientStop Color="#111315" Offset="1"/>
     </LinearGradientBrush>
 
     <SolidColorBrush x:Key="LumizSurface"
@@ -68,13 +68,13 @@
 
     <!-- LUMIÈRE -->
     <DropShadowEffect x:Key="LumizGlow"
-                      Color="#38BDF8"
+                      Color="#D9B978"
                       BlurRadius="22"
                       ShadowDepth="0"
                       Opacity="0.28"/>
 
     <DropShadowEffect x:Key="LumizSoftShadow"
-                      Color="#050914"
+                      Color="#08090B"
                       BlurRadius="26"
                       ShadowDepth="6"
                       Opacity="0.38"/>
@@ -171,7 +171,7 @@
                     <Grid Background="Transparent"
                           Width="7">
 
-                        <Border Background="#171C26"
+                        <Border Background="#171A1F"
                                 CornerRadius="4"
                                 Margin="1"/>
 

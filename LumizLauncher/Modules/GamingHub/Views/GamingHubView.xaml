@@ -53,8 +53,8 @@
             <!-- SIGNATURE -->
             <Border Grid.Column="1"
                     VerticalAlignment="Center"
-                    Background="#171C26"
-                    BorderBrush="#30394A"
+                    Background="#171A1F"
+                    BorderBrush="#343840"
                     BorderThickness="1"
                     CornerRadius="10"
                     Padding="13,9">
@@ -120,7 +120,7 @@
         Height="370"
         VerticalAlignment="Top"
         CornerRadius="26"
-        BorderBrush="#25384960"
+        BorderBrush="#253D382A"
         BorderThickness="1"
         ClipToBounds="True">
 
@@ -130,9 +130,9 @@
                 <Grid.Background>
                     <LinearGradientBrush StartPoint="0,0"
                                          EndPoint="1,1">
-                        <GradientStop Color="#202D42" Offset="0"/>
-                        <GradientStop Color="#1A2638" Offset="0.55"/>
-                        <GradientStop Color="#141E2E" Offset="1"/>
+                        <GradientStop Color="#20242A" Offset="0"/>
+                        <GradientStop Color="#1B1E23" Offset="0.55"/>
+                        <GradientStop Color="#141619" Offset="1"/>
                     </LinearGradientBrush>
                 </Grid.Background>
 
@@ -146,9 +146,9 @@
 
                     <Ellipse.Fill>
                         <RadialGradientBrush>
-                            <GradientStop Color="#3538BDF8" Offset="0"/>
-                            <GradientStop Color="#1538BDF8" Offset="0.45"/>
-                            <GradientStop Color="#0038BDF8" Offset="1"/>
+                            <GradientStop Color="#35D9B978" Offset="0"/>
+                            <GradientStop Color="#15D9B978" Offset="0.45"/>
+                            <GradientStop Color="#00D9B978" Offset="1"/>
                         </RadialGradientBrush>
                     </Ellipse.Fill>
                 </Ellipse>
@@ -166,8 +166,8 @@
                                 VerticalAlignment="Center"
                                 MaxWidth="420">
 
-                        <Border Background="#172B3A"
-                                BorderBrush="#28536A"
+                        <Border Background="#28251F"
+                                BorderBrush="#806A42"
                                 BorderThickness="1"
                                 CornerRadius="7"
                                 Padding="9,5"
@@ -195,15 +195,15 @@
                                    Margin="0,15,10,0"/>
 
                         <Border Height="1"
-                                Background="#30394A"
+                                Background="#343840"
                                 Margin="0,25,25,20"/>
 
                         <StackPanel Orientation="Horizontal">
 
                             <Border Width="28"
                                     Height="28"
-                                    Background="#172B3A"
-                                    BorderBrush="#28536A"
+                                    Background="#28251F"
+                                    BorderBrush="#806A42"
                                     BorderThickness="1"
                                     CornerRadius="8">
 
@@ -244,7 +244,7 @@
                         <!-- CERCLES DÉCORATIFS -->
                         <Ellipse Width="220"
                                  Height="220"
-                                 Stroke="#3538BDF8"
+                                 Stroke="#35D9B978"
                                  StrokeThickness="1"
                                  Opacity="0.6"/>
 
@@ -256,7 +256,7 @@
 
                         <Ellipse Width="125"
                                  Height="125"
-                                 Fill="#14242A35"
+                                 Fill="#142A261D"
                                  Stroke="#5038BDF8"
                                  StrokeThickness="1"/>
 
@@ -271,7 +271,7 @@
 
                         <Ellipse Width="5"
                                  Height="5"
-                                 Fill="#7DD3FC"
+                                 Fill="#F2D9A0"
                                  HorizontalAlignment="Left"
                                  VerticalAlignment="Bottom"
                                  Margin="35,0,0,35"/>
@@ -284,8 +284,8 @@
                                     Height="150">
 
                                 <Path Data="M 45,40 C 30,40 23,52 19,70 L 7,112 C 3,128 16,139 29,130 L 63,106 L 157,106 L 191,130 C 204,139 217,128 213,112 L 201,70 C 197,52 190,40 175,40 Z"
-                                      Fill="#242B38"
-                                      Stroke="#38BDF8"
+                                      Fill="#26282C"
+                                      Stroke="#D9B978"
                                       StrokeThickness="2.2"
                                       StrokeLineJoin="Round"/>
 
@@ -311,7 +311,7 @@
                                          Canvas.Top="57"
                                          Width="12"
                                          Height="12"
-                                         Fill="#38BDF8"/>
+                                         Fill="#D9B978"/>
 
                                 <Ellipse Canvas.Left="170"
                                          Canvas.Top="69"
@@ -329,7 +329,7 @@
                                          Canvas.Top="69"
                                          Width="12"
                                          Height="12"
-                                         Fill="#38BDF8"/>
+                                         Fill="#D9B978"/>
 
                                 <!-- JOYSTICKS -->
                                 <Ellipse Canvas.Left="82"
@@ -380,8 +380,8 @@
 <ItemsControl.ItemTemplate>
     <DataTemplate>
 
-        <Border Background="#1B2230"
-                BorderBrush="#30394A"
+        <Border Background="#1B1E23"
+                BorderBrush="#343840"
                 BorderThickness="1"
                 CornerRadius="13"
                 Margin="7"
@@ -391,7 +391,7 @@
 
                 <!-- JAQUETTE -->
                 <Border Height="175"
-                        Background="#252F40"
+                        Background="#25282D"
                         CornerRadius="9"
                         ClipToBounds="True">
 
@@ -418,7 +418,7 @@
                            Margin="2,0,2,9"/>
 
                 <Border Height="1"
-                        Background="#30394A"
+                        Background="#343840"
                         Margin="0,0,0,8"/>
 
                 <!-- STATISTIQUES -->

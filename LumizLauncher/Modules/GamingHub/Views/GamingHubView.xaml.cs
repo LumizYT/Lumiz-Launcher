@@ -78,7 +78,7 @@ public partial class GamingHubView : UserControl
             HorizontalAlignment = HorizontalAlignment.Left,
             Background = new SolidColorBrush(Color.FromRgb(35, 48, 65)),
             Foreground = new SolidColorBrush(Color.FromRgb(231, 220, 201)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(56, 189, 248)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(217, 185, 120)),
             BorderThickness = new Thickness(1),
             FontSize = 10,
             FontWeight = FontWeights.Bold,
