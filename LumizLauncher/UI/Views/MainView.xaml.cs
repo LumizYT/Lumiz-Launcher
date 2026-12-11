@@ -66,6 +66,7 @@ private readonly List<LauncherNotification> _notifications = new()
     public MainView()
     {
         InitializeComponent();
+        NotificationRequested += HandleNotificationRequested;
         ModuleContent.RenderTransform = _navigationOffset;
         ModuleContent.RenderTransform = _navigationOffset;
 

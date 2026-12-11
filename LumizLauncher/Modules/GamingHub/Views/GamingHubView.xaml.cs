@@ -163,17 +163,14 @@ var recognitionService =
 
             int added = 0;
             int ignored = 0;
-            int deferred = 0;
+            int uncertain = 0;
 
             foreach (var result in results)
             {
                 var application = result.Application;
                 var recognition = result.Recognition;
-
                 string path = application.ExecutablePath;
 
-                // Une application identifiée comme n'étant pas un jeu
-                // ne nécessite pas de confirmation.
                 if (recognition.Decision == GameRecognitionDecision.NotGame)
                 {
                     _libraryService.IgnoreApplication(path);
@@ -181,42 +178,27 @@ var recognitionService =
                     continue;
                 }
 
-                var gameToShow = recognition.MatchedGame ?? application;
-
-                var confirmation = new GameConfirmationWindow(
-                    gameToShow,
-                    recognition)
+                // Les correspondances très fiables sont ajoutées sans interrompre le scan.
+                if (recognition.Decision == GameRecognitionDecision.Game &&
+                    recognition.Confidence >= 0.95 &&
+                    recognition.MatchedGame is { } confirmedGame)
                 {
-                    Owner = Window.GetWindow(this)
-                };
-
-                confirmation.ShowDialog();
-
-                switch (confirmation.UserDecision)
-                {
-                    case GameUserDecision.Add:
+                    if (_libraryService.AddGame(confirmedGame))
                     {
-                        var game = recognition.MatchedGame ?? application;
-
-                        if (_libraryService.AddGame(game))
-                        {
-                            Games.Add(game);
-                            added++;
-                        }
-
-                        break;
+                        Games.Add(confirmedGame);
+                        added++;
                     }
 
-                    case GameUserDecision.Ignore:
-                        _libraryService.IgnoreApplication(path);
-                        ignored++;
-                        break;
-
-                    case GameUserDecision.Later:
-                        _libraryService.DeferApplication(path);
-                        deferred++;
-                        break;
+                    continue;
                 }
+
+                // Les cas ambigus deviennent des notifications, jamais une fenêtre bloquante.
+                _libraryService.DeferApplication(path);
+                uncertain++;
+
+                LumizLauncher.UI.Views.MainView.PublishNotification(
+                    $"Vérification nécessaire : {application.Name}",
+                    recognition.Reason);
             }
 
             LibraryStatusText.Text =
@@ -226,7 +208,7 @@ var recognitionService =
                 $"Analyse terminée !\n\n" +
                 $"Jeux ajoutés : {added}\n" +
                 $"Applications ignorées : {ignored}\n" +
-                $"Applications reportées : {deferred}",
+                $"Correspondances à vérifier : {uncertain}",
                 "Lumiz Intelligence",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
