@@ -31,6 +31,17 @@ public partial class BackupManagerView : UserControl
 
     private void CreateBackup_Click(object sender, RoutedEventArgs e)
     {
+        try
+        {
+            Directory.CreateDirectory(_service.DefaultBackupDirectory);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Lumiz Backup Manager",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
         var dialog = new SaveFileDialog
         {
             Title = "Créer une sauvegarde Lumiz",
