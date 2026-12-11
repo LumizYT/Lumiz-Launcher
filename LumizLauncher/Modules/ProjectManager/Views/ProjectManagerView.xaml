@@ -1,0 +1,239 @@
+﻿<UserControl x:Class="LumizLauncher.Modules.ProjectManager.Views.ProjectManagerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Background="{StaticResource LumizBackground}" Margin="30,26,30,30">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="0,0,0,24">
+            <TextBlock Text="LUMIZ / WORKSPACE"
+                       Foreground="{StaticResource LumizAccent}"
+                       FontSize="10" FontWeight="Bold"/>
+            <TextBlock Text="Project Manager"
+                       Foreground="{StaticResource LumizText}"
+                       FontSize="30" FontWeight="Bold" Margin="0,7,0,0"/>
+            <TextBlock Text="Organise tes projets, avance à ton rythme et reprends exactement là où tu t'étais arrêté."
+                       Foreground="{StaticResource LumizSecondaryText}"
+                       FontSize="13" Margin="0,7,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="20"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="{StaticResource LumizSurface}"
+                    BorderBrush="{StaticResource LumizBorder}" BorderThickness="1"
+                    CornerRadius="16" Padding="16">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="MES PROJETS" Foreground="{StaticResource LumizAccent}"
+                               FontSize="10" FontWeight="Bold" Margin="2,0,0,12"/>
+                    <Grid Grid.Row="1" Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="42"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="NewProjectNameBox" Height="38" Padding="10,7"
+                                 Background="{StaticResource LumizCard}"
+                                 Foreground="{StaticResource LumizText}"
+                                 BorderBrush="{StaticResource LumizBorder}"
+                                 VerticalContentAlignment="Center"
+                                 ToolTip="Nom du nouveau projet"/>
+                        <Button Grid.Column="1" Content="+" Margin="7,0,0,0"
+                                Click="AddProject_Click"
+                                Background="{StaticResource LumizAccentDark}"
+                                Foreground="{StaticResource LumizText}"
+                                BorderThickness="0" FontSize="20" FontWeight="Bold"/>
+                    </Grid>
+                    <ListBox x:Name="ProjectsList" Grid.Row="2"
+                             SelectionChanged="ProjectsList_SelectionChanged"
+                             Background="Transparent" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource LumizCard}"
+                                        BorderBrush="{StaticResource LumizBorder}"
+                                        BorderThickness="1" CornerRadius="10"
+                                        Padding="11" Margin="0,0,0,8">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource LumizText}"
+                                                   FontWeight="SemiBold" FontSize="12"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <ProgressBar Value="{Binding Progress}" Maximum="100"
+                                                     Height="4" Margin="0,9,0,5"/>
+                                        <TextBlock Text="{Binding Progress, StringFormat={}{0}% terminé}"
+                                                   Foreground="{StaticResource LumizSecondaryText}"
+                                                   FontSize="10"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="2" Background="{StaticResource LumizSurface}"
+                    BorderBrush="{StaticResource LumizBorder}" BorderThickness="1"
+                    CornerRadius="16" Padding="22">
+                <Grid x:Name="ProjectDetails">
+                    <StackPanel x:Name="EmptyState" VerticalAlignment="Center"
+                                HorizontalAlignment="Center">
+                        <TextBlock Text="Ton prochain projet commence ici."
+                                   Foreground="{StaticResource LumizText}"
+                                   FontSize="18" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Text="Crée un projet ou sélectionne-en un dans la liste."
+                                   Foreground="{StaticResource LumizSecondaryText}"
+                                   FontSize="12" Margin="0,9,0,0"
+                                   HorizontalAlignment="Center"/>
+                    </StackPanel>
+
+                    <Grid x:Name="Editor" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBox x:Name="ProjectTitleBox" FontSize="23"
+                                         FontWeight="Bold" Padding="0"
+                                         Background="Transparent" BorderThickness="0"
+                                         Foreground="{StaticResource LumizText}"
+                                         TextChanged="ProjectTitleBox_TextChanged"/>
+                                <TextBlock x:Name="ProjectMetaText"
+                                           Foreground="{StaticResource LumizSecondaryText}"
+                                           FontSize="10" Margin="0,5,0,0"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Supprimer le projet"
+                                    Click="DeleteProject_Click" Padding="12,8"
+                                    Background="{StaticResource LumizCard}"
+                                    Foreground="{StaticResource LumizSecondaryText}"
+                                    BorderBrush="{StaticResource LumizBorder}"/>
+                        </Grid>
+
+                        <Grid Grid.Row="1" Margin="0,20,0,18">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="PROGRESSION" Foreground="{StaticResource LumizAccent}"
+                                           FontSize="9" FontWeight="Bold"/>
+                                <ProgressBar x:Name="ProjectProgressBar" Maximum="100"
+                                             Height="8" Margin="0,9,20,0"/>
+                            </StackPanel>
+                            <TextBlock x:Name="ProgressText" Grid.Column="1"
+                                       Foreground="{StaticResource LumizText}"
+                                       FontSize="22" FontWeight="Bold"
+                                       VerticalAlignment="Center"/>
+                        </Grid>
+
+                        <Grid Grid.Row="2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="ÉTAPES DU PROJET" Foreground="{StaticResource LumizText}"
+                                           FontWeight="Bold" FontSize="11" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <Button Content="↑" Click="MoveStepUp_Click" Width="32" Margin="3,0"
+                                            Background="{StaticResource LumizCard}" Foreground="{StaticResource LumizText}"
+                                            BorderBrush="{StaticResource LumizBorder}"/>
+                                    <Button Content="↓" Click="MoveStepDown_Click" Width="32" Margin="3,0"
+                                            Background="{StaticResource LumizCard}" Foreground="{StaticResource LumizText}"
+                                            BorderBrush="{StaticResource LumizBorder}"/>
+                                    <Button Content="Supprimer l'étape" Click="DeleteStep_Click" Padding="9,5" Margin="5,0,0,0"
+                                            Background="{StaticResource LumizCard}" Foreground="{StaticResource LumizSecondaryText}"
+                                            BorderBrush="{StaticResource LumizBorder}"/>
+                                </StackPanel>
+                            </Grid>
+                            <DataGrid x:Name="StepsGrid" Grid.Row="1" Margin="0,12,0,12"
+                                      AutoGenerateColumns="False" CanUserAddRows="False"
+                                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                      Background="{StaticResource LumizCard}"
+                                      Foreground="{StaticResource LumizText}"
+                                      RowBackground="{StaticResource LumizSurface}"
+                                      AlternatingRowBackground="{StaticResource LumizCard}"
+                                      BorderBrush="{StaticResource LumizBorder}"
+                                      SelectionMode="Single" SelectionUnit="FullRow"
+                                      CellEditEnding="StepsGrid_CellEditEnding">
+                                <DataGrid.Columns>
+                                    <DataGridCheckBoxColumn Header="Fait" Binding="{Binding IsCompleted, UpdateSourceTrigger=PropertyChanged}" Width="55"/>
+                                    <DataGridTextColumn Header="Étape" Binding="{Binding Title, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <Grid Grid.Row="2" Margin="0,0,0,16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="NewStepBox" Height="36" Padding="10,7"
+                                         Background="{StaticResource LumizCard}"
+                                         Foreground="{StaticResource LumizText}"
+                                         BorderBrush="{StaticResource LumizBorder}"
+                                         VerticalContentAlignment="Center"
+                                         ToolTip="Nouvelle étape"/>
+                                <Button Grid.Column="1" Content="Ajouter une étape"
+                                        Click="AddStep_Click" Margin="8,0,0,0"
+                                        Padding="13,5" Background="{StaticResource LumizAccentDark}"
+                                        Foreground="{StaticResource LumizText}" BorderThickness="0"/>
+                            </Grid>
+                            <StackPanel Grid.Row="3">
+                                <TextBlock Text="NOTES IMPORTANTES" Foreground="{StaticResource LumizAccent}"
+                                           FontSize="9" FontWeight="Bold" Margin="0,0,0,7"/>
+                                <TextBox x:Name="ProjectNotesBox" MinHeight="65" MaxHeight="110"
+                                         AcceptsReturn="True" TextWrapping="Wrap"
+                                         VerticalScrollBarVisibility="Auto"
+                                         Background="{StaticResource LumizCard}"
+                                         Foreground="{StaticResource LumizText}"
+                                         BorderBrush="{StaticResource LumizBorder}"
+                                         Padding="10" TextChanged="ProjectNotesBox_TextChanged"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Grid.Row="3" Margin="0,16,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="ÉTAT DU PROJET" Foreground="{StaticResource LumizSecondaryText}"
+                                       FontSize="9" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="ProjectStatusBox" Grid.Column="1" Width="180"
+                                      SelectionChanged="ProjectStatusBox_SelectionChanged"
+                                      Background="{StaticResource LumizCard}"
+                                      Foreground="{StaticResource LumizText}"
+                                      Padding="8">
+                                <ComboBoxItem Content="En cours" Tag="InProgress"/>
+                                <ComboBoxItem Content="Terminé" Tag="Completed"/>
+                                <ComboBoxItem Content="En pause" Tag="Paused"/>
+                            </ComboBox>
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

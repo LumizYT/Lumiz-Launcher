@@ -1,0 +1,181 @@
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Controls;
+using LumizLauncher.Modules.ProjectManager.Models;
+using LumizLauncher.Modules.ProjectManager.Services;
+
+namespace LumizLauncher.Modules.ProjectManager.Views;
+
+public partial class ProjectManagerView : UserControl
+{
+    private readonly ProjectStore _store = new();
+    private ProjectEntry? _selectedProject;
+    private bool _loading;
+    private bool _refreshing;
+
+    public ProjectManagerView()
+    {
+        InitializeComponent();
+        _store.Load();
+        ProjectsList.ItemsSource = _store.Projects;
+        if (_store.Projects.Count > 0)
+            ProjectsList.SelectedIndex = 0;
+    }
+
+    private void AddProject_Click(object sender, RoutedEventArgs e)
+    {
+        var name = NewProjectNameBox.Text.Trim();
+        if (name.Length == 0)
+        {
+            NewProjectNameBox.Focus();
+            return;
+        }
+
+        var project = new ProjectEntry { Name = name };
+        _store.Projects.Insert(0, project);
+        _store.Save();
+        NewProjectNameBox.Clear();
+        ProjectsList.SelectedItem = project;
+        ProjectTitleBox.Focus();
+        ProjectTitleBox.SelectAll();
+    }
+
+    private void ProjectsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        _selectedProject = ProjectsList.SelectedItem as ProjectEntry;
+        ShowProject();
+    }
+
+    private void ShowProject()
+    {
+        _loading = true;
+        var hasProject = _selectedProject is not null;
+        EmptyState.Visibility = hasProject ? Visibility.Collapsed : Visibility.Visible;
+        Editor.Visibility = hasProject ? Visibility.Visible : Visibility.Collapsed;
+
+        if (_selectedProject is not { } project)
+        {
+            _loading = false;
+            return;
+        }
+
+        ProjectTitleBox.Text = project.Name;
+        ProjectNotesBox.Text = project.Notes;
+        StepsGrid.ItemsSource = project.Steps;
+        ProjectStatusBox.SelectedIndex = project.Status switch
+        {
+            ProjectStatus.Completed => 1,
+            ProjectStatus.Paused => 2,
+            _ => 0
+        };
+        ProjectMetaText.Text = $"Créé le {project.CreatedAt:dd/MM/yyyy} · Modifié le {project.UpdatedAt:dd/MM/yyyy}";
+        RefreshProgress();
+        _loading = false;
+    }
+
+    private void RefreshProgress()
+    {
+        if (_selectedProject is not { } project) return;
+        project.RefreshProgress();
+        ProjectProgressBar.Value = project.Progress;
+        ProgressText.Text = $"{project.Progress}%";
+        ProjectsList.Items.Refresh();
+        ProjectMetaText.Text = $"Créé le {project.CreatedAt:dd/MM/yyyy} · Modifié le {project.UpdatedAt:dd/MM/yyyy}";
+    }
+
+    private void SaveCurrent()
+    {
+        if (_loading || _selectedProject is null) return;
+        _selectedProject.UpdatedAt = DateTime.Now;
+        _store.Save();
+        ProjectsList.Items.Refresh();
+    }
+
+    private void ProjectTitleBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loading || _selectedProject is null) return;
+        _selectedProject.Name = ProjectTitleBox.Text;
+        SaveCurrent();
+    }
+
+    private void ProjectNotesBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loading || _selectedProject is null) return;
+        _selectedProject.Notes = ProjectNotesBox.Text;
+        SaveCurrent();
+    }
+
+    private void ProjectStatusBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || _selectedProject is null ||
+            ProjectStatusBox.SelectedItem is not ComboBoxItem item ||
+            !Enum.TryParse<ProjectStatus>(item.Tag?.ToString(), out var status))
+            return;
+
+        _selectedProject.Status = status;
+        SaveCurrent();
+    }
+
+    private void AddStep_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedProject is null) return;
+        var title = NewStepBox.Text.Trim();
+        if (title.Length == 0) return;
+
+        _selectedProject.Steps.Add(new ProjectStep { Title = title });
+        NewStepBox.Clear();
+        RefreshProgress();
+        SaveCurrent();
+    }
+
+    private void DeleteStep_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedProject is null || StepsGrid.SelectedItem is not ProjectStep step) return;
+        _selectedProject.Steps.Remove(step);
+        RefreshProgress();
+        SaveCurrent();
+    }
+
+    private void MoveStepUp_Click(object sender, RoutedEventArgs e) => MoveSelectedStep(-1);
+    private void MoveStepDown_Click(object sender, RoutedEventArgs e) => MoveSelectedStep(1);
+
+    private void MoveSelectedStep(int offset)
+    {
+        if (_selectedProject is null || StepsGrid.SelectedItem is not ProjectStep step) return;
+        var index = _selectedProject.Steps.IndexOf(step);
+        var target = index + offset;
+        if (target < 0 || target >= _selectedProject.Steps.Count) return;
+        _selectedProject.Steps.Move(index, target);
+        StepsGrid.SelectedItem = step;
+        SaveCurrent();
+    }
+
+    private void StepsGrid_CellEditEnding(object? sender, DataGridCellEditEndingEventArgs e)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_selectedProject is null) return;
+            RefreshProgress();
+            SaveCurrent();
+        }, System.Windows.Threading.DispatcherPriority.Background);
+    }
+
+    private void DeleteProject_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedProject is null) return;
+        var answer = MessageBox.Show(
+            $"Supprimer le projet « {_selectedProject.Name} » et toutes ses étapes ?",
+            "Lumiz Project Manager",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (answer != MessageBoxResult.Yes) return;
+
+        var index = ProjectsList.SelectedIndex;
+        _store.Projects.Remove(_selectedProject);
+        _selectedProject = null;
+        _store.Save();
+        ProjectsList.SelectedIndex = Math.Min(index, _store.Projects.Count - 1);
+        ShowProject();
+    }
+}

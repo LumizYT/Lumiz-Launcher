@@ -154,6 +154,10 @@
                             Content="◈    Gaming Hub"
                             Click="GamingHub_Click"/>
 
+                    <Button Style="{StaticResource SidebarButton}"
+                            Content="▦    Project Manager"
+                            Click="ProjectManager_Click"/>
+
                 </StackPanel>
 
                 <!-- FUTURS MODULES -->
