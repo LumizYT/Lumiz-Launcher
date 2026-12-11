@@ -68,7 +68,6 @@ private readonly List<LauncherNotification> _notifications = new()
         InitializeComponent();
         NotificationRequested += HandleNotificationRequested;
         ModuleContent.RenderTransform = _navigationOffset;
-        ModuleContent.RenderTransform = _navigationOffset;
 
         ContextPanel.RenderTransformOrigin = new Point(1, 0);
         ContextPanel.RenderTransform = _panelScale;
