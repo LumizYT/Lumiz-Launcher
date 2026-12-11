@@ -67,7 +67,7 @@
                                     </StackPanel>
                                     <StackPanel Grid.Column="1">
                                         <TextBlock Text="TÉLÉCHARGEMENT" Foreground="{StaticResource LumizSecondaryText}" FontSize="9"/>
-                                        <TextBlock Text="{Binding DownloadMbps, StringFormat={}{0:F2} Mb/s}" Foreground="{StaticResource LumizText}" FontSize="12" Margin="0,4,0,0"/>
+                                        <TextBlock Text="{Binding DownloadMbps, StringFormat='{}{0:F2} Mb/s'}" Foreground="{StaticResource LumizText}" FontSize="12" Margin="0,4,0,0"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="ENVOI" Foreground="{StaticResource LumizSecondaryText}" FontSize="9"/>
