@@ -1,5 +1,7 @@
 
 using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -88,6 +90,59 @@ public partial class GamingHubView : UserControl
         _scanButton.Click += ScanButton_Click;
 
         panel.Children.Add(_scanButton);
+    }
+
+    private void LaunchGame_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: GameEntry game })
+            return;
+
+        if (string.IsNullOrWhiteSpace(game.ExecutablePath) || !File.Exists(game.ExecutablePath))
+        {
+            MessageBox.Show(
+                $"Le fichier de lancement de « {game.Name} » est introuvable.\n\nChemin enregistré : {game.ExecutablePath}",
+                "Lumiz Gaming Hub",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(game.ExecutablePath)
+            {
+                UseShellExecute = true,
+                WorkingDirectory = string.IsNullOrWhiteSpace(game.InstallPath)
+                    ? Path.GetDirectoryName(game.ExecutablePath) ?? Environment.CurrentDirectory
+                    : game.InstallPath
+            });
+
+            game.LastPlayed = DateTime.Now;
+            _libraryService.UpdateGame(game);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, $"Impossible de lancer {game.Name}",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void RemoveGame_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: GameEntry game })
+            return;
+
+        var answer = MessageBox.Show(
+            $"Retirer « {game.Name} » de ta bibliothèque ? Le jeu ne sera pas désinstallé.",
+            "Lumiz Gaming Hub",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (answer != MessageBoxResult.Yes)
+            return;
+
+        if (_libraryService.RemoveGame(game.Id))
+            Games.Remove(game);
     }
 
     private async void ScanButton_Click(object sender, RoutedEventArgs e)
