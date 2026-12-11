@@ -1,138 +1,206 @@
-
-using System;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 
-namespace LumizLauncher.UI.Settings
+namespace LumizLauncher.UI.Settings;
+
+public partial class SettingsView : UserControl
 {
-    public partial class SettingsView : UserControl
+    private readonly TranslateTransform _settingsOffset = new();
+    private static readonly Duration NavigationDuration =
+        new(TimeSpan.FromMilliseconds(190));
+
+    private string DataDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Laboratoire Lumiz", "Lumiz Launcher");
+
+    public SettingsView()
     {
-        private readonly TranslateTransform _settingsOffset = new();
+        InitializeComponent();
+        SettingsContent.RenderTransform = _settingsOffset;
+        ShowCategory("Paramètres", "Informations et préférences de Lumiz Launcher.");
+    }
 
-        private static readonly Duration NavigationDuration =
-            new(TimeSpan.FromMilliseconds(190));
-
-        public SettingsView()
+    private void NavigateCategory(UserControl newContent)
+    {
+        var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(90));
+        fadeOut.Completed += (_, _) =>
         {
-            InitializeComponent();
+            SettingsContent.Content = newContent;
+            SettingsContent.Opacity = 0;
+            _settingsOffset.Y = 10;
 
-            SettingsContent.RenderTransform = _settingsOffset;
-
-            ShowCategory("Paramètres",
-                "Personnalise ton expérience Lumiz Launcher.");
-        }
-
-        private void NavigateCategory(UserControl newContent)
-        {
-            var fadeOut = new DoubleAnimation(
-                1, 0, TimeSpan.FromMilliseconds(90));
-
-            fadeOut.Completed += (_, _) =>
+            var fadeIn = new DoubleAnimation(0, 1, NavigationDuration)
             {
-                SettingsContent.Content = newContent;
-                SettingsContent.Opacity = 0;
-                _settingsOffset.Y = 10;
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            var slideIn = new DoubleAnimation(10, 0, NavigationDuration)
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
 
-                var fadeIn = new DoubleAnimation(0, 1, NavigationDuration);
-                var slideIn = new DoubleAnimation(10, 0, NavigationDuration);
+            SettingsContent.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+            _settingsOffset.BeginAnimation(TranslateTransform.YProperty, slideIn);
+        };
 
-                fadeIn.EasingFunction = new CubicEase
+        SettingsContent.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+    }
+
+    private TextBlock CreateText(string text, double size, Brush color, FontWeight weight)
+    {
+        return new TextBlock
+        {
+            Text = text,
+            FontSize = size,
+            Foreground = color,
+            FontWeight = weight,
+            TextWrapping = TextWrapping.Wrap
+        };
+    }
+
+    private Border CreateCard(UIElement content)
+    {
+        return new Border
+        {
+            Background = (Brush)FindResource("LumizCard"),
+            BorderBrush = (Brush)FindResource("LumizBorder"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(18),
+            Margin = new Thickness(0, 0, 0, 12),
+            Child = content
+        };
+    }
+
+    private void AddSection(StackPanel panel, string title, string description)
+    {
+        var stack = new StackPanel();
+        stack.Children.Add(CreateText(title, 12,
+            (Brush)FindResource("LumizText"), FontWeights.SemiBold));
+        stack.Children.Add(CreateText(description, 10,
+            (Brush)FindResource("LumizSecondaryText"), FontWeights.Normal));
+        stack.Children[1].SetValue(FrameworkElement.MarginProperty, new Thickness(0, 6, 0, 0));
+        panel.Children.Add(CreateCard(stack));
+    }
+
+    private void ShowCategory(string title, string description)
+    {
+        var panel = new StackPanel();
+        panel.Children.Add(CreateText(title, 30,
+            (Brush)FindResource("LumizText"), FontWeights.Bold));
+        var intro = CreateText(description, 13,
+            (Brush)FindResource("LumizSecondaryText"), FontWeights.Normal);
+        intro.Margin = new Thickness(0, 8, 0, 22);
+        panel.Children.Add(intro);
+
+        switch (title)
+        {
+            case "Général":
+                AddSection(panel, "Version de l'application",
+                    $"Lumiz Launcher · {Assembly.GetExecutingAssembly().GetName().Version}");
+                AddSection(panel, "Données locales",
+                    DataDirectory);
+                var openFolder = new Button
                 {
-                    EasingMode = EasingMode.EaseOut
+                    Content = "Ouvrir le dossier des données",
+                    Style = (Style)FindResource("LumizButtonStyle"),
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Margin = new Thickness(0, 0, 0, 12)
                 };
-
-                slideIn.EasingFunction = new CubicEase
+                openFolder.Click += (_, _) =>
                 {
-                    EasingMode = EasingMode.EaseOut
+                    Directory.CreateDirectory(DataDirectory);
+                    Process.Start(new ProcessStartInfo("explorer.exe", $"\"{DataDirectory}\"")
+                    {
+                        UseShellExecute = true
+                    });
                 };
+                panel.Children.Add(openFolder);
+                break;
 
-                SettingsContent.BeginAnimation(
-                    UIElement.OpacityProperty, fadeIn);
+            case "Apparence":
+                AddSection(panel, "Thème Lumiz",
+                    "Interface sombre graphite, surfaces contrastées et accent champagne. Le thème est appliqué à l'ensemble des modules.");
+                AddSection(panel, "Identité visuelle",
+                    "Palette principale : graphite, blanc cassé et champagne. Le confort de lecture reste prioritaire.");
+                break;
 
-                _settingsOffset.BeginAnimation(
-                    TranslateTransform.YProperty, slideIn);
-            };
+            case "Notifications":
+                AddSection(panel, "Centre de notifications",
+                    "Les notifications des modules apparaissent dans le panneau accessible depuis la cloche de la barre supérieure.");
+                AddSection(panel, "Conservation",
+                    "Les notifications sont actuellement conservées pendant la session de l'application. Leur historique persistant pourra être ajouté ultérieurement.");
+                break;
 
-            SettingsContent.BeginAnimation(
-                UIElement.OpacityProperty, fadeOut);
+            case "Gaming Hub":
+                AddSection(panel, "Bibliothèque",
+                    "La bibliothèque est stockée localement et dispose d'une copie de secours automatique.");
+                AddSection(panel, "Reconnaissance",
+                    "Les correspondances LaunchBox à très haute confiance sont ajoutées automatiquement. Les détections ambiguës génèrent une notification.");
+                break;
+
+            case "Performances":
+                AddSection(panel, "Actualisation matérielle",
+                    "Le Hardware Monitor actualise les informations de ressources toutes les 3 secondes.");
+                AddSection(panel, "Réseau",
+                    "Le Network Monitor actualise les débits des interfaces réseau chaque seconde.");
+                AddSection(panel, "Animations",
+                    "Les transitions de navigation sont volontairement courtes pour conserver une interface fluide.");
+                break;
+
+            case "Raccourcis":
+                AddSection(panel, "Actions rapides",
+                    "Les raccourcis vers les outils Windows sont accessibles depuis l'éclair de la barre supérieure et depuis Toolbox.");
+                AddSection(panel, "Raccourcis clavier",
+                    "La personnalisation des raccourcis clavier n'est pas encore disponible.");
+                break;
+
+            case "Modules":
+                AddSection(panel, "Modules disponibles",
+                    "Gaming Hub · Project Manager · Notes · File Manager · Game Tracker · Hardware Monitor · Network Monitor · Backup Manager · Toolbox · System Cleaner.");
+                AddSection(panel, "Architecture",
+                    "Les modules sont séparés afin de pouvoir évoluer indépendamment. Les données utilisateur restent locales.");
+                break;
+
+            default:
+                AddSection(panel, "Laboratoire Lumiz",
+                    "Un espace de travail modulaire conçu autour du principe : confort avant tout.");
+                break;
         }
 
-        private void ShowCategory(string title, string description)
+        NavigateCategory(new UserControl { Content = panel });
+    }
+
+    private void Category_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button) return;
+
+        string category = button.Content?.ToString() ?? "";
+        string title = category.Contains("Général") ? "Général"
+            : category.Contains("Apparence") ? "Apparence"
+            : category.Contains("Notifications") ? "Notifications"
+            : category.Contains("Gaming Hub") ? "Gaming Hub"
+            : category.Contains("Performances") ? "Performances"
+            : category.Contains("Raccourcis") ? "Raccourcis"
+            : category.Contains("Modules") ? "Modules"
+            : "Paramètres";
+
+        string description = title switch
         {
-            var panel = new StackPanel();
+            "Général" => "Informations générales et emplacement des données.",
+            "Apparence" => "Identité visuelle de l'application.",
+            "Notifications" => "Fonctionnement du centre de notifications.",
+            "Gaming Hub" => "Bibliothèque et reconnaissance des jeux.",
+            "Performances" => "Informations sur l'actualisation des ressources.",
+            "Raccourcis" => "Accès rapide aux outils et raccourcis.",
+            "Modules" => "Modules disponibles dans le Laboratoire Lumiz.",
+            _ => "Informations et préférences de Lumiz Launcher."
+        };
 
-            panel.Children.Add(new TextBlock
-            {
-                Text = title,
-                FontSize = 30,
-                FontWeight = FontWeights.Bold,
-                Foreground = (Brush)FindResource("LumizText")
-            });
-
-            panel.Children.Add(new TextBlock
-            {
-                Text = description,
-                FontSize = 13,
-                Foreground = (Brush)FindResource("LumizSecondaryText"),
-                Margin = new Thickness(0, 8, 0, 30),
-                TextWrapping = TextWrapping.Wrap
-            });
-
-            var card = new Border
-            {
-                Background = (Brush)FindResource("LumizCard"),
-                BorderBrush = (Brush)FindResource("LumizBorder"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(16),
-                Padding = new Thickness(24),
-                Child = new TextBlock
-                {
-                    Text = "Cette catégorie sera configurée ultérieurement.",
-                    FontSize = 13,
-                    Foreground = (Brush)FindResource("LumizSecondaryText"),
-                    TextWrapping = TextWrapping.Wrap
-                }
-            };
-
-            panel.Children.Add(card);
-
-            NavigateCategory(new UserControl
-            {
-                Content = panel
-            });
-        }
-
-        private void Category_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is not Button button)
-                return;
-
-            string category = button.Content?.ToString() ?? "";
-
-            string title = category.Contains("Général") ? "Général"
-                : category.Contains("Apparence") ? "Apparence"
-                : category.Contains("Notifications") ? "Notifications"
-                : category.Contains("Gaming Hub") ? "Gaming Hub"
-                : category.Contains("Performances") ? "Performances"
-                : category.Contains("Raccourcis") ? "Raccourcis"
-                : category.Contains("Modules") ? "Modules"
-                : "Paramètres";
-
-            string description = title switch
-            {
-                "Général" => "Configure les préférences générales de Lumiz Launcher.",
-                "Apparence" => "Personnalise l'apparence et le thème du launcher.",
-                "Notifications" => "Gère les notifications de Lumiz Launcher.",
-                "Gaming Hub" => "Personnalise ta bibliothèque et ton expérience de jeu.",
-                "Performances" => "Configure les performances et les animations.",
-                "Raccourcis" => "Personnalise les raccourcis clavier.",
-                "Modules" => "Gère les différents modules du launcher.",
-                _ => "Personnalise ton expérience Lumiz Launcher."
-            };
-
-            ShowCategory(title, description);
-        }
+        ShowCategory(title, description);
     }
 }
