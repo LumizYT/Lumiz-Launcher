@@ -9,6 +9,10 @@ on:
     branches:
       - main
 
+concurrency:
+  group: lumiz-launcher-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-latest
