@@ -57,8 +57,8 @@ public partial class BackupManagerView : UserControl
             string safety = result.SafetyBackupPath is null
                 ? "Aucune donnée précédente à sauvegarder."
                 : $"Sauvegarde de sécurité : {result.SafetyBackupPath}";
-            StatusText.Text = $"Restauration terminée : {result.RestoredFiles} fichier(s). {safety}";
             RefreshBackups();
+            StatusText.Text = $"Restauration terminée : {result.RestoredFiles} fichier(s). {safety}";
         }
         catch (Exception ex)
         {
