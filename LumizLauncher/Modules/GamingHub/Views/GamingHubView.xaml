@@ -250,14 +250,14 @@
 
                         <Ellipse Width="174"
                                  Height="174"
-                                 Stroke="#2538BDF8"
+                                 Stroke="#25D9B978"
                                  StrokeThickness="1"
                                  Opacity="0.7"/>
 
                         <Ellipse Width="125"
                                  Height="125"
                                  Fill="#142A261D"
-                                 Stroke="#5038BDF8"
+                                 Stroke="#50D9B978"
                                  StrokeThickness="1"/>
 
                         <!-- POINTS LUMINEUX -->

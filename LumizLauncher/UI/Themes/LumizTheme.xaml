@@ -29,7 +29,7 @@
                          StartPoint="0,0"
                          EndPoint="1,1">
         <GradientStop Color="#111315" Offset="0"/>
-        <GradientStop Color="#172338" Offset="0.55"/>
+        <GradientStop Color="#191D23" Offset="0.55"/>
         <GradientStop Color="#111315" Offset="1"/>
     </LinearGradientBrush>
 
@@ -39,8 +39,8 @@
     <LinearGradientBrush x:Key="LumizCard"
                          StartPoint="0,0"
                          EndPoint="1,1">
-        <GradientStop Color="#26364D" Offset="0"/>
-        <GradientStop Color="#1C293D" Offset="1"/>
+        <GradientStop Color="#252A31" Offset="0"/>
+        <GradientStop Color="#1D2127" Offset="1"/>
     </LinearGradientBrush>
 
     <SolidColorBrush x:Key="LumizHover"
