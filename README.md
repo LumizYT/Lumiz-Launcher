@@ -6,7 +6,7 @@ Lumiz Launcher est une application Windows de bureau développée en C# / WPF av
 
 La version complète est développée sur la branche `lumiz/final-version`. La branche `main` reste inchangée pendant cette phase de construction.
 
-## Données (v0.2.0)
+## Données (v0.3.0)
 
 Toutes les données vivent dans une base SQLite unique : `%LocalAppData%\Laboratoire Lumiz\Lumiz Launcher\lumiz.db` (jeux, décisions, projets et étapes, notes, suivi des jeux, réglages, notifications). Au premier lancement, les anciens fichiers JSON (`library.json`, `projects.json`, `notes.json`, `games.json`) sont migrés automatiquement, une seule fois, avec vérification des compteurs ; les JSON sont conservés en `.bak` et jamais supprimés.
 
@@ -32,11 +32,11 @@ dotnet run --project .\LumizLauncher\LumizLauncher.csproj
 ### Gaming Hub
 - Bibliothèque locale de jeux.
 - Découverte des applications installées à partir du registre Windows.
-- Reconnaissance à partir du catalogue LaunchBox.
-- Ajout automatique des correspondances à très haute confiance.
-- Notifications pour les détections ambiguës.
-- Sauvegarde JSON locale avec copie de secours.
-- Service RAWG disponible pour enrichir les fiches de jeux.
+- Reconnaissance des jeux via IGDB (authentification Twitch), jaquettes via SteamGridDB.
+- Détection locale : registre Windows et chemins Steam/Epic/GOG.
+- Ajout automatique des correspondances à très haute confiance, confirmation pour les cas incertains.
+- Métadonnées et jaquettes mises en cache dans la base SQLite et en local.
+- Clés API dans les user secrets uniquement : `Igdb:ClientId`, `Igdb:ClientSecret`, `SteamGridDb:ApiKey`.
 
 ### Project Manager
 - Création et suppression de projets.
@@ -99,10 +99,9 @@ Les données utilisateur sont stockées dans :
 
 `%LOCALAPPDATA%\Laboratoire Lumiz\Lumiz Launcher\`
 
-- Gaming Hub : `GamingHub\library.json`
-- Project Manager : `ProjectManager\projects.json`
-- Notes : `Notes\notes.json`
-- Game Tracker : `GameTracker\games.json`
+- Base unique : `lumiz.db` (jeux, projets, notes, tracker, réglages, notifications, cache IGDB/SteamGridDB)
+- Jaquettes téléchargées : `GamingHub\Covers\`
+- Les anciens JSON sont conservés en `.bak` après migration, jamais supprimés.
 
 Les sauvegardes exportées sont des archives ZIP. Les clés API doivent rester dans les .NET User Secrets et ne doivent jamais être ajoutées au dépôt.
 

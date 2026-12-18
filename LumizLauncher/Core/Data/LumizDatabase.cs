@@ -18,7 +18,7 @@ namespace LumizLauncher.Core.Data;
 /// </summary>
 public sealed class LumizDatabase
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -86,6 +86,7 @@ public sealed class LumizDatabase
 
             using var tx = connection.BeginTransaction();
             if (version < 1) CreateSchemaV1(connection, tx);
+            if (version < 2) CreateSchemaV2(connection, tx);
             using (var cmd = connection.CreateCommand())
             {
                 cmd.Transaction = tx;
@@ -137,6 +138,63 @@ public sealed class LumizDatabase
         cmd.Transaction = tx;
         cmd.CommandText = sql;
         cmd.ExecuteNonQuery();
+    }
+
+    private static void CreateSchemaV2(SqliteConnection c, SqliteTransaction tx)
+    {
+        // Cache des métadonnées externes (IGDB, SteamGridDB), avec expiration.
+        const string sql = """
+            CREATE TABLE IF NOT EXISTS metadata_cache(
+              provider TEXT NOT NULL, cache_key TEXT NOT NULL,
+              payload_json TEXT NOT NULL, fetched_at TEXT NOT NULL,
+              expires_at TEXT NOT NULL,
+              PRIMARY KEY(provider, cache_key));
+            """;
+        using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = sql;
+        cmd.ExecuteNonQuery();
+    }
+
+    // ---------- Cache de métadonnées externes ----------
+
+    public string? GetMetadataCache(string provider, string key)
+    {
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText =
+                "SELECT payload_json FROM metadata_cache WHERE provider=$p AND cache_key=$k AND expires_at>$now;";
+            cmd.Parameters.AddWithValue("$p", provider);
+            cmd.Parameters.AddWithValue("$k", key);
+            cmd.Parameters.AddWithValue("$now", Format(DateTime.UtcNow));
+            return cmd.ExecuteScalar() as string;
+        }
+    }
+
+    public void SetMetadataCache(string provider, string key, string payloadJson, TimeSpan ttl)
+    {
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO metadata_cache(provider,cache_key,payload_json,fetched_at,expires_at)
+                VALUES($p,$k,$payload,$fetched,$expires)
+                ON CONFLICT(provider,cache_key) DO UPDATE SET
+                  payload_json=$payload, fetched_at=$fetched, expires_at=$expires;
+                """;
+            DateTime now = DateTime.UtcNow;
+            cmd.Parameters.AddWithValue("$p", provider);
+            cmd.Parameters.AddWithValue("$k", key);
+            cmd.Parameters.AddWithValue("$payload", payloadJson);
+            cmd.Parameters.AddWithValue("$fetched", Format(now));
+            cmd.Parameters.AddWithValue("$expires", Format(now.Add(ttl)));
+            cmd.ExecuteNonQuery();
+        }
     }
 
     // ---------- Migration depuis les JSON historiques ----------

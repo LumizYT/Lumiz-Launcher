@@ -203,9 +203,13 @@ public sealed class DatabaseTests : IDisposable
 
     private static string FindRepoRoot()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "LumizLauncher")))
-            dir = dir.Parent;
-        return dir?.FullName ?? throw new InvalidOperationException("Racine du dépôt introuvable.");
+        foreach (string start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
+        {
+            var dir = new DirectoryInfo(start);
+            while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "LumizLauncher")))
+                dir = dir.Parent;
+            if (dir is not null) return dir.FullName;
+        }
+        throw new InvalidOperationException("Racine du dépôt introuvable.");
     }
 }

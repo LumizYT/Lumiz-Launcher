@@ -7,7 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using LumizLauncher.Modules.GamingHub.Models;
 using LumizLauncher.Modules.GamingHub.Services;
-using LumizLauncher.Modules.GamingHub.Services.LaunchBox;
+using LumizLauncher.Modules.GamingHub.Services.Metadata;
 
 namespace LumizLauncher.Modules.GamingHub.Views;
 
@@ -228,12 +228,7 @@ public partial class GamingHubView : UserControl
             LibraryStatusText.Text =
                 $"{candidates.Count} application(s) à analyser...";
 
-            var databaseService = new LaunchBoxDatabaseService();
-
-var catalogService = new LaunchBoxGameCatalogService();
-
-var recognitionService =
-    new GameRecognitionService(databaseService, catalogService);
+            var recognitionService = GameMetadataServices.CreateRecognitionService();
 
             var batchService =
                 new GameRecognitionBatchService(recognitionService);

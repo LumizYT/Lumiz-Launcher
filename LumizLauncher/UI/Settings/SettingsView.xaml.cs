@@ -140,7 +140,7 @@ public partial class SettingsView : UserControl
                 AddSection(panel, "Bibliothèque",
                     "La bibliothèque est stockée localement et dispose d'une copie de secours automatique.");
                 AddSection(panel, "Reconnaissance",
-                    "Les correspondances LaunchBox à très haute confiance sont ajoutées automatiquement. Les détections ambiguës génèrent une notification.");
+                    "Les correspondances IGDB à très haute confiance sont ajoutées automatiquement. Les détections ambiguës génèrent une notification.");
                 break;
 
             case "Performances":

@@ -29,7 +29,7 @@ public class GameRecognitionBatchService
         cancellationToken.ThrowIfCancellationRequested();
 
         progress?.Report(
-            $"Analyse LaunchBox terminée : {results.Count} applications analysées.");
+            $"Analyse IGDB terminée : {results.Count} applications analysées.");
 
         return results;
     }

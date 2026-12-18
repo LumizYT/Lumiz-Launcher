@@ -21,5 +21,11 @@
     <Compile Include="..\..\LumizLauncher\Modules\ProjectManager\Models\ProjectEntry.cs" Link="ProjectEntry.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\Notes\Models\NoteEntry.cs" Link="NoteEntry.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\GameTracker\Models\TrackedGame.cs" Link="TrackedGame.cs" />
+    <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Models\GameReviewItem.cs" Link="GameReviewItem.cs" />
+    <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Models\GameMetadataMatch.cs" Link="GameMetadataMatch.cs" />
+    <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\Metadata\MetadataCache.cs" Link="MetadataCache.cs" />
+    <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\Metadata\IgdbApiService.cs" Link="IgdbApiService.cs" />
+    <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\Metadata\SteamGridDbApiService.cs" Link="SteamGridDbApiService.cs" />
+    <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\GameRecognitionService.cs" Link="GameRecognitionService.cs" />
   </ItemGroup>
 </Project>
