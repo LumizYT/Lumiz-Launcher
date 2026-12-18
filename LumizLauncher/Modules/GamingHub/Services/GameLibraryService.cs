@@ -1,98 +1,27 @@
-
-using System.IO;
-using System.Text.Json;
-using System.Text.Json.Serialization;
+using LumizLauncher.Core.Data;
 using LumizLauncher.Modules.GamingHub.Models;
 
 namespace LumizLauncher.Modules.GamingHub.Services;
 
+/// <summary>Bibliothèque de jeux, stockée dans la base SQLite unique (lumiz.db).</summary>
 public class GameLibraryService
 {
-    private readonly string _directoryPath;
-    private readonly string _filePath;
-    private readonly string _backupPath;
-
-    private readonly JsonSerializerOptions _jsonOptions = new()
-    {
-        WriteIndented = true,
-        PropertyNameCaseInsensitive = true,
-        Converters = { new JsonStringEnumConverter() }
-    };
+    private readonly LumizDatabase _database;
 
     public GameLibraryData Data { get; private set; } = new();
 
-    public string FilePath => _filePath;
+    public string FilePath => _database.DatabasePath;
 
-    public GameLibraryService()
-    {
-        _directoryPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Laboratoire Lumiz",
-            "Lumiz Launcher",
-            "GamingHub");
+    public GameLibraryService() : this(LumizDatabase.Shared) { }
 
-        _filePath = Path.Combine(_directoryPath, "library.json");
-        _backupPath = _filePath + ".bak";
-    }
+    public GameLibraryService(LumizDatabase database) => _database = database;
 
-    public void Load()
-    {
-        Directory.CreateDirectory(_directoryPath);
-
-        if (!File.Exists(_filePath))
-        {
-            Data = new GameLibraryData();
-            Save();
-            return;
-        }
-
-        try
-        {
-            Data = ReadLibrary(_filePath);
-        }
-        catch (Exception ex) when (
-            ex is JsonException or IOException or InvalidDataException)
-        {
-            if (File.Exists(_backupPath))
-            {
-                Data = ReadLibrary(_backupPath);
-                Save();
-                return;
-            }
-
-            throw new InvalidDataException(
-                "La bibliothèque est invalide et aucune sauvegarde de secours n'est disponible. Le fichier original a été conservé.",
-                ex);
-        }
-    }
-
-    private GameLibraryData ReadLibrary(string path)
-    {
-        string json = File.ReadAllText(path);
-
-        return JsonSerializer.Deserialize<GameLibraryData>(
-            json, _jsonOptions)
-            ?? throw new InvalidDataException("Bibliothèque vide ou invalide.");
-    }
+    public void Load() => Data = _database.LoadLibrary();
 
     public void Save()
     {
-        Directory.CreateDirectory(_directoryPath);
-
         Data.LastSaved = DateTime.Now;
-
-        string temporaryPath = _filePath + ".tmp";
-
-        string json = JsonSerializer.Serialize(Data, _jsonOptions);
-
-        File.WriteAllText(temporaryPath, json);
-
-        if (File.Exists(_filePath))
-        {
-            File.Copy(_filePath, _backupPath, overwrite: true);
-        }
-
-        File.Move(temporaryPath, _filePath, overwrite: true);
+        _database.SaveLibrary(Data);
     }
 
     public bool AddGame(GameEntry game)
