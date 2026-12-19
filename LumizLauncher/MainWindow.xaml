@@ -13,18 +13,6 @@
         FontFamily="{StaticResource LumizFontFamily}">
 
     <Grid Background="{StaticResource LumizBackground}">
-        <!-- Halo violet très diffus, en haut à droite -->
-        <Ellipse Width="620" Height="620"
-                 HorizontalAlignment="Right" VerticalAlignment="Top"
-                 Margin="0,-340,-220,0" IsHitTestVisible="False">
-            <Ellipse.Fill>
-                <RadialGradientBrush>
-                    <GradientStop Color="#1F7C6CFF" Offset="0"/>
-                    <GradientStop Color="#0A7C6CFF" Offset="0.55"/>
-                    <GradientStop Color="#007C6CFF" Offset="1"/>
-                </RadialGradientBrush>
-            </Ellipse.Fill>
-        </Ellipse>
         <ui:MainView/>
     </Grid>
 

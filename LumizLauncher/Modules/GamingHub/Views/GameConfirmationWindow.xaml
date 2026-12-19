@@ -21,8 +21,7 @@
 
         <StackPanel Grid.Row="0" Orientation="Horizontal">
             <Image Source="{StaticResource LumizLogoImage}" Width="44" Height="44"
-                   RenderOptions.BitmapScalingMode="HighQuality"
-                   Effect="{StaticResource LumizGlow}"/>
+                   RenderOptions.BitmapScalingMode="HighQuality"/>
             <StackPanel Margin="15,0,0,0" VerticalAlignment="Center">
                 <TextBlock Text="LABORATOIRE LUMIZ"
                            Style="{StaticResource LumizEyebrowStyle}" FontSize="9"/>

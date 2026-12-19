@@ -6,6 +6,11 @@ Lumiz Launcher est une application Windows de bureau développée en C# / WPF av
 
 La version complète est développée sur la branche `lumiz/final-version`. La branche `main` reste inchangée pendant cette phase de construction.
 
+## Clignotement des menus, second correctif (v0.7.3)
+
+- Le clignotement des menus déroulants persistait en réel sur la v0.7.2 (vidéo de Liam le 19/12 : menu de l'intervalle qui clignote, « Toutes les 15 minutes » en fantôme sous le champ, traces pendant les transitions Général/Notifications). Correctif différent de la v0.7.2 : **plus aucune animation de transition** (fondu entrant et glissement supprimés, remplacement instantané des pages et modules, panneau contextuel instantané), **popup ComboBox non transparent** (`AllowsTransparency=False`, fenêtre classique, coins carrés, plus de fenêtre superposée), **rendu logiciel WPF forcé** au démarrage (la RTX 3060 de Liam est en erreur 43 sous Windows, le rendu matériel n'y est pas fiable ; l'interface légère et sans animation s'y prête), halos de focus et ombres des conteneurs parents retirés, fonds semi-transparents du design system rendus opaques, texte de sélection du ComboBox dessiné une seule fois (zone éditable masquée en `Collapsed`, présentateur masqué en mode éditable), coche des cases à cocher en visibilité plutôt qu'en opacité.
+- Seul le retest réel de Liam tranche : l'exe n'est pas lancé sous Windows côté développement.
+
 ## Réinitialisation et correctifs d'affichage (v0.7.2)
 
 - **Bouton « Réinitialiser l'app »** (Paramètres → Général → Données locales, demandé par Liam) : confirmation claire d'abord (défaut sur Non), puis l'ancien dossier de données est **renommé en sauvegarde datée** à côté de l'actuel, jamais supprimé, un dossier vide est recréé et l'app redémarre comme si elle venait d'être installée (jeux, projets, notes et réglages à zéro, premier enregistrement des jeux à refaire). Les clés IGDB et SteamGridDB en user secrets, hors du dossier, restent intactes. Verrous gérés dans l'ordre : surveillance arrêtée et attendue, pools SQLite vidés avant chaque tentative de renommage (retenté quelques fois), tray fermé avant la relance (pas d'icône fantôme ni de double instance). En cas d'échec, les données actuelles sont intactes et l'arrière-plan repart.

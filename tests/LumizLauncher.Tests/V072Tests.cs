@@ -281,8 +281,9 @@ public class V072Tests : IDisposable
     [Fact]
     public void Transitions_sans_fondu_sortant_et_horloges_retirees()
     {
-        // Borné aux méthodes de navigation : le panneau contextuel de
-        // MainView garde son propre fondu, sans rapport.
+        // Mis à jour en v0.7.3 : le fondu entrant restant en v0.7.2
+        // laissait encore des traces chez Liam, il n'y a plus aucune
+        // animation de transition (voir V073Tests).
         foreach (var (source, method) in new[]
         {
             (ReadSource("UI", "Settings", "SettingsView.xaml.cs"),
@@ -293,13 +294,11 @@ public class V072Tests : IDisposable
         {
             int start = source.IndexOf(method, StringComparison.Ordinal);
             Assert.True(start >= 0, method);
-            string body = source[start..Math.Min(source.Length, start + 3000)];
-            // Plus d'enchaînement fondu sortant -> remplacement : c'est
-            // lui qui laissait l'autre page en transparence.
+            string body = source[start..Math.Min(source.Length, start + 1200)];
             Assert.DoesNotContain("fadeOut", body);
-            // Horloges retirées à la fin de la transition.
-            Assert.Contains("BeginAnimation(UIElement.OpacityProperty, null)", body);
-            Assert.Contains("_navigationGeneration", source);
+            Assert.DoesNotContain("fadeIn", body);
+            Assert.DoesNotContain("BeginAnimation", body);
+            Assert.DoesNotContain("DoubleAnimation", body);
         }
     }
 }

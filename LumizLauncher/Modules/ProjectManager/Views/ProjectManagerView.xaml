@@ -94,8 +94,7 @@
                                 HorizontalAlignment="Center" MaxWidth="380">
                         <Image Source="{StaticResource LumizLogoImage}"
                                Width="72" Height="72" HorizontalAlignment="Center"
-                               RenderOptions.BitmapScalingMode="HighQuality"
-                               Effect="{StaticResource LumizGlow}"/>
+                               RenderOptions.BitmapScalingMode="HighQuality"/>
                         <TextBlock Text="Ton prochain projet commence ici."
                                    FontFamily="{StaticResource LumizDisplayFontFamily}"
                                    Foreground="{StaticResource LumizText}"

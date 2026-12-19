@@ -4,7 +4,6 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using LumizLauncher.Core.Data;
 using LumizLauncher.Core.Services;
 using LumizLauncher.Infrastructure.Windows;
@@ -13,68 +12,25 @@ namespace LumizLauncher.UI.Settings;
 
 public partial class SettingsView : UserControl
 {
-    private readonly TranslateTransform _settingsOffset = new();
-    private static readonly Duration NavigationDuration =
-        new(TimeSpan.FromMilliseconds(190));
-
     private string DataDirectory => LumizDatabase.DefaultRootDirectory;
-
-    // Génération de navigation : seul le dernier clic applique sa
-    // transition, les clics rapides ne s'empilent plus (v0.7.2).
-    private int _navigationGeneration;
 
     public SettingsView()
     {
         InitializeComponent();
-        SettingsContent.RenderTransform = _settingsOffset;
         UpdateCategoryHighlight("Général");
         ShowCategory("Général", "Démarrage, surveillance des nouveaux jeux et bibliothèque : de vrais réglages, appliqués immédiatement.");
     }
 
     /// <summary>
-    /// Transition de catégorie sans traces (v0.7.2) : le contenu est
-    /// remplacé immédiatement, seule la nouvelle page entre en fondu.
-    /// L'ancien enchaînement fondu sortant → remplacement → fondu
-    /// entrant laissait l'autre page visible en transparence pendant
-    /// la transition, et les clics rapides empilaient les remplacements
-    /// (clignotements, superpositions). À la fin, les horloges
-    /// d'animation sont retirées : aucun transform ni opacité animée
-    /// ne reste sur l'ancêtre des menus déroulants et cases à cocher,
-    /// ce qui faisait clignoter leurs popups.
+    /// Changement de catégorie instantané (v0.7.3) : aucune animation,
+    /// aucun fondu, aucun transform sur l'ancêtre des menus déroulants
+    /// et cases à cocher. Le fondu entrant de la v0.7.2 laissait encore
+    /// des traces et faisait clignoter les popups chez Liam (vidéo du
+    /// 2026-12-19) : le contenu est simplement remplacé, point.
     /// </summary>
     private void NavigateCategory(UserControl newContent)
     {
-        int generation = ++_navigationGeneration;
-
-        // Annuler toute transition en cours avant d'en lancer une autre.
-        SettingsContent.BeginAnimation(UIElement.OpacityProperty, null);
-        _settingsOffset.BeginAnimation(TranslateTransform.YProperty, null);
-
         SettingsContent.Content = newContent;
-        SettingsContent.Opacity = 0;
-        _settingsOffset.Y = 10;
-
-        var fadeIn = new DoubleAnimation(0, 1, NavigationDuration)
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
-        var slideIn = new DoubleAnimation(10, 0, NavigationDuration)
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
-        fadeIn.Completed += (_, _) =>
-        {
-            if (generation != _navigationGeneration) return;
-            // Retirer les horloges : retour à des valeurs locales
-            // franches, plus aucun calque animé sous les popups.
-            SettingsContent.BeginAnimation(UIElement.OpacityProperty, null);
-            _settingsOffset.BeginAnimation(TranslateTransform.YProperty, null);
-            SettingsContent.Opacity = 1;
-            _settingsOffset.Y = 0;
-        };
-
-        SettingsContent.BeginAnimation(UIElement.OpacityProperty, fadeIn);
-        _settingsOffset.BeginAnimation(TranslateTransform.YProperty, slideIn);
     }
 
     private TextBlock CreateText(string text, double size, Brush color, FontWeight weight)
