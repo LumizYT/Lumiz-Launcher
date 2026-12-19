@@ -1,5 +1,4 @@
 using LumizLauncher.Core.Data;
-using LumizLauncher.Modules.GameTracker.Models;
 using LumizLauncher.Modules.GamingHub.Models;
 using LumizLauncher.Modules.Notes.Models;
 using LumizLauncher.Modules.ProjectManager.Models;
@@ -16,6 +15,17 @@ public sealed class DatabaseTests : IDisposable
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+    }
+
+    /// <summary>Game Tracker supprimé en v0.7.0 : table conservée, lue en SQL brut.</summary>
+    private long TrackerRowCount(LumizDatabase db)
+    {
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection(
+            $"Data Source={db.DatabasePath}");
+        connection.Open();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM tracker_entries;";
+        return (long)cmd.ExecuteScalar()!;
     }
 
     private void WriteLegacy(string folder, string file, string json)
@@ -73,9 +83,8 @@ public sealed class DatabaseTests : IDisposable
         Assert.Single(db.LoadNotes());
         Assert.Equal("Idée", db.LoadNotes()[0].Title);
 
-        var tracker = db.LoadTracker();
-        Assert.Single(tracker);
-        Assert.Equal(GameProgressStatus.InProgress, tracker[0].Status);
+        // Module supprimé, mais la donnée historique migrée est conservée.
+        Assert.Equal(1, TrackerRowCount(db));
 
         // JSON conservés, copie .bak créée, jamais supprimés.
         foreach (var (folder, file) in new[]
@@ -99,7 +108,7 @@ public sealed class DatabaseTests : IDisposable
         Assert.Single(db.LoadLibrary().Games);
         Assert.Single(db.LoadProjects());
         Assert.Single(db.LoadNotes());
-        Assert.Single(db.LoadTracker());
+        Assert.Equal(1, TrackerRowCount(db));
     }
 
     [Fact]
@@ -110,7 +119,7 @@ public sealed class DatabaseTests : IDisposable
         Assert.Empty(db.LoadLibrary().Games);
         Assert.Empty(db.LoadProjects());
         Assert.Empty(db.LoadNotes());
-        Assert.Empty(db.LoadTracker());
+        Assert.Equal(0, TrackerRowCount(db));
     }
 
     [Fact]
@@ -144,9 +153,6 @@ public sealed class DatabaseTests : IDisposable
 
         db.SaveNotes(new[] { new NoteEntry { Id = "n9", Title = "T", Content = "C" } });
         Assert.Equal("C", db.LoadNotes()[0].Content);
-
-        db.SaveTracker(new[] { new TrackedGame { Id = "t9", Title = "G", Status = GameProgressStatus.Completed } });
-        Assert.Equal(GameProgressStatus.Completed, db.LoadTracker()[0].Status);
 
         Assert.Null(db.GetSetting("absent"));
         db.SetSetting("theme", "graphite");

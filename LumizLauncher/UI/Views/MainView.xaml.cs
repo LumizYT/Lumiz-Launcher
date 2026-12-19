@@ -101,8 +101,6 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
             () => new LumizLauncher.Modules.Notes.Views.NotesView());
         _navigation.Register("file-manager",
             () => new LumizLauncher.Modules.FileManager.Views.FileManagerView());
-        _navigation.Register("game-tracker",
-            () => new LumizLauncher.Modules.GameTracker.Views.GameTrackerView());
         _navigation.Register("network-monitor",
             () => new LumizLauncher.Modules.NetworkMonitor.Views.NetworkMonitorView());
         _navigation.Register("backup-manager",
@@ -115,8 +113,11 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
             () => new LumizLauncher.Modules.HardwareMonitor.Views.HardwareMonitorView());
         _navigation.Register("settings",
             () => new LumizLauncher.UI.Settings.SettingsView());
-        _navigation.NavigationRequested += (_, content) =>
+        _navigation.NavigationRequested += (moduleId, content) =>
+        {
+            UpdateNavHighlight(moduleId);
             NavigateTo((UserControl)content);
+        };
 
         ShowGamingHub();
         UpdateNotificationBadge();
@@ -160,6 +161,29 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
             viewer.ScrollToVerticalOffset(Math.Clamp(offset, 0, viewer.ScrollableHeight));
             e.Handled = true;
             return;
+        }
+    }
+
+    /// <summary>
+    /// Surlignage violet de la navigation (v0.7.0) : suit le module
+    /// actif au lieu de rester figé sur Gaming Hub, dont le style actif
+    /// était codé en dur dans le XAML. Paramètres (hors barre latérale)
+    /// n'allume aucun bouton.
+    /// </summary>
+    private void UpdateNavHighlight(string moduleId)
+    {
+        var buttons = new[]
+        {
+            NavGamingHub, NavProjectManager, NavNotes, NavFileManager,
+            NavNetworkMonitor, NavBackupManager, NavToolbox,
+            NavSystemCleaner, NavHardwareMonitor
+        };
+        foreach (var button in buttons)
+        {
+            bool active = string.Equals(
+                button.Tag?.ToString(), moduleId, StringComparison.OrdinalIgnoreCase);
+            button.Style = (Style)FindResource(
+                active ? "SidebarButtonActive" : "SidebarButton");
         }
     }
 

@@ -67,7 +67,11 @@
                                         <TextBlock Text="{Binding Name, Mode=OneWay}"
                                                    Foreground="{StaticResource LumizText}"
                                                    FontWeight="SemiBold" FontSize="13"
-                                                   TextTrimming="CharacterEllipsis"/>
+                                                   TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding StatusLabel, Mode=OneWay}"
+                                                   Foreground="{StaticResource LumizAccentAlt}"
+                                                   FontSize="10" FontWeight="Bold"
+                                                   Margin="0,4,0,0"/>
                                         <ProgressBar Value="{Binding Progress, Mode=OneWay}"
                                                      Maximum="100" Height="5"
                                                      Margin="0,11,0,7"/>
@@ -129,10 +133,18 @@
                                            Foreground="{StaticResource LumizMutedText}"
                                            FontSize="11" Margin="0,6,0,0"/>
                             </StackPanel>
-                            <Button Grid.Column="1" Content="Supprimer le projet"
-                                    Style="{StaticResource LumizDangerButtonStyle}"
-                                    VerticalAlignment="Top"
-                                    Click="DeleteProject_Click"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                        VerticalAlignment="Top">
+                                <Button x:Name="PauseProjectButton" Content="⏸"
+                                        Width="44" Padding="0,10" FontSize="15"
+                                        Margin="0,0,8,0"
+                                        Style="{StaticResource LumizGhostButtonStyle}"
+                                        Click="PauseProject_Click"
+                                        ToolTip="Mettre le projet en pause / reprendre"/>
+                                <Button Content="Supprimer le projet"
+                                        Style="{StaticResource LumizDangerButtonStyle}"
+                                        Click="DeleteProject_Click"/>
+                            </StackPanel>
                         </Grid>
 
                         <!-- Progression -->
@@ -226,21 +238,26 @@
                             </StackPanel>
                         </Grid>
 
-                        <!-- État -->
+                        <!-- État automatique (v0.7.0) : en cours par défaut,
+                             terminé quand toutes les étapes sont cochées,
+                             pause/reprendre via le bouton ⏸/▶ en haut. -->
                         <Grid Grid.Row="3" Margin="0,18,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="ÉTAT DU PROJET"
-                                       Style="{StaticResource LumizLabelStyle}"
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="ÉTAT DU PROJET (AUTOMATIQUE)"
+                                           Style="{StaticResource LumizLabelStyle}"/>
+                                <TextBlock Text="En cours par défaut, terminé quand toutes les étapes sont cochées. Le bouton ⏸ met en pause, ▶ reprend."
+                                           Foreground="{StaticResource LumizMutedText}"
+                                           FontSize="10" TextWrapping="Wrap"
+                                           Margin="0,4,0,0"/>
+                            </StackPanel>
+                            <TextBlock x:Name="ProjectStatusText" Grid.Column="1"
+                                       Foreground="{StaticResource LumizAccentAlt}"
+                                       FontSize="14" FontWeight="Bold"
                                        VerticalAlignment="Center"/>
-                            <ComboBox x:Name="ProjectStatusBox" Grid.Column="1" Width="190"
-                                      SelectionChanged="ProjectStatusBox_SelectionChanged">
-                                <ComboBoxItem Content="En cours" Tag="InProgress"/>
-                                <ComboBoxItem Content="Terminé" Tag="Completed"/>
-                                <ComboBoxItem Content="En pause" Tag="Paused"/>
-                            </ComboBox>
                         </Grid>
                     </Grid>
                 </Grid>

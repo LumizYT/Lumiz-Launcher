@@ -200,7 +200,7 @@
                                            Foreground="{StaticResource LumizText}"
                                            FontSize="14" FontWeight="SemiBold"
                                            Margin="2,13,2,4"
-                                           TextTrimming="CharacterEllipsis"/>
+                                           TextWrapping="Wrap"/>
                                 <TextBlock Text="{Binding Platform, Mode=OneWay}"
                                            Foreground="{StaticResource LumizAccentAlt}"
                                            FontSize="10" FontWeight="Bold"
@@ -253,11 +253,11 @@
                                         <TextBlock Text="{Binding DisplayLabel, Mode=OneWay}"
                                                    Foreground="{StaticResource LumizText}"
                                                    FontSize="13" FontWeight="SemiBold"
-                                                   TextTrimming="CharacterEllipsis"/>
+                                                   TextWrapping="Wrap"/>
                                         <TextBlock Text="{Binding ExecutablePath, Mode=OneWay}"
                                                    Foreground="{StaticResource LumizSecondaryText}"
                                                    FontSize="10"
-                                                   TextTrimming="CharacterEllipsis"/>
+                                                   TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal"
                                                 VerticalAlignment="Center">

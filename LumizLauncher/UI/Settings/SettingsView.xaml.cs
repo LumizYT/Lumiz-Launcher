@@ -24,7 +24,8 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
         SettingsContent.RenderTransform = _settingsOffset;
-        ShowCategory("Paramètres", "Informations et préférences de Lumiz Launcher.");
+        UpdateCategoryHighlight("Général");
+        ShowCategory("Général", "Démarrage, surveillance et notifications : de vrais réglages, enregistrés immédiatement.");
     }
 
     private void NavigateCategory(UserControl newContent)
@@ -145,12 +146,103 @@ public partial class SettingsView : UserControl
 
         panel.Children.Add(CreateBackgroundToggle(
             "Surveiller les nouveaux jeux en arrière-plan",
-            "Vérification toutes les 30 minutes et au retour de veille, " +
+            "Vérification périodique et au retour de veille, " +
             "après le premier enregistrement. Un jeu certain est ajouté " +
-            "automatiquement ; en cas de doute, tu reçois une notification Windows " +
-            "et une notification dans l'app, sans ajout.",
+            "automatiquement ; en cas de doute, tu reçois une notification " +
+            "dans l'app (et Windows si activée ci-dessous), sans ajout.",
             BackgroundPreferences.IsWatchEnabled(database),
             enabled => BackgroundPreferences.SetWatchEnabled(database, enabled)));
+
+        panel.Children.Add(CreateIntervalSelector(database));
+
+        panel.Children.Add(CreateBackgroundToggle(
+            "Notifications Windows",
+            "Affiche aussi une notification Windows quand un nouveau jeu " +
+            "demande ton avis. Désactivée, la notification reste visible " +
+            "dans l'app, sans fenêtre Windows.",
+            BackgroundPreferences.IsWindowsNotificationsEnabled(database),
+            enabled => BackgroundPreferences.SetWindowsNotificationsEnabled(database, enabled)));
+    }
+
+    /// <summary>
+    /// Intervalle de vérification des nouveaux jeux, persisté en base et
+    /// relu à chaque cycle par la surveillance : effet au cycle suivant,
+    /// sans redémarrer l'app.
+    /// </summary>
+    private Border CreateIntervalSelector(LumizDatabase database)
+    {
+        var stack = new StackPanel();
+        stack.Children.Add(CreateText(
+            "Intervalle de vérification des nouveaux jeux", 12,
+            (Brush)FindResource("LumizText"), FontWeights.SemiBold));
+        var combo = new ComboBox
+        {
+            Width = 220,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 10, 0, 0)
+        };
+        foreach (var minutes in BackgroundPreferences.AllowedWatchIntervalMinutes)
+            combo.Items.Add(new ComboBoxItem
+            {
+                Content = minutes >= 60
+                    ? $"Toutes les {minutes / 60} h"
+                    : $"Toutes les {minutes} minutes",
+                Tag = minutes
+            });
+        int current = BackgroundPreferences.GetWatchIntervalMinutes(database);
+        combo.SelectedIndex = Array.IndexOf(
+            BackgroundPreferences.AllowedWatchIntervalMinutes, current);
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (combo.SelectedItem is ComboBoxItem item && item.Tag is int minutes)
+                BackgroundPreferences.SetWatchIntervalMinutes(database, minutes);
+        };
+        stack.Children.Add(combo);
+        var text = CreateText(
+            "Prend effet au prochain cycle de surveillance, sans redémarrage.",
+            10, (Brush)FindResource("LumizSecondaryText"), FontWeights.Normal);
+        text.Margin = new Thickness(0, 8, 0, 0);
+        stack.Children.Add(text);
+        return CreateCard(stack);
+    }
+
+    private void AddNotificationSettings(StackPanel panel)
+    {
+        LumizDatabase database;
+        try { database = LumizDatabase.Shared; }
+        catch (Exception)
+        {
+            AddSection(panel, "Notifications",
+                "Réglages indisponibles : la base locale n'a pas pu être ouverte.");
+            return;
+        }
+
+        panel.Children.Add(CreateBackgroundToggle(
+            "Notifications Windows",
+            "Fenêtre Windows quand un nouveau jeu demande ton avis. " +
+            "Désactivée, tout reste dans le centre de notifications de l'app.",
+            BackgroundPreferences.IsWindowsNotificationsEnabled(database),
+            enabled => BackgroundPreferences.SetWindowsNotificationsEnabled(database, enabled)));
+
+        AddSection(panel, "Centre de notifications",
+            "Les notifications des modules apparaissent dans le panneau accessible depuis la cloche de la barre supérieure. Les 100 plus récentes sont conservées dans la base locale.");
+
+        var clear = new Button
+        {
+            Content = "Effacer l'historique des notifications",
+            Style = (Style)FindResource("LumizButtonStyle"),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 0, 0, 12)
+        };
+        clear.Click += (_, _) =>
+        {
+            // Efface l'historique affiché ; les clés anti-doublon sont
+            // conservées en base, rien ne sera re-signalé.
+            database.ClearNotifications();
+            clear.Content = "Historique effacé";
+            clear.IsEnabled = false;
+        };
+        panel.Children.Add(clear);
     }
 
     private void ShowCategory(string title, string description)
@@ -165,11 +257,21 @@ public partial class SettingsView : UserControl
 
         switch (title)
         {
-            case "Général":
+            case "Notifications":
+                AddNotificationSettings(panel);
+                break;
+
+            case "Gaming Hub":
+                AddBackgroundSettings(panel);
+                AddSection(panel, "Bibliothèque et reconnaissance",
+                    "Bibliothèque locale incrémentale : les jeux enregistrés et tes réponses (oui / non / ignorer / reporter) sont conservés sans réindexation. Les correspondances IGDB certaines sont ajoutées automatiquement, les doutes te sont signalés sans ajout.");
+                break;
+
+            default: // Général
+                AddBackgroundSettings(panel);
                 AddSection(panel, "Version de l'application",
                     $"Lumiz Launcher · {Assembly.GetExecutingAssembly().GetName().Version}");
-                AddSection(panel, "Données locales",
-                    DataDirectory);
+                AddSection(panel, "Données locales", DataDirectory);
                 var openFolder = new Button
                 {
                     Content = "Ouvrir le dossier des données",
@@ -186,90 +288,35 @@ public partial class SettingsView : UserControl
                     });
                 };
                 panel.Children.Add(openFolder);
-                AddBackgroundSettings(panel);
-                break;
-
-            case "Apparence":
-                AddSection(panel, "Thème Lumiz",
-                    "Interface sombre bleu-noir, surfaces épurées et accent violet électrique. Le thème est appliqué à l'ensemble des modules.");
-                AddSection(panel, "Identité visuelle",
-                    "Palette principale : bleu-noir froid, violet électrique et cyan. Le confort de lecture reste prioritaire.");
-                break;
-
-            case "Notifications":
-                AddSection(panel, "Centre de notifications",
-                    "Les notifications des modules apparaissent dans le panneau accessible depuis la cloche de la barre supérieure.");
-                AddSection(panel, "Conservation",
-                    "Les notifications sont conservées dans la base locale (lumiz.db) et restent visibles après redémarrage. Les 100 plus récentes sont gardées.");
-                break;
-
-            case "Gaming Hub":
-                AddSection(panel, "Bibliothèque",
-                    "La bibliothèque est stockée localement et dispose d'une copie de secours automatique.");
-                AddSection(panel, "Reconnaissance",
-                    "Les correspondances IGDB à très haute confiance sont ajoutées automatiquement. Les détections ambiguës génèrent une notification, sans ajout.");
-                AddSection(panel, "Arrière-plan",
-                    "Après le premier enregistrement, Lumiz Launcher reste dans la zone de notification, démarre avec Windows et vérifie les nouveaux jeux toutes les 30 minutes. Réglages dans Général.");
-                break;
-
-            case "Performances":
-                AddSection(panel, "Actualisation matérielle",
-                    "Le Hardware Monitor actualise les informations de ressources toutes les 3 secondes.");
-                AddSection(panel, "Réseau",
-                    "Le Network Monitor actualise les débits des interfaces réseau chaque seconde.");
-                AddSection(panel, "Animations",
-                    "Les transitions de navigation sont volontairement courtes pour conserver une interface fluide.");
-                break;
-
-            case "Raccourcis":
-                AddSection(panel, "Actions rapides",
-                    "Les raccourcis vers les outils Windows sont accessibles depuis l'éclair de la barre supérieure et depuis Toolbox.");
-                AddSection(panel, "Raccourcis clavier",
-                    "La personnalisation des raccourcis clavier n'est pas encore disponible.");
-                break;
-
-            case "Modules":
-                AddSection(panel, "Modules disponibles",
-                    "Gaming Hub · Project Manager · Notes · File Manager · Game Tracker · Hardware Monitor · Network Monitor · Backup Manager · Toolbox · System Cleaner.");
-                AddSection(panel, "Architecture",
-                    "Les modules sont séparés afin de pouvoir évoluer indépendamment. Les données utilisateur restent locales.");
-                break;
-
-            default:
-                AddSection(panel, "Laboratoire Lumiz",
-                    "Un espace de travail modulaire conçu autour du principe : confort avant tout.");
                 break;
         }
 
         NavigateCategory(new UserControl { Content = panel });
     }
 
+    private void UpdateCategoryHighlight(string title)
+    {
+        foreach (var button in new[]
+                 { CategoryGeneral, CategoryNotifications, CategoryGamingHub })
+        {
+            bool active = string.Equals(
+                button.Tag?.ToString(), title, StringComparison.OrdinalIgnoreCase);
+            button.Style = (Style)FindResource(
+                active ? "LumizNavButtonActiveStyle" : "LumizNavButtonStyle");
+        }
+    }
+
     private void Category_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button) return;
-
-        string category = button.Content?.ToString() ?? "";
-        string title = category.Contains("Général") ? "Général"
-            : category.Contains("Apparence") ? "Apparence"
-            : category.Contains("Notifications") ? "Notifications"
-            : category.Contains("Gaming Hub") ? "Gaming Hub"
-            : category.Contains("Performances") ? "Performances"
-            : category.Contains("Raccourcis") ? "Raccourcis"
-            : category.Contains("Modules") ? "Modules"
-            : "Paramètres";
-
+        string title = button.Tag?.ToString() ?? "Général";
         string description = title switch
         {
-            "Général" => "Informations générales et emplacement des données.",
-            "Apparence" => "Identité visuelle de l'application.",
-            "Notifications" => "Fonctionnement du centre de notifications.",
-            "Gaming Hub" => "Bibliothèque et reconnaissance des jeux.",
-            "Performances" => "Informations sur l'actualisation des ressources.",
-            "Raccourcis" => "Accès rapide aux outils et raccourcis.",
-            "Modules" => "Modules disponibles dans le Laboratoire Lumiz.",
-            _ => "Informations et préférences de Lumiz Launcher."
+            "Notifications" => "Notifications Windows et historique de l'app.",
+            "Gaming Hub" => "Surveillance des nouveaux jeux et bibliothèque.",
+            _ => "Démarrage, surveillance et notifications : de vrais réglages, enregistrés immédiatement."
         };
-
+        UpdateCategoryHighlight(title);
         ShowCategory(title, description);
     }
 }

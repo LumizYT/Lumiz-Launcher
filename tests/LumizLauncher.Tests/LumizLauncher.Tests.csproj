@@ -20,7 +20,6 @@
     <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Models\GameLibraryData.cs" Link="GameLibraryData.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\ProjectManager\Models\ProjectEntry.cs" Link="ProjectEntry.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\Notes\Models\NoteEntry.cs" Link="NoteEntry.cs" />
-    <Compile Include="..\..\LumizLauncher\Modules\GameTracker\Models\TrackedGame.cs" Link="TrackedGame.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Models\GameReviewItem.cs" Link="GameReviewItem.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Models\GameMetadataMatch.cs" Link="GameMetadataMatch.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\Metadata\MetadataCache.cs" Link="MetadataCache.cs" />
@@ -41,7 +40,6 @@
     <Compile Include="..\..\LumizLauncher\UI\ViewModels\NavigationViewModel.cs" Link="NavigationViewModel.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\ProjectManager\Services\ProjectStore.cs" Link="ProjectStore.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\Notes\Services\NoteStore.cs" Link="NoteStore.cs" />
-    <Compile Include="..\..\LumizLauncher\Modules\GameTracker\Services\GameTrackerStore.cs" Link="GameTrackerStore.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\BackupManager\Services\BackupService.cs" Link="BackupService.cs" />
   </ItemGroup>
 </Project>

@@ -3,7 +3,6 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Data.Sqlite;
-using LumizLauncher.Modules.GameTracker.Models;
 using LumizLauncher.Modules.GamingHub.Models;
 using LumizLauncher.Modules.Notes.Models;
 using LumizLauncher.Modules.ProjectManager.Models;
@@ -350,10 +349,15 @@ public sealed class LumizDatabase
             InsertNotes(c, tx, notes);
             return notes.Count;
         });
+        // Game Tracker supprimé en v0.7.0 (demande de Liam) : la table
+        // tracker_entries et ses données sont conservées telles quelles
+        // dans la base, sans usage ni interface. La migration du JSON
+        // historique reste assurée pour ne rien perdre chez les anciens
+        // utilisateurs qui ne l'auraient pas encore migré.
         MigrateOne("tracker", LegacyPath("GameTracker", "games.json"), (c, tx) =>
         {
-            var games = ReadJson<List<TrackedGame>>(LegacyPath("GameTracker", "games.json"));
-            InsertTracker(c, tx, games);
+            var games = ReadJson<List<LegacyTrackedGame>>(LegacyPath("GameTracker", "games.json"));
+            InsertLegacyTracker(c, tx, games);
             return games.Count;
         });
     }
@@ -1049,96 +1053,43 @@ public sealed class LumizDatabase
         }
     }
 
-    // ---------- Game Tracker ----------
+    // ---------- Game Tracker (supprimé en v0.7.0) ----------
+    // Module, vues et API retirés à la demande de Liam. Choix documenté :
+    // la table tracker_entries reste en place avec ses données, sans
+    // usage, pour ne casser aucune base existante ni perdre l'historique.
+    // Seule la migration du JSON historique écrit encore dedans.
 
-    public List<TrackedGame> LoadTracker()
+    private sealed class LegacyTrackedGame
     {
-        Initialize();
-        lock (_gate)
-        {
-            using var c = Open();
-            using var cmd = c.CreateCommand();
-            cmd.CommandText = "SELECT * FROM tracker_entries ORDER BY sort_order;";
-            using var r = cmd.ExecuteReader();
-            var games = new List<TrackedGame>();
-            while (r.Read())
-                games.Add(new TrackedGame
-                {
-                    Id = (string)r["id"], Title = (string)r["title"],
-                    Status = Enum.TryParse<GameProgressStatus>((string)r["status"], out var s) ? s : GameProgressStatus.ToDiscover,
-                    Notes = (string)r["notes"],
-                    AddedAt = Parse((string)r["added_at"]) ?? DateTime.Now,
-                    UpdatedAt = Parse((string)r["updated_at"]) ?? DateTime.Now
-                });
-            return games;
-        }
+        public string Id { get; set; } = Guid.NewGuid().ToString("N");
+        public string Title { get; set; } = string.Empty;
+        // Ancien JSON : statut en nombre (enum) ou en texte selon les versions.
+        public JsonElement Status { get; set; }
+        public string Notes { get; set; } = string.Empty;
+        public DateTime AddedAt { get; set; } = DateTime.Now;
+        public DateTime UpdatedAt { get; set; } = DateTime.Now;
     }
 
-    /// <summary>Sauvegarde complète assumée : upserts + suppression ciblée des absentes.</summary>
-    public void SaveTracker(IEnumerable<TrackedGame> games)
+    private static string LegacyStatusText(JsonElement status) => status.ValueKind switch
     {
-        Initialize();
-        lock (_gate)
+        JsonValueKind.Number when status.TryGetInt32(out var n) => n switch
         {
-            using var c = Open();
-            using var tx = c.BeginTransaction();
-            var list = games.ToList();
-            InsertTracker(c, tx, list);
-            DeleteAbsent(c, tx, "tracker_entries", "id", list.Select(g => g.Id).ToList());
-            tx.Commit();
-        }
-    }
+            1 => "InProgress",
+            2 => "Completed",
+            _ => "ToDiscover"
+        },
+        JsonValueKind.String when !string.IsNullOrWhiteSpace(status.GetString())
+            => status.GetString()!,
+        _ => "ToDiscover"
+    };
 
-    /// <summary>Upsert incrémental d'une seule entrée du tracker.</summary>
-    public void UpsertTrackerEntry(TrackedGame game)
-    {
-        ArgumentNullException.ThrowIfNull(game);
-        Initialize();
-        lock (_gate)
-        {
-            using var c = Open();
-            using var tx = c.BeginTransaction();
-            InsertTracker(c, tx, new List<TrackedGame> { game },
-                preserveOrderOfExisting: true);
-            tx.Commit();
-        }
-    }
-
-    /// <summary>Suppression ciblée d'une entrée du tracker.</summary>
-    public void DeleteTrackerEntry(string entryId)
-    {
-        if (string.IsNullOrWhiteSpace(entryId)) return;
-        Initialize();
-        lock (_gate)
-        {
-            using var c = Open();
-            using var cmd = c.CreateCommand();
-            cmd.CommandText = "DELETE FROM tracker_entries WHERE id=$id;";
-            cmd.Parameters.AddWithValue("$id", entryId);
-            cmd.ExecuteNonQuery();
-        }
-    }
-
-    private static void InsertTracker(
-        SqliteConnection c, SqliteTransaction tx, List<TrackedGame> games,
-        bool preserveOrderOfExisting = false)
+    private static void InsertLegacyTracker(
+        SqliteConnection c, SqliteTransaction tx, List<LegacyTrackedGame> games)
     {
         for (int i = 0; i < games.Count; i++)
         {
             var g = games[i];
             if (string.IsNullOrWhiteSpace(g.Id)) g.Id = Guid.NewGuid().ToString("N");
-            int order = i;
-            if (preserveOrderOfExisting)
-            {
-                using var existing = c.CreateCommand();
-                existing.Transaction = tx;
-                existing.CommandText =
-                    "SELECT COALESCE((SELECT sort_order FROM tracker_entries WHERE id=$id)," +
-                    " (SELECT COALESCE(MAX(sort_order),-1)+1 FROM tracker_entries));";
-                existing.Parameters.AddWithValue("$id", g.Id);
-                order = Convert.ToInt32(existing.ExecuteScalar() ?? 0,
-                    CultureInfo.InvariantCulture);
-            }
             using var cmd = c.CreateCommand();
             cmd.Transaction = tx;
             cmd.CommandText = """
@@ -1149,11 +1100,11 @@ public sealed class LumizDatabase
                 """;
             cmd.Parameters.AddWithValue("$id", g.Id);
             cmd.Parameters.AddWithValue("$title", g.Title ?? string.Empty);
-            cmd.Parameters.AddWithValue("$status", g.Status.ToString());
+            cmd.Parameters.AddWithValue("$status", LegacyStatusText(g.Status));
             cmd.Parameters.AddWithValue("$notes", g.Notes ?? string.Empty);
             cmd.Parameters.AddWithValue("$added", Format(g.AddedAt));
             cmd.Parameters.AddWithValue("$updated", Format(g.UpdatedAt));
-            cmd.Parameters.AddWithValue("$order", order);
+            cmd.Parameters.AddWithValue("$order", i);
             cmd.ExecuteNonQuery();
         }
     }

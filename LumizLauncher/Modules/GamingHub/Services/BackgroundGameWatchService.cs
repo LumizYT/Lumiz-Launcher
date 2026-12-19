@@ -156,7 +156,7 @@ public sealed class BackgroundGameWatchService : IDisposable
     private readonly IGameDiscovery _discovery;
     private readonly IGameRecognizer _recognizer;
     private readonly IBackgroundNotificationSink _sink;
-    private readonly TimeSpan _interval;
+    private readonly TimeSpan? _intervalOverride;
     private readonly TimeSpan _initialDelay;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -176,9 +176,9 @@ public sealed class BackgroundGameWatchService : IDisposable
         _discovery = discovery ?? throw new ArgumentNullException(nameof(discovery));
         _recognizer = recognizer ?? throw new ArgumentNullException(nameof(recognizer));
         _sink = sink ?? throw new ArgumentNullException(nameof(sink));
-        _interval = interval ?? DefaultInterval;
+        _intervalOverride = interval;
         _initialDelay = initialDelay ?? DefaultInitialDelay;
-        if (_interval <= TimeSpan.Zero)
+        if (_intervalOverride is { } value && value <= TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(interval), "Intervalle de surveillance invalide.");
     }
 
@@ -221,17 +221,24 @@ public sealed class BackgroundGameWatchService : IDisposable
     }
 #endif
 
+    /// <summary>
+    /// Intervalle du prochain cycle : celui des Paramètres (relu en base
+    /// à chaque cycle, effet sans redémarrage), sauf intervalle explicite
+    /// passé au constructeur (tests).
+    /// </summary>
+    public TimeSpan CurrentInterval => _intervalOverride ??
+        TimeSpan.FromMinutes(BackgroundPreferences.GetWatchIntervalMinutes(_database));
+
     private async Task RunLoopAsync(CancellationToken cancellationToken)
     {
         try
         {
             await Task.Delay(_initialDelay, cancellationToken).ConfigureAwait(false);
-            using var timer = new PeriodicTimer(_interval);
-            do
+            while (!cancellationToken.IsCancellationRequested)
             {
                 await CheckOnceAsync(cancellationToken).ConfigureAwait(false);
+                await Task.Delay(CurrentInterval, cancellationToken).ConfigureAwait(false);
             }
-            while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false));
         }
         catch (OperationCanceledException)
         {

@@ -41,7 +41,7 @@
                                         <TextBlock Text="{Binding Title, Mode=OneWay}"
                                                    Foreground="{StaticResource LumizText}"
                                                    FontWeight="SemiBold" FontSize="13"
-                                                   TextTrimming="CharacterEllipsis"/>
+                                                   TextWrapping="Wrap"/>
                                         <TextBlock Text="{Binding ModifiedAt, Mode=OneWay, StringFormat={}{0:dd/MM/yyyy HH:mm}}"
                                                    Foreground="{StaticResource LumizMutedText}"
                                                    FontSize="10" Margin="0,6,0,0"/>
@@ -65,11 +65,16 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBox x:Name="NoteTitleBox" TextChanged="NoteTitleBox_TextChanged"
-                                 Style="{StaticResource LumizBareTextBoxStyle}"
-                                 FontFamily="{StaticResource LumizDisplayFontFamily}"
-                                 FontSize="24" FontWeight="SemiBold" Padding="0,2"
-                                 Margin="0,0,18,0"/>
+                        <StackPanel Margin="0,0,18,0">
+                            <TextBlock Text="TITRE DE LA NOTE (CLIQUE POUR RENOMMER)"
+                                       Style="{StaticResource LumizLabelStyle}"
+                                       Margin="0,0,0,4"/>
+                            <TextBox x:Name="NoteTitleBox" TextChanged="NoteTitleBox_TextChanged"
+                                     Style="{StaticResource LumizBareTextBoxStyle}"
+                                     FontFamily="{StaticResource LumizDisplayFontFamily}"
+                                     FontSize="24" FontWeight="SemiBold" Padding="0,2"
+                                     ToolTip="Nom de la note : clique et écris pour la renommer"/>
+                        </StackPanel>
                         <Button Grid.Column="1" Content="Supprimer" Click="DeleteNote_Click"
                                 Style="{StaticResource LumizDangerButtonStyle}"
                                 VerticalAlignment="Top"/>

@@ -58,29 +58,36 @@
                         <TextBlock Text="ESPACE DE TRAVAIL"
                                    Style="{StaticResource LumizLabelStyle}"
                                    Margin="14,0,0,10"/>
-                        <Button Style="{StaticResource SidebarButtonActive}"
+                        <Button x:Name="NavGamingHub" Tag="gaming-hub"
+                                Style="{StaticResource SidebarButton}"
                                 Content="◈   Gaming Hub" Click="GamingHub_Click"/>
-                        <Button Style="{StaticResource SidebarButton}"
+                        <Button x:Name="NavProjectManager" Tag="project-manager"
+                                Style="{StaticResource SidebarButton}"
                                 Content="▦   Project Manager" Click="ProjectManager_Click"/>
-                        <Button Style="{StaticResource SidebarButton}"
+                        <Button x:Name="NavNotes" Tag="notes"
+                                Style="{StaticResource SidebarButton}"
                                 Content="✎   Notes" Click="Notes_Click"/>
-                        <Button Style="{StaticResource SidebarButton}"
+                        <Button x:Name="NavFileManager" Tag="file-manager"
+                                Style="{StaticResource SidebarButton}"
                                 Content="▰   File Manager" Click="FileManager_Click"/>
-                        <Button Style="{StaticResource SidebarButton}"
-                                Content="◉   Game Tracker" Click="GameTracker_Click"/>
 
                         <TextBlock Text="SYSTÈME"
                                    Style="{StaticResource LumizLabelStyle}"
                                    Margin="14,20,0,10"/>
-                        <Button Style="{StaticResource SidebarButton}"
+                        <Button x:Name="NavNetworkMonitor" Tag="network-monitor"
+                                Style="{StaticResource SidebarButton}"
                                 Content="⌁   Network Monitor" Click="NetworkMonitor_Click"/>
-                        <Button Style="{StaticResource SidebarButton}"
+                        <Button x:Name="NavBackupManager" Tag="backup-manager"
+                                Style="{StaticResource SidebarButton}"
                                 Content="▣   Backup Manager" Click="BackupManager_Click"/>
-                        <Button Style="{StaticResource SidebarButton}"
+                        <Button x:Name="NavToolbox" Tag="toolbox"
+                                Style="{StaticResource SidebarButton}"
                                 Content="⚙   Toolbox" Click="Toolbox_Click"/>
-                        <Button Style="{StaticResource SidebarButton}"
+                        <Button x:Name="NavSystemCleaner" Tag="system-cleaner"
+                                Style="{StaticResource SidebarButton}"
                                 Content="✧   System Cleaner" Click="SystemCleaner_Click"/>
-                        <Button Style="{StaticResource SidebarButton}"
+                        <Button x:Name="NavHardwareMonitor" Tag="hardware-monitor"
+                                Style="{StaticResource SidebarButton}"
                                 Content="⌁   Hardware Monitor" Click="HardwareMonitor_Click"/>
                     </StackPanel>
                 </ScrollViewer>

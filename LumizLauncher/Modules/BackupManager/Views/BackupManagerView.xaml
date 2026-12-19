@@ -23,7 +23,7 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Margin="0,0,22,0">
                     <TextBlock Text="SAUVEGARDE LOCALE" Style="{StaticResource LumizEyebrowStyle}"/>
-                    <TextBlock Text="Gaming Hub · Project Manager · Notes · Game Tracker"
+                    <TextBlock Text="Gaming Hub · Project Manager · Notes"
                                Foreground="{StaticResource LumizText}"
                                FontSize="13" FontWeight="SemiBold" Margin="0,10,0,5"/>
                     <TextBlock x:Name="BackupLocationText"
@@ -71,7 +71,7 @@
                                         <TextBlock Text="{Binding Name, Mode=OneWay}"
                                                    Foreground="{StaticResource LumizText}"
                                                    FontWeight="SemiBold" FontSize="13"
-                                                   TextTrimming="CharacterEllipsis"/>
+                                                   TextWrapping="Wrap"/>
                                         <TextBlock Text="{Binding LastWriteTime, Mode=OneWay, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}"
                                                    Foreground="{StaticResource LumizMutedText}"
                                                    FontSize="10" Margin="0,6,0,0"/>

@@ -19,6 +19,8 @@ public sealed class BackupService
             "Lumiz Backups");
     }
 
+    // "GameTracker" : dossier historique conservé dans les sauvegardes
+    // même si le module a été supprimé en v0.7.0, pour ne rien perdre.
     private static readonly string[] IncludedFolders =
     {
         "GamingHub", "ProjectManager", "Notes", "GameTracker"

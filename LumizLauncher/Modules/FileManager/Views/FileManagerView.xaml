@@ -52,7 +52,7 @@
                                            Margin="0,14,0,5"/>
                                 <TextBlock Text="{Binding Path, Mode=OneWay}"
                                            Foreground="{StaticResource LumizMutedText}"
-                                           FontSize="10" TextTrimming="CharacterEllipsis"
+                                           FontSize="10" TextWrapping="Wrap"
                                            ToolTip="{Binding Path, Mode=OneWay}"/>
                                 <TextBlock Text="{Binding Status, Mode=OneWay}"
                                            Foreground="{StaticResource LumizAccentAlt}"

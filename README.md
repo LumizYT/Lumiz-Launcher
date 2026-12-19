@@ -6,6 +6,15 @@ Lumiz Launcher est une application Windows de bureau développée en C# / WPF av
 
 La version complète est développée sur la branche `lumiz/final-version`. La branche `main` reste inchangée pendant cette phase de construction.
 
+## Retours de test réel (v0.7.0)
+
+- **Project Manager** : le pourcentage suit immédiatement les étapes cochées. État automatique (en cours par défaut, terminé quand toutes les étapes sont cochées, retour en cours si on décoche), plus de choix manuel ; bouton pause/reprendre (⏸/▶) à côté de « Supprimer le projet », pause persistée en base. Un projet en pause ne passe pas terminé tout seul : à la reprise, l'état automatique est recalculé.
+- **Navigation** : le surlignage violet suit le module actif (il restait figé sur Gaming Hub).
+- **Notes** : titre renommable dans l'éditeur (étiquette « Titre de la note »), persisté en base, liste mise à jour en direct, notes existantes conservées.
+- **Game Tracker supprimé** (module, navigation, vues, services, modèles). Choix documenté : la table `tracker_entries` et ses données restent en place dans `lumiz.db`, sans usage, pour ne casser aucune base existante ; la migration du JSON historique et l'inclusion du dossier historique dans les sauvegardes restent assurées.
+- **Paramètres** : vrais réglages persistés en base avec effet réel — démarrage avec Windows, surveillance des nouveaux jeux, intervalle de vérification (15/30/60/120 min, relu à chaque cycle, effet sans redémarrage), notifications Windows désactivables (la notification reste dans l'app), effacement de l'historique des notifications. Les catégories décoratives ont été retirées.
+- **Textes entiers** : plus aucun texte tronqué par `TextTrimming` dans les modules, retour à la ligne partout (listes, cartes, chemins), styles de texte du design system en `Wrap`, fenêtre de confirmation à hauteur automatique avec défilement si besoin.
+
 ## Correctifs (v0.6.1)
 
 Trois bugs signalés après le test réel de la v0.6.0 : texte invisible dans les champs de saisie (le `PART_ContentHost` des templates TextBox ne recevait pas le `Foreground`, texte noir sur fond sombre), défilement molette/pavé tactile bloqué dans certains écrans (défilement au pixel dans listes et grilles, style ScrollViewer implicite, transmission du défilement au parent quand le contrôle interne est en butée, zone de module défilable), et sauvegardes supprimées restant affichées dans le Backup Manager (liste relue depuis le disque, surveillance du dossier, rafraîchissement à chaque affichage).
@@ -24,7 +33,7 @@ Comme Lumiz Search, la base est la source de vérité et tout est incrémental :
 - Les réponses **oui / non / ignorer / reporter** sont enregistrées durablement (table `game_decisions` : `confirmed`, `rejected`, `ignored`, `deferred`, avec date et nom) et la même question n'est **jamais reposée**, ni au scan, ni en arrière-plan, ni après redémarrage. Les applications reportées restent répondables dans la section **« À vérifier »** du Gaming Hub, sans jamais être re-notifiées.
 - La surveillance d'arrière-plan ne traite que les nouveautés et les disparitions : un jeu connu dont l'exécutable a disparu est marqué non installé (`is_installed=0`), sans suppression ni question, et redevient installé s'il réapparaît.
 - Une notification déjà signalée n'est jamais re-signalée, même après effacement de l'historique et redémarrage (clés anti-doublon durables, table `notification_dedupe_keys`).
-- Projets, notes, tracker et réglages sont restaurés au lancement depuis la base et sauvegardés immédiatement à chaque modification, en upserts ciblés : aucun rechargement destructeur (pas de suppression globale + réinsertion).
+- Projets, notes et réglages sont restaurés au lancement depuis la base et sauvegardés immédiatement à chaque modification, en upserts ciblés : aucun rechargement destructeur (pas de suppression globale + réinsertion).
 
 ## Environnement
 
@@ -56,7 +65,7 @@ dotnet run --project .\LumizLauncher\LumizLauncher.csproj
 
 ### Arrière-plan (v0.4.0, incrémental depuis v0.5.0)
 - Après le premier enregistrement des jeux, l'app reste dans la zone de notification et démarre avec Windows (clé Run HKCU, argument `--background`, réglable dans Paramètres → Général).
-- Vérification des nouveaux jeux toutes les 30 minutes et au retour de veille, sans polling agressif, uniquement en incrémental (nouveautés + disparitions, aucune réindexation des jeux connus).
+- Vérification des nouveaux jeux à l'intervalle choisi dans les Paramètres (15/30/60/120 min, 30 par défaut) et au retour de veille, sans polling agressif, uniquement en incrémental (nouveautés + disparitions, aucune réindexation des jeux connus).
 - Jeu certain : ajouté automatiquement. Doute : notification Windows + notification persistée dans l'app, sans ajout, répondable dans « À vérifier » et jamais re-signalée.
 - Aucune surveillance avant le premier scan réussi.
 
@@ -65,22 +74,17 @@ dotnet run --project .\LumizLauncher\LumizLauncher.csproj
 - Étapes personnalisées, cochables et réordonnables.
 - Progression automatique.
 - Notes et informations importantes.
-- États : en cours, terminé et en pause.
+- État automatique : en cours par défaut, terminé quand toutes les étapes sont cochées ; pause/reprendre par bouton ⏸/▶, persistée.
 - Sauvegarde locale avec récupération depuis une copie de secours.
 
 ### Notes
-- Notes multiples avec titre et contenu.
+- Notes multiples, titre renommable dans l'éditeur et persisté en base.
 - Sauvegarde automatique après une courte pause de saisie.
 - Historique local et copie de secours.
 
 ### File Manager
 - Accès rapide au Bureau, Documents, Téléchargements, Images, Musique, Vidéos, profil utilisateur et dossiers système.
 - Ouverture dans l'Explorateur Windows et copie du chemin.
-
-### Game Tracker
-- Suivi des jeux à découvrir, en cours et terminés.
-- Notes par jeu.
-- Sauvegarde locale.
 
 ### Hardware Monitor
 - Détection du processeur et de la carte graphique.
@@ -113,7 +117,7 @@ dotnet run --project .\LumizLauncher\LumizLauncher.csproj
 - Centre de notifications.
 - Actions rapides Windows.
 - Réduction dans la zone de notification.
-- Paramètres avec informations sur l'application, les modules et les données locales.
+- Paramètres réels persistés en base : démarrage avec Windows, surveillance, intervalle de vérification, notifications Windows.
 
 ## Données locales
 
@@ -121,7 +125,7 @@ Les données utilisateur sont stockées dans :
 
 `%LOCALAPPDATA%\Laboratoire Lumiz\Lumiz Launcher\`
 
-- Base unique : `lumiz.db` (jeux, projets, notes, tracker, réglages, notifications, cache IGDB/SteamGridDB)
+- Base unique : `lumiz.db` (jeux, projets, notes, réglages, notifications, cache IGDB/SteamGridDB ; l'ancienne table `tracker_entries` est conservée sans usage depuis la suppression du Game Tracker en v0.7.0)
 - Jaquettes téléchargées : `GamingHub\Covers\`
 - Les anciens JSON sont conservés en `.bak` après migration, jamais supprimés.
 
@@ -136,7 +140,6 @@ LumizLauncher/
 ├── Modules/
 │   ├── BackupManager/
 │   ├── FileManager/
-│   ├── GameTracker/
 │   ├── GamingHub/
 │   ├── HardwareMonitor/
 │   ├── NetworkMonitor/

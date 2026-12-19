@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using LumizLauncher.Modules.ProjectManager.Models;
 using LumizLauncher.Modules.ProjectManager.Services;
+using System.ComponentModel;
 using System.Windows.Threading;
 
 namespace LumizLauncher.Modules.ProjectManager.Views;
@@ -54,8 +55,38 @@ public partial class ProjectManagerView : UserControl
             SaveCurrent();
         }
 
+        if (_selectedProject is not null)
+            _selectedProject.PropertyChanged -= SelectedProject_PropertyChanged;
         _selectedProject = ProjectsList.SelectedItem as ProjectEntry;
+        if (_selectedProject is not null)
+            _selectedProject.PropertyChanged += SelectedProject_PropertyChanged;
         ShowProject();
+    }
+
+    /// <summary>
+    /// Étape cochée/décochée, pause, état automatique : le modèle
+    /// signale, l'écran suit immédiatement et la sauvegarde est
+    /// programmée (v0.7.0, le pourcentage ne bougeait pas).
+    /// </summary>
+    private void SelectedProject_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_loading) return;
+        if (e.PropertyName is nameof(ProjectEntry.Progress)
+            or nameof(ProjectEntry.Status)
+            or nameof(ProjectEntry.StatusLabel))
+        {
+            RefreshProgress();
+            _saveTimer.Stop();
+            _saveTimer.Start();
+        }
+    }
+
+    private void PauseProject_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedProject is null) return;
+        _selectedProject.TogglePause();
+        RefreshProgress();
+        SaveCurrent();
     }
 
     private void ShowProject()
@@ -74,12 +105,6 @@ public partial class ProjectManagerView : UserControl
         ProjectTitleBox.Text = project.Name;
         ProjectNotesBox.Text = project.Notes;
         StepsGrid.ItemsSource = project.Steps;
-        ProjectStatusBox.SelectedIndex = project.Status switch
-        {
-            ProjectStatus.Completed => 1,
-            ProjectStatus.Paused => 2,
-            _ => 0
-        };
         ProjectMetaText.Text = $"Créé le {project.CreatedAt:dd/MM/yyyy} · Modifié le {project.UpdatedAt:dd/MM/yyyy}";
         RefreshProgress();
         _loading = false;
@@ -90,6 +115,11 @@ public partial class ProjectManagerView : UserControl
         if (_selectedProject is not { } project) return;
         ProjectProgressBar.Value = project.Progress;
         ProgressText.Text = $"{project.Progress}%";
+        ProjectStatusText.Text = project.StatusLabel;
+        PauseProjectButton.Content = project.PauseButtonLabel;
+        PauseProjectButton.ToolTip = project.IsPaused
+            ? "Reprendre le projet"
+            : "Mettre le projet en pause";
         ProjectsList.Items.Refresh();
         ProjectMetaText.Text = $"Créé le {project.CreatedAt:dd/MM/yyyy} · Modifié le {project.UpdatedAt:dd/MM/yyyy}";
     }
@@ -118,17 +148,6 @@ public partial class ProjectManagerView : UserControl
         _selectedProject.Notes = ProjectNotesBox.Text;
         _saveTimer.Stop();
         _saveTimer.Start();
-    }
-
-    private void ProjectStatusBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_loading || _selectedProject is null ||
-            ProjectStatusBox.SelectedItem is not ComboBoxItem item ||
-            !Enum.TryParse<ProjectStatus>(item.Tag?.ToString(), out var status))
-            return;
-
-        _selectedProject.Status = status;
-        SaveCurrent();
     }
 
     private void AddStep_Click(object sender, RoutedEventArgs e)
@@ -187,6 +206,7 @@ public partial class ProjectManagerView : UserControl
         if (answer != MessageBoxResult.Yes) return;
 
         var index = ProjectsList.SelectedIndex;
+        _selectedProject.PropertyChanged -= SelectedProject_PropertyChanged;
         _store.Projects.Remove(_selectedProject);
         _selectedProject = null;
         _store.Save();

@@ -24,7 +24,10 @@ public sealed class TrayNotificationSink : IBackgroundNotificationSink
     public bool Notify(string title, string message, string dedupeKey, bool showToast)
     {
         bool isNew = NotificationCenter.Publish(_database, title, message, dedupeKey);
-        if (isNew && showToast)
+        // Réglage Paramètres : toast Windows désactivable, la notification
+        // reste toujours visible dans l'app.
+        if (isNew && showToast &&
+            BackgroundPreferences.IsWindowsNotificationsEnabled(_database))
             _tray.ShowNotification(title, message);
         return isNew;
     }

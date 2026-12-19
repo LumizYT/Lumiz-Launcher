@@ -1,6 +1,4 @@
 using LumizLauncher.Core.Data;
-using LumizLauncher.Modules.GameTracker.Models;
-using LumizLauncher.Modules.GameTracker.Services;
 using LumizLauncher.Modules.GamingHub.Models;
 using LumizLauncher.Modules.GamingHub.Services;
 using LumizLauncher.Modules.Notes.Models;
@@ -258,14 +256,13 @@ public sealed class IncrementalPersistenceTests : IDisposable
     }
 
     [Fact]
-    public void Projet_note_tracker_reglage_retrouves_apres_redemarrage()
+    public void Projet_note_reglage_retrouves_apres_redemarrage()
     {
         var db = NewDatabase();
         var project = new ProjectEntry { Id = "p1", Name = "Lumiz" };
         project.Steps.Add(new ProjectStep { Id = "s1", Title = "Étape 1" });
         db.SaveProjects(new[] { project });
         db.SaveNotes(new[] { new NoteEntry { Id = "n1", Title = "Idée", Content = "v1" } });
-        db.SaveTracker(new[] { new TrackedGame { Id = "t1", Title = "Zelda" } });
         db.SetBoolSetting("background.watch_enabled", false);
 
         // Modifications incrémentales immédiates (upsert unitaire).
@@ -273,18 +270,12 @@ public sealed class IncrementalPersistenceTests : IDisposable
         project.Steps[0].IsCompleted = true;
         db.UpsertProject(project);
         db.UpsertNote(new NoteEntry { Id = "n1", Title = "Idée", Content = "v2" });
-        db.UpsertTrackerEntry(new TrackedGame
-        {
-            Id = "t1", Title = "Zelda", Status = GameProgressStatus.Completed
-        });
 
         var db2 = Restart();
         var loaded = Assert.Single(db2.LoadProjects());
         Assert.Equal("Lumiz modifié", loaded.Name);
         Assert.True(loaded.Steps[0].IsCompleted);
         Assert.Equal("v2", Assert.Single(db2.LoadNotes()).Content);
-        Assert.Equal(GameProgressStatus.Completed,
-            Assert.Single(db2.LoadTracker()).Status);
         Assert.False(db2.GetBoolSetting("background.watch_enabled", true));
     }
 
@@ -302,22 +293,13 @@ public sealed class IncrementalPersistenceTests : IDisposable
         notes.Notes.Add(new NoteEntry { Title = "Note A", Content = "contenu" });
         notes.Save();
 
-        var tracker = new GameTrackerStore(db);
-        tracker.Load();
-        tracker.Games.Add(new TrackedGame { Title = "Jeu A" });
-        tracker.Save();
-
         var db2 = Restart();
         var projects2 = new ProjectStore(db2);
         projects2.Load();
         Assert.Equal("Projet A", Assert.Single(projects2.Projects).Name);
         var notes2 = new NoteStore(db2);
         notes2.Load();
-        Assert.Equal("Note A", Assert.Single(notes2.Notes).Title);
-        var tracker2 = new GameTrackerStore(db2);
-        tracker2.Load();
-        Assert.Equal("Jeu A", Assert.Single(tracker2.Games).Title);
-    }
+        Assert.Equal("Note A", Assert.Single(notes2.Notes).Title);    }
 
     [Fact]
     public void Sauvegardes_sans_delete_global_ni_perte_de_decisions()

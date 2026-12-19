@@ -133,12 +133,14 @@
         <Setter Property="Foreground" Value="{StaticResource LumizAccentAlt}"/>
         <Setter Property="FontSize" Value="10"/>
         <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style x:Key="LumizTitleStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource LumizDisplayFontFamily}"/>
         <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
         <Setter Property="FontSize" Value="30"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style x:Key="LumizSubtitleStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
@@ -152,24 +154,28 @@
         <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style x:Key="LumizLabelStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
         <Setter Property="Foreground" Value="{StaticResource LumizMutedText}"/>
         <Setter Property="FontSize" Value="9"/>
         <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style x:Key="LumizBodyStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
         <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="LineHeight" Value="19"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style x:Key="LumizCaptionStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
         <Setter Property="Foreground" Value="{StaticResource LumizSecondaryText}"/>
         <Setter Property="FontSize" Value="11"/>
         <Setter Property="LineHeight" Value="16"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style x:Key="LumizMetricStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource LumizDisplayFontFamily}"/>
