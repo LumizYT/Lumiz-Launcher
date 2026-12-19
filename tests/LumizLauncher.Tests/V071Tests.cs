@@ -194,7 +194,9 @@ public class V071Tests : IDisposable
         foreach (var setter in new[]
                  {
                      "SetAutostartEnabled", "SetWatchEnabled",
-                     "SetWatchIntervalMinutes", "SetWindowsNotificationsEnabled",
+                     // v0.7.4 : l'intervalle passe par WatchIntervalSelector
+                     // (boutons d'options), plus par le menu déroulant.
+                     "WatchIntervalSelector.Select", "SetWindowsNotificationsEnabled",
                      "ClearNotifications"
                  })
             Assert.Contains(setter, code);

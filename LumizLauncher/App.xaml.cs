@@ -1,7 +1,5 @@
 using System.Diagnostics;
 using System.Windows;
-using System.Windows.Interop;
-using System.Windows.Media;
 using Microsoft.Data.Sqlite;
 using LumizLauncher.Core.Data;
 using LumizLauncher.Core.Services;
@@ -29,14 +27,6 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-
-        // Rendu logiciel forcé (v0.7.3) : chez Liam, la RTX 3060 est en
-        // erreur 43 sous Windows et le rendu matériel WPF clignotait
-        // (menus déroulants, fantôme de texte, traces de transitions,
-        // vidéo du 2026-12-19), y compris après le correctif v0.7.2.
-        // L'interface est légère et sans animation : le rendu logiciel
-        // est stable et prévisible sur cette machine.
-        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
 
         // L'app vit dans le tray : fermer la fenêtre la masque (MainWindow),
         // seul "Quitter" du tray arrête le processus.

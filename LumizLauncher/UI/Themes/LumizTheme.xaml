@@ -55,8 +55,8 @@
         <GradientStop Color="#161B2B" Offset="0"/>
         <GradientStop Color="#111524" Offset="1"/>
     </LinearGradientBrush>
-    <SolidColorBrush x:Key="LumizTopBar" Color="#0E111C"/>
-    <SolidColorBrush x:Key="LumizFloatingPanel" Color="#151A2A"/>
+    <SolidColorBrush x:Key="LumizTopBar" Color="#E60E111C"/>
+    <SolidColorBrush x:Key="LumizFloatingPanel" Color="#F4151A2A"/>
 
     <!-- ======================= ACCENT ======================= -->
     <SolidColorBrush x:Key="LumizAccent" Color="{StaticResource LumizAccentColor}"/>
@@ -74,9 +74,9 @@
         <GradientStop Color="#22D3EE" Offset="0.6"/>
         <GradientStop Color="#0891B2" Offset="1"/>
     </LinearGradientBrush>
-    <SolidColorBrush x:Key="LumizAccentSoft" Color="#1E1B38"/>
-    <SolidColorBrush x:Key="LumizAccentSoftStrong" Color="#2A2450"/>
-    <SolidColorBrush x:Key="LumizAccentBorder" Color="#1F6B7A"/>
+    <SolidColorBrush x:Key="LumizAccentSoft" Color="#247C6CFF"/>
+    <SolidColorBrush x:Key="LumizAccentSoftStrong" Color="#387C6CFF"/>
+    <SolidColorBrush x:Key="LumizAccentBorder" Color="#7322D3EE"/>
     <SolidColorBrush x:Key="LumizAccentTint" Color="#1E1B38"/>
 
     <!-- ======================= TEXTES / ÉTATS ======================= -->
@@ -85,10 +85,14 @@
     <SolidColorBrush x:Key="LumizMutedText" Color="{StaticResource LumizMutedTextColor}"/>
     <SolidColorBrush x:Key="LumizSuccess" Color="{StaticResource LumizSuccessColor}"/>
     <SolidColorBrush x:Key="LumizDanger" Color="{StaticResource LumizDangerColor}"/>
-    <SolidColorBrush x:Key="LumizDangerSoft" Color="#2B1A22"/>
-    <SolidColorBrush x:Key="LumizSelection" Color="#3A3470"/>
+    <SolidColorBrush x:Key="LumizDangerSoft" Color="#2BFB7185"/>
+    <SolidColorBrush x:Key="LumizSelection" Color="#4D7C6CFF"/>
 
-    <!-- Plus aucun effet d'ombre/halo (v0.7.3) : rendu logiciel, surfaces franches. -->
+    <!-- ======================= LUMIÈRE ======================= -->
+    <DropShadowEffect x:Key="LumizGlow" Color="#7C6CFF" BlurRadius="20" ShadowDepth="0" Opacity="0.32"/>
+    <DropShadowEffect x:Key="LumizSoftShadow" Color="#04050A" BlurRadius="24" ShadowDepth="5" Opacity="0.42"/>
+    <DropShadowEffect x:Key="LumizFocusGlow" Color="#7C6CFF" BlurRadius="12" ShadowDepth="0" Opacity="0.35"/>
+    <DropShadowEffect x:Key="LumizFloatingShadow" Color="#000000" BlurRadius="32" ShadowDepth="8" Opacity="0.55"/>
 
     <!-- ======================= LOGO VECTORIEL ======================= -->
     <!-- Réutilisable partout : Image Source = ressource LumizLogoImage -->
@@ -308,6 +312,8 @@
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Surface" Property="BorderBrush"
                                     Value="{StaticResource LumizAccent}"/>
+                            <Setter TargetName="Surface" Property="Effect"
+                                    Value="{StaticResource LumizFocusGlow}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.38"/>
@@ -453,6 +459,8 @@
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Surface" Property="BorderBrush"
                                     Value="{StaticResource LumizAccent}"/>
+                            <Setter TargetName="Surface" Property="Effect"
+                                    Value="{StaticResource LumizFocusGlow}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.38"/>
@@ -609,6 +617,10 @@
                         <ToggleButton Style="{StaticResource LumizComboToggleStyle}"
                                       IsChecked="{Binding IsDropDownOpen, Mode=TwoWay,
                                                   RelativeSource={RelativeSource TemplatedParent}}"/>
+                        <!-- Présentateur nommé, masqué en mode éditable :
+                             le texte choisi n'est dessiné qu'une fois,
+                             jamais en fantôme sous le champ (v0.7.3,
+                             conservé en v0.7.4, neutre visuellement). -->
                         <ContentPresenter x:Name="SelectionContent" IsHitTestVisible="False"
                                           Content="{TemplateBinding SelectionBoxItem}"
                                           ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
@@ -622,21 +634,21 @@
                                  Visibility="Collapsed" Focusable="False"
                                  Margin="{TemplateBinding Padding}"
                                  VerticalAlignment="Center"/>
-                        <!-- Popup NON transparent (v0.7.3) : en v0.7.2 le
-                             fond était opaque mais AllowsTransparency
-                             gardait une fenêtre superposée (layered) ;
-                             chez Liam le menu clignotait et le texte
-                             choisi restait en fantôme sous le champ.
-                             Fenêtre popup classique, coins carrés,
-                             aucune marge transparente, fond opaque. -->
+                        <!-- Popup opaque, sans animation ni ombre portée
+                             (v0.7.2) : le fondu + l'effet sur fenêtre
+                             transparente faisaient clignoter le menu et
+                             laissaient voir les cartes en transparence
+                             par-dessus le contenu. AllowsTransparency ne
+                             sert plus qu'aux coins arrondis et à la marge ;
+                             le fond LumizRaised est 100 % opaque. -->
                         <Popup x:Name="PART_Popup" Placement="Bottom"
                                IsOpen="{TemplateBinding IsDropDownOpen}"
-                               AllowsTransparency="False" Focusable="False"
+                               AllowsTransparency="True" Focusable="False"
                                PopupAnimation="None">
                             <Border Background="{StaticResource LumizRaised}"
                                     BorderBrush="{StaticResource LumizBorderStrong}"
-                                    BorderThickness="1" CornerRadius="0"
-                                    Padding="2,4"
+                                    BorderThickness="1" CornerRadius="12"
+                                    Padding="2,4" Margin="0,6,0,0"
                                     SnapsToDevicePixels="True"
                                     UseLayoutRounding="True"
                                     MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
@@ -723,9 +735,11 @@
                             <Setter TargetName="Dash" Property="Visibility" Value="Visible"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Box" Property="Effect"
+                                    Value="{StaticResource LumizFocusGlow}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter Property="Foreground" Value="{StaticResource LumizMutedText}"/>
+                            <Setter Property="Opacity" Value="0.38"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

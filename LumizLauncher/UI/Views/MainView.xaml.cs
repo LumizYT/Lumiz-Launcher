@@ -1,7 +1,8 @@
-using System;
+﻿using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using LumizLauncher.Core.Data;
 using LumizLauncher.Core.Models;
 using LumizLauncher.Core.Services;
@@ -16,6 +17,13 @@ namespace LumizLauncher.UI.Views;
 
 public partial class MainView : UserControl
 {
+    private readonly ScaleTransform _panelScale = new(0.96, 0.96);
+
+    private readonly TranslateTransform _navigationOffset = new();
+
+private static readonly Duration NavigationDuration =
+    new(TimeSpan.FromMilliseconds(180));
+
 private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
 {
     if (e.OriginalSource is not DependencyObject source)
@@ -37,6 +45,13 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     Keyboard.ClearFocus();
 }
 
+    private static readonly Duration PanelDuration =
+        new(TimeSpan.FromMilliseconds(190));
+
+    // Génération de navigation : seul le dernier clic applique sa
+    // transition, les clics rapides ne s'empilent plus (v0.7.2).
+    private int _navigationGeneration;
+
     // État extrait en ViewModels (v0.4.0) : notifications persistées et navigation.
     private readonly NotificationsViewModel _notificationsVm;
     private readonly NavigationViewModel _navigation = new();
@@ -52,6 +67,11 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
         InitializeComponent();
         AddHandler(UIElement.PreviewMouseWheelEvent,
             new MouseWheelEventHandler(MainView_PreviewMouseWheel), handledEventsToo: true);
+        ModuleContent.RenderTransform = _navigationOffset;
+
+        ContextPanel.RenderTransformOrigin = new Point(1, 0);
+        ContextPanel.RenderTransform = _panelScale;
+
         // Notifications : historique persisté, bienvenue seulement si vide.
         // Une base illisible ne doit jamais empêcher l'app de démarrer.
         try
@@ -178,14 +198,43 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     }
 
     /// <summary>
-    /// Changement de module instantané (v0.7.3) : aucune animation,
-    /// aucun fondu, aucun transform. Le fondu entrant restant en
-    /// v0.7.2 laissait des traces et faisait clignoter les menus
-    /// déroulants chez Liam (vidéo du 2026-12-19).
+    /// Transition de module sans traces (v0.7.2, même correctif que les
+    /// Paramètres) : remplacement immédiat du contenu, seule la
+    /// nouvelle page entre en fondu, horloges d'animation retirées à
+    /// la fin. L'ancien enchaînement fondu sortant puis entrant
+    /// laissait l'autre page en transparence et faisait clignoter les
+    /// menus déroulants et cases à cocher sous le calque animé.
     /// </summary>
     private void NavigateTo(UserControl newContent)
     {
+        int generation = ++_navigationGeneration;
+
+        ModuleContent.BeginAnimation(UIElement.OpacityProperty, null);
+        _navigationOffset.BeginAnimation(TranslateTransform.YProperty, null);
+
         ModuleContent.Content = newContent;
+        ModuleContent.Opacity = 0;
+        _navigationOffset.Y = 10;
+
+        var fadeIn = new DoubleAnimation(0, 1, NavigationDuration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        var slideIn = new DoubleAnimation(10, 0, NavigationDuration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        fadeIn.Completed += (_, _) =>
+        {
+            if (generation != _navigationGeneration) return;
+            ModuleContent.BeginAnimation(UIElement.OpacityProperty, null);
+            _navigationOffset.BeginAnimation(TranslateTransform.YProperty, null);
+            ModuleContent.Opacity = 1;
+            _navigationOffset.Y = 0;
+        };
+
+        ModuleContent.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+        _navigationOffset.BeginAnimation(TranslateTransform.YProperty, slideIn);
     }
 
 private void ShowGamingHub()
@@ -459,6 +508,8 @@ if (!notification.IsRead)
         return;
     }
 
+    StopPanelAnimations();
+
         ContextPanelTitle.Text = title;
 
         if (title == "Notifications")
@@ -478,12 +529,85 @@ if (!notification.IsRead)
         }
 
         ContextPanel.Visibility = Visibility.Visible;
+        ContextPanel.Opacity = 0;
+
+        _panelScale.ScaleX = 0.96;
+        _panelScale.ScaleY = 0.96;
+
+        var easing = new CubicEase
+        {
+            EasingMode = EasingMode.EaseOut
+        };
+
+        var fadeIn = new DoubleAnimation(0, 1, PanelDuration)
+        {
+            EasingFunction = easing
+        };
+
+        var scaleX = new DoubleAnimation(0.96, 1, PanelDuration)
+        {
+            EasingFunction = easing
+        };
+
+        var scaleY = new DoubleAnimation(0.96, 1, PanelDuration)
+        {
+            EasingFunction = easing
+        };
+
+        ContextPanel.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+        _panelScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleX);
+        _panelScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleY);
+    }
+
+    private void StopPanelAnimations()
+    {
+        ContextPanel.BeginAnimation(UIElement.OpacityProperty, null);
+        _panelScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        _panelScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
     }
 
     private void ClosePanel()
     {
-        // Fermeture instantanée (v0.7.3) : plus de fondu ni d'échelle.
-        ContextPanel.Visibility = Visibility.Collapsed;
+        if (ContextPanel.Visibility != Visibility.Visible)
+            return;
+
+        StopPanelAnimations();
+
+        ContextPanel.Opacity = 1;
+        _panelScale.ScaleX = 1;
+        _panelScale.ScaleY = 1;
+
+        var easing = new CubicEase
+        {
+            EasingMode = EasingMode.EaseIn
+        };
+
+        var fadeOut = new DoubleAnimation(1, 0, PanelDuration)
+        {
+            EasingFunction = easing
+        };
+
+        fadeOut.Completed += (_, _) =>
+        {
+            ContextPanel.Visibility = Visibility.Collapsed;
+            ContextPanel.Opacity = 1;
+            _panelScale.ScaleX = 1;
+            _panelScale.ScaleY = 1;
+        };
+
+        var scaleX = new DoubleAnimation(1, 0.96, PanelDuration)
+        {
+            EasingFunction = easing
+        };
+
+        var scaleY = new DoubleAnimation(1, 0.96, PanelDuration)
+        {
+            EasingFunction = easing
+        };
+
+        ContextPanel.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+        _panelScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleX);
+        _panelScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleY);
     }
 
     private void ClosePanel_Click(object sender, RoutedEventArgs e)

@@ -31,7 +31,8 @@
                         VerticalAlignment="Center" Padding="13,7">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse Width="7" Height="7" Fill="{StaticResource LumizAccent}"
-                                 VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                 VerticalAlignment="Center" Margin="0,0,8,0"
+                                 Effect="{StaticResource LumizGlow}"/>
                         <TextBlock Text="GAME CENTER" FontSize="9" FontWeight="Bold"
                                    Foreground="{StaticResource LumizAccentLight}"
                                    VerticalAlignment="Center"/>
@@ -61,7 +62,8 @@
             <!-- Scène principale -->
             <Border Grid.Row="2" Height="352" CornerRadius="24"
                     BorderBrush="{StaticResource LumizAccentBorder}"
-                    BorderThickness="1" ClipToBounds="True">
+                    BorderThickness="1" ClipToBounds="True"
+                    Effect="{StaticResource LumizSoftShadow}">
                 <Grid>
                     <Grid.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -134,7 +136,7 @@
                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             <Ellipse Width="7" Height="7" Fill="{StaticResource LumizAccent}"
                                      HorizontalAlignment="Right" VerticalAlignment="Top"
-                                     Margin="0,33,36,0"/>
+                                     Margin="0,33,36,0" Effect="{StaticResource LumizGlow}"/>
                             <Ellipse Width="5" Height="5" Fill="{StaticResource LumizAccentLight}"
                                      HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                      Margin="35,0,0,35"/>

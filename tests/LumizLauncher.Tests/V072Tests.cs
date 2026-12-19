@@ -254,13 +254,19 @@ public class V072Tests : IDisposable
     [Fact]
     public void Selecteur_intervalle_persiste_et_relit_la_valeur_enregistree()
     {
+        // v0.7.4 : le menu déroulant ne prenait toujours pas le choix
+        // en réel, remplacé par des boutons d'options à clic direct.
+        // Le clic écrit et relit la valeur persistée, l'affichage suit
+        // cette valeur relue. Voir V074Tests pour le comportement.
         string settings = ReadSource("UI", "Settings", "SettingsView.xaml.cs");
-        Assert.Contains("combo.SelectionChanged += (_, _) => PersistSelection();", settings);
-        Assert.Contains("combo.DropDownClosed += (_, _) => PersistSelection();", settings);
-        Assert.Contains("SetWatchIntervalMinutes(database, minutes)", settings);
-        // L'affichage est réaligné sur la valeur relue en base.
-        Assert.Contains("int persisted = BackgroundPreferences.GetWatchIntervalMinutes(database);",
+        Assert.Contains(
+            "int persisted = WatchIntervalSelector.Select(database, minutes);",
             settings);
+        Assert.Contains("RefreshSelection(persisted);", settings);
+        Assert.Contains(
+            "RefreshSelection(WatchIntervalSelector.CurrentMinutes(database));",
+            settings);
+        Assert.DoesNotContain("new ComboBox", settings);
     }
 
     // 5. Popups et transitions : plus de clignotement ni de traces
@@ -281,9 +287,8 @@ public class V072Tests : IDisposable
     [Fact]
     public void Transitions_sans_fondu_sortant_et_horloges_retirees()
     {
-        // Mis à jour en v0.7.3 : le fondu entrant restant en v0.7.2
-        // laissait encore des traces chez Liam, il n'y a plus aucune
-        // animation de transition (voir V073Tests).
+        // Borné aux méthodes de navigation : le panneau contextuel de
+        // MainView garde son propre fondu, sans rapport.
         foreach (var (source, method) in new[]
         {
             (ReadSource("UI", "Settings", "SettingsView.xaml.cs"),
@@ -294,11 +299,13 @@ public class V072Tests : IDisposable
         {
             int start = source.IndexOf(method, StringComparison.Ordinal);
             Assert.True(start >= 0, method);
-            string body = source[start..Math.Min(source.Length, start + 1200)];
+            string body = source[start..Math.Min(source.Length, start + 3000)];
+            // Plus d'enchaînement fondu sortant -> remplacement : c'est
+            // lui qui laissait l'autre page en transparence.
             Assert.DoesNotContain("fadeOut", body);
-            Assert.DoesNotContain("fadeIn", body);
-            Assert.DoesNotContain("BeginAnimation", body);
-            Assert.DoesNotContain("DoubleAnimation", body);
+            // Horloges retirées à la fin de la transition.
+            Assert.Contains("BeginAnimation(UIElement.OpacityProperty, null)", body);
+            Assert.Contains("_navigationGeneration", source);
         }
     }
 }

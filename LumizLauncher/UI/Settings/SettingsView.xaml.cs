@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using LumizLauncher.Core.Data;
 using LumizLauncher.Core.Services;
 using LumizLauncher.Infrastructure.Windows;
@@ -12,25 +13,68 @@ namespace LumizLauncher.UI.Settings;
 
 public partial class SettingsView : UserControl
 {
+    private readonly TranslateTransform _settingsOffset = new();
+    private static readonly Duration NavigationDuration =
+        new(TimeSpan.FromMilliseconds(190));
+
     private string DataDirectory => LumizDatabase.DefaultRootDirectory;
+
+    // Génération de navigation : seul le dernier clic applique sa
+    // transition, les clics rapides ne s'empilent plus (v0.7.2).
+    private int _navigationGeneration;
 
     public SettingsView()
     {
         InitializeComponent();
+        SettingsContent.RenderTransform = _settingsOffset;
         UpdateCategoryHighlight("Général");
         ShowCategory("Général", "Démarrage, surveillance des nouveaux jeux et bibliothèque : de vrais réglages, appliqués immédiatement.");
     }
 
     /// <summary>
-    /// Changement de catégorie instantané (v0.7.3) : aucune animation,
-    /// aucun fondu, aucun transform sur l'ancêtre des menus déroulants
-    /// et cases à cocher. Le fondu entrant de la v0.7.2 laissait encore
-    /// des traces et faisait clignoter les popups chez Liam (vidéo du
-    /// 2026-12-19) : le contenu est simplement remplacé, point.
+    /// Transition de catégorie sans traces (v0.7.2) : le contenu est
+    /// remplacé immédiatement, seule la nouvelle page entre en fondu.
+    /// L'ancien enchaînement fondu sortant → remplacement → fondu
+    /// entrant laissait l'autre page visible en transparence pendant
+    /// la transition, et les clics rapides empilaient les remplacements
+    /// (clignotements, superpositions). À la fin, les horloges
+    /// d'animation sont retirées : aucun transform ni opacité animée
+    /// ne reste sur l'ancêtre des menus déroulants et cases à cocher,
+    /// ce qui faisait clignoter leurs popups.
     /// </summary>
     private void NavigateCategory(UserControl newContent)
     {
+        int generation = ++_navigationGeneration;
+
+        // Annuler toute transition en cours avant d'en lancer une autre.
+        SettingsContent.BeginAnimation(UIElement.OpacityProperty, null);
+        _settingsOffset.BeginAnimation(TranslateTransform.YProperty, null);
+
         SettingsContent.Content = newContent;
+        SettingsContent.Opacity = 0;
+        _settingsOffset.Y = 10;
+
+        var fadeIn = new DoubleAnimation(0, 1, NavigationDuration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        var slideIn = new DoubleAnimation(10, 0, NavigationDuration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        fadeIn.Completed += (_, _) =>
+        {
+            if (generation != _navigationGeneration) return;
+            // Retirer les horloges : retour à des valeurs locales
+            // franches, plus aucun calque animé sous les popups.
+            SettingsContent.BeginAnimation(UIElement.OpacityProperty, null);
+            _settingsOffset.BeginAnimation(TranslateTransform.YProperty, null);
+            SettingsContent.Opacity = 1;
+            _settingsOffset.Y = 0;
+        };
+
+        SettingsContent.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+        _settingsOffset.BeginAnimation(TranslateTransform.YProperty, slideIn);
     }
 
     private TextBlock CreateText(string text, double size, Brush color, FontWeight weight)
@@ -141,6 +185,16 @@ public partial class SettingsView : UserControl
     /// Intervalle de vérification des nouveaux jeux, persisté en base :
     /// le changement réveille immédiatement la surveillance, qui
     /// recalcule son échéance sans redémarrer l'app (v0.7.1).
+    ///
+    /// v0.7.4 : rangée de boutons d'options à clic direct, plus de
+    /// menu déroulant. Le ComboBox ne prenait pas le choix de Liam en
+    /// conditions réelles (15 minutes restait affiché 30, paramètre
+    /// non appliqué, malgré la persistance à SelectionChanged et à la
+    /// fermeture du popup en v0.7.2) alors que la base écrivait et
+    /// relisait correctement. Ici le clic écrit, relit la valeur
+    /// réellement persistée, et l'affichage (bouton actif + texte
+    /// d'état) suit cette valeur relue : aucun popup, aucun
+    /// réalignement ne peut écraser le choix.
     /// </summary>
     private Border CreateIntervalSelector(LumizDatabase database)
     {
@@ -148,58 +202,56 @@ public partial class SettingsView : UserControl
         stack.Children.Add(CreateText(
             "Intervalle de vérification des nouveaux jeux", 12,
             (Brush)FindResource("LumizText"), FontWeights.SemiBold));
-        var combo = new ComboBox
+
+        var optionsPanel = new WrapPanel
         {
-            Width = 220,
-            HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, 10, 0, 0)
         };
-        foreach (var minutes in BackgroundPreferences.AllowedWatchIntervalMinutes)
-            combo.Items.Add(new ComboBoxItem
-            {
-                Content = minutes >= 60
-                    ? $"Toutes les {minutes / 60} h"
-                    : $"Toutes les {minutes} minutes",
-                Tag = minutes
-            });
-        // Affichage initial relu en base, avant tout abonnement :
-        // ce qui est montré est exactement ce qui est persisté.
-        bool applyingSelection = true;
-        combo.SelectedIndex = Array.IndexOf(
-            BackgroundPreferences.AllowedWatchIntervalMinutes,
-            BackgroundPreferences.GetWatchIntervalMinutes(database));
-        applyingSelection = false;
+        var status = CreateText(
+            "", 10, (Brush)FindResource("LumizSecondaryText"),
+            FontWeights.Normal);
+        status.Margin = new Thickness(0, 8, 0, 0);
 
-        // Persistance du choix (v0.7.2 : choisir 15 minutes restait
-        // affiché 30, la sélection n'était pas appliquée). On persiste
-        // dès le changement ET à la fermeture du menu déroulant, puis
-        // on relit la base : l'affichage suit toujours la valeur
-        // réellement enregistrée, jamais un choix perdu en route.
-        void PersistSelection()
+        var optionButtons = new List<(int Minutes, Button Button)>();
+
+        // L'affichage suit toujours la valeur relue en base, jamais
+        // un état local : à l'ouverture, au retour sur la page (la
+        // vue est reconstruite) et après chaque clic.
+        void RefreshSelection(int persistedMinutes)
         {
-            if (applyingSelection) return;
-            if (combo.SelectedItem is not ComboBoxItem item ||
-                item.Tag is not int minutes)
-                return;
-            BackgroundPreferences.SetWatchIntervalMinutes(database, minutes);
-            int persisted = BackgroundPreferences.GetWatchIntervalMinutes(database);
-            int persistedIndex = Array.IndexOf(
-                BackgroundPreferences.AllowedWatchIntervalMinutes, persisted);
-            if (combo.SelectedIndex != persistedIndex)
+            foreach (var (minutes, button) in optionButtons)
             {
-                applyingSelection = true;
-                combo.SelectedIndex = persistedIndex;
-                applyingSelection = false;
+                button.Style = (Style)FindResource(
+                    minutes == persistedMinutes
+                        ? "LumizPrimaryButtonStyle"
+                        : "LumizButtonStyle");
             }
+            status.Text = WatchIntervalSelector.StatusTextFor(persistedMinutes);
         }
-        combo.SelectionChanged += (_, _) => PersistSelection();
-        combo.DropDownClosed += (_, _) => PersistSelection();
-        stack.Children.Add(combo);
-        var text = CreateText(
-            "Prend effet immédiatement : l'échéance de la prochaine vérification est recalculée tout de suite.",
-            10, (Brush)FindResource("LumizSecondaryText"), FontWeights.Normal);
-        text.Margin = new Thickness(0, 8, 0, 0);
-        stack.Children.Add(text);
+
+        foreach (var option in WatchIntervalSelector.Options)
+        {
+            int minutes = option.Minutes;
+            var button = new Button
+            {
+                Content = WatchIntervalSelector.ShortLabelFor(minutes),
+                Padding = new Thickness(16, 8, 16, 8),
+                Margin = new Thickness(0, 0, 8, 8),
+                ToolTip = option.Label
+            };
+            button.Click += (_, _) =>
+            {
+                int persisted = WatchIntervalSelector.Select(database, minutes);
+                RefreshSelection(persisted);
+            };
+            optionButtons.Add((minutes, button));
+            optionsPanel.Children.Add(button);
+        }
+
+        RefreshSelection(WatchIntervalSelector.CurrentMinutes(database));
+
+        stack.Children.Add(optionsPanel);
+        stack.Children.Add(status);
         return CreateCard(stack);
     }
 
