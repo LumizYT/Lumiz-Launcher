@@ -37,10 +37,89 @@ public sealed record BackgroundWatchResult(
     int Candidates,
     int Added,
     int Uncertain,
-    int Ignored)
+    int Ignored,
+    int Missing = 0)
 {
     public static BackgroundWatchResult Skip(string reason) =>
         new(true, reason, 0, 0, 0, 0);
+}
+
+/// <summary>
+/// Planification incrémentale des scans (v0.5.0), partagée entre le scan
+/// manuel et la surveillance d'arrière-plan :
+/// - incrémental (défaut) : seuls les exécutables inconnus — ni en
+///   bibliothèque, ni avec une décision oui/non/ignorer/reporter — sont
+///   des candidats. Rien de connu n'est réindexé ni reposé.
+/// - réindexation complète (bouton explicite uniquement) : toutes les
+///   applications découvertes sont ré-analysées, sauf celles refusées
+///   (non) ou ignorées, dont la réponse reste respectée.
+/// </summary>
+public static class GameScanPlanner
+{
+    public static List<GameEntry> SelectCandidates(
+        IEnumerable<GameEntry> applications,
+        GameLibraryService library,
+        bool fullReindex = false)
+    {
+        ArgumentNullException.ThrowIfNull(applications);
+        ArgumentNullException.ThrowIfNull(library);
+        return applications
+            .Where(app => !string.IsNullOrWhiteSpace(app.ExecutablePath))
+            .Where(app => fullReindex
+                ? !library.IsRejected(app.ExecutablePath) &&
+                  !library.IsIgnored(app.ExecutablePath)
+                : !library.IsKnown(app.ExecutablePath))
+            .GroupBy(app => LumizDatabase.NormalizePath(app.ExecutablePath))
+            .Select(group => group.First())
+            .ToList();
+    }
+
+    /// <summary>
+    /// Jeux connus marqués installés dont l'exécutable n'apparaît plus
+    /// dans la découverte : à marquer is_installed=0, sans suppression
+    /// ni question. Découverte vide = aucune conclusion (anti-purge :
+    /// une source momentanément indisponible ne vide rien).
+    /// </summary>
+    public static List<GameEntry> FindMissingGames(
+        IReadOnlyCollection<GameEntry> applications, GameLibraryService library)
+    {
+        if (applications.Count == 0) return new List<GameEntry>();
+        var discovered = new HashSet<string>(
+            applications.Select(a => LumizDatabase.NormalizePath(a.ExecutablePath)));
+        return library.Data.Games
+            .Where(g => g.IsInstalled &&
+                        !string.IsNullOrWhiteSpace(g.ExecutablePath) &&
+                        !discovered.Contains(LumizDatabase.NormalizePath(g.ExecutablePath)))
+            .ToList();
+    }
+
+    /// <summary>Jeux connus marqués disparus et réapparus dans la découverte.</summary>
+    public static List<GameEntry> FindReturnedGames(
+        IReadOnlyCollection<GameEntry> applications, GameLibraryService library)
+    {
+        var discovered = new HashSet<string>(
+            applications.Select(a => LumizDatabase.NormalizePath(a.ExecutablePath)));
+        return library.Data.Games
+            .Where(g => !g.IsInstalled &&
+                        discovered.Contains(LumizDatabase.NormalizePath(g.ExecutablePath)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Applique disparitions et retours en base. Retourne le nombre de
+    /// jeux nouvellement marqués disparus.
+    /// </summary>
+    public static int ApplyInstalledChanges(
+        IReadOnlyCollection<GameEntry> applications, GameLibraryService library)
+    {
+        int missing = 0;
+        foreach (var game in FindMissingGames(applications, library))
+            if (library.SetInstalled(game.ExecutablePath, installed: false))
+                missing++;
+        foreach (var game in FindReturnedGames(applications, library))
+            library.SetInstalled(game.ExecutablePath, installed: true);
+        return missing;
+    }
 }
 
 /// <summary>
@@ -49,7 +128,9 @@ public sealed record BackgroundWatchResult(
 /// aucun polling agressif, CPU quasi nul entre deux vérifications
 /// (un simple PeriodicTimer, aucun thread actif).
 ///
-/// Comportement par candidat nouveau (ni en bibliothèque, ni ignoré, ni reporté) :
+/// Incrémental uniquement : nouveautés et disparitions (is_installed=0,
+/// sans suppression ni question). Comportement par candidat nouveau
+/// (ni en bibliothèque, ni confirmé/refusé/ignoré/reporté) :
 /// - reconnaissance certaine (Game, confiance ≥ 0,95) : ajout automatique,
 ///   notification persistée sans toast ;
 /// - doute : application reportée (jamais re-signalée), notification
@@ -199,19 +280,13 @@ public sealed class BackgroundGameWatchService : IDisposable
             var applications = await _discovery.DiscoverAsync(cancellationToken)
                 .ConfigureAwait(false);
 
-            var candidates = applications
-                .Where(app => !string.IsNullOrWhiteSpace(app.ExecutablePath))
-                .Where(app => !library.IsIgnored(app.ExecutablePath))
-                .Where(app => !library.IsDeferred(app.ExecutablePath))
-                .Where(app => !library.Data.Games.Any(game =>
-                    string.Equals(game.ExecutablePath, app.ExecutablePath,
-                        StringComparison.OrdinalIgnoreCase)))
-                .GroupBy(app => app.ExecutablePath, StringComparer.OrdinalIgnoreCase)
-                .Select(group => group.First())
-                .ToList();
+            // Incrémental uniquement : nouveautés + disparitions/retours.
+            // Aucun jeu connu n'est réindexé, aucune question reposée.
+            int missing = GameScanPlanner.ApplyInstalledChanges(applications, library);
+            var candidates = GameScanPlanner.SelectCandidates(applications, library);
 
             if (candidates.Count == 0)
-                return new BackgroundWatchResult(false, null, 0, 0, 0, 0);
+                return new BackgroundWatchResult(false, null, 0, 0, 0, 0, missing);
 
             var results = await _recognizer.RecognizeAsync(candidates, cancellationToken)
                 .ConfigureAwait(false);
@@ -223,7 +298,7 @@ public sealed class BackgroundGameWatchService : IDisposable
 
                 if (recognition.Decision == GameRecognitionDecision.NotGame)
                 {
-                    library.IgnoreApplication(path);
+                    library.IgnoreApplication(path, application.Name);
                     ignored++;
                     continue;
                 }
@@ -245,8 +320,9 @@ public sealed class BackgroundGameWatchService : IDisposable
                 }
 
                 // Doute : reporté pour ne jamais re-signaler, notification
-                // persistée (zone notifications) + toast Windows.
-                library.DeferApplication(path);
+                // persistée (zone notifications) + toast Windows. Répondable
+                // ensuite dans « À vérifier » du Gaming Hub.
+                library.DeferApplication(path, application.Name);
                 uncertain++;
                 _sink.Notify(
                     $"Vérification nécessaire : {application.Name}",
@@ -257,7 +333,7 @@ public sealed class BackgroundGameWatchService : IDisposable
             }
 
             return new BackgroundWatchResult(
-                false, null, candidates.Count, added, uncertain, ignored);
+                false, null, candidates.Count, added, uncertain, ignored, missing);
         }
         catch (OperationCanceledException)
         {

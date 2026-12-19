@@ -46,9 +46,7 @@ public static class BackgroundPreferences
     {
         if (HasCompletedFirstGameScan(database)) return false;
         var library = database.LoadLibrary();
-        if (library.Games.Count == 0 &&
-            library.IgnoredApplications.Count == 0 &&
-            library.DeferredApplications.Count == 0)
+        if (library.Games.Count == 0 && library.Decisions.Count == 0)
             return false;
         MarkFirstGameScanCompleted(database);
         return true;

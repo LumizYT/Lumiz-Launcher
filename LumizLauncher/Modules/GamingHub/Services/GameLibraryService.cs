@@ -1,9 +1,17 @@
+using System.IO;
 using LumizLauncher.Core.Data;
 using LumizLauncher.Modules.GamingHub.Models;
 
 namespace LumizLauncher.Modules.GamingHub.Services;
 
-/// <summary>Bibliothèque de jeux, stockée dans la base SQLite unique (lumiz.db).</summary>
+/// <summary>
+/// Bibliothèque de jeux, stockée dans la base SQLite unique (lumiz.db),
+/// source de vérité. Modèle incrémental (v0.5.0), comme Lumiz Search :
+/// une fois un jeu enregistré (reconnaissance certaine ou réponse « oui »)
+/// ou une réponse donnée (non/ignorer/reporter), tout est gardé en base et
+/// jamais réindexé ni reposé. Chaque modification est écrite immédiatement
+/// en upsert ciblé, sans rechargement destructeur de la bibliothèque.
+/// </summary>
 public class GameLibraryService
 {
     private readonly LumizDatabase _database;
@@ -16,14 +24,24 @@ public class GameLibraryService
 
     public GameLibraryService(LumizDatabase database) => _database = database;
 
+    /// <summary>Restaure l'état depuis la base (aucune réindexation).</summary>
     public void Load() => Data = _database.LoadLibrary();
 
+    /// <summary>
+    /// Sauvegarde complète assumée (upserts + suppression ciblée des jeux
+    /// absents). Les décisions durables ne sont jamais effacées par ce biais.
+    /// </summary>
     public void Save()
     {
         Data.LastSaved = DateTime.Now;
         _database.SaveLibrary(Data);
     }
 
+    /// <summary>
+    /// Ajoute un jeu reconnu certain ou confirmé par l'utilisateur et
+    /// enregistre la décision « confirmed » : il ne sera plus jamais
+    /// réindexé ni reposé. Retourne false s'il était déjà en bibliothèque.
+    /// </summary>
     public bool AddGame(GameEntry game)
     {
         ArgumentNullException.ThrowIfNull(game);
@@ -36,11 +54,37 @@ public class GameLibraryService
             return false;
 
         Data.Games.Add(game);
-
-        RemoveApplicationDecision(game.ExecutablePath);
-
-        Save();
+        _database.UpsertGame(game);
+        if (!string.IsNullOrWhiteSpace(game.ExecutablePath))
+            RecordDecision(game.ExecutablePath, GameDecisionKind.Confirmed, game.Name);
+        Data.LastSaved = DateTime.Now;
         return true;
+    }
+
+    /// <summary>
+    /// Réindexation complète : met à jour un jeu déjà connu avec les
+    /// métadonnées fraîches (en préservant Id, temps de jeu et dernière
+    /// session), ou l'ajoute s'il est nouveau.
+    /// </summary>
+    /// <returns>true si le jeu vient d'être ajouté.</returns>
+    public bool AddOrUpdateGame(GameEntry game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        var existing = Data.Games.FirstOrDefault(g =>
+            g.Id == game.Id || SamePath(g.ExecutablePath, game.ExecutablePath));
+        if (existing is null)
+            return AddGame(game);
+
+        game.Id = existing.Id;
+        game.PlayTime = existing.PlayTime;
+        game.LastPlayed = existing.LastPlayed;
+        int index = Data.Games.IndexOf(existing);
+        Data.Games[index] = game;
+        _database.UpsertGame(game);
+        if (!string.IsNullOrWhiteSpace(game.ExecutablePath))
+            RecordDecision(game.ExecutablePath, GameDecisionKind.Confirmed, game.Name);
+        Data.LastSaved = DateTime.Now;
+        return false;
     }
 
     public bool RemoveGame(string gameId)
@@ -51,7 +95,8 @@ public class GameLibraryService
             return false;
 
         Data.Games.Remove(game);
-        Save();
+        _database.DeleteGame(game.Id);
+        Data.LastSaved = DateTime.Now;
 
         return true;
     }
@@ -66,49 +111,154 @@ public class GameLibraryService
             throw new InvalidOperationException("Jeu introuvable.");
 
         Data.Games[index] = updatedGame;
-        Save();
+        _database.UpsertGame(updatedGame);
+        Data.LastSaved = DateTime.Now;
     }
 
-    public void IgnoreApplication(string executablePath)
+    /// <summary>Réponse « oui » depuis « À vérifier » : ajoute et confirme.</summary>
+    public bool ConfirmApplication(GameDecisionRecord review)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+        var game = new GameEntry
+        {
+            Name = review.DisplayLabel,
+            ExecutablePath = review.ExecutablePath,
+            InstallPath = Path.GetDirectoryName(review.ExecutablePath) ?? string.Empty,
+            IsInstalled = true
+        };
+        if (AddGame(game))
+            return true;
+        // Déjà en bibliothèque : la décision passe quand même à confirmed.
+        RecordDecision(review.ExecutablePath, GameDecisionKind.Confirmed, review.DisplayName);
+        return false;
+    }
+
+    /// <summary>Réponse « non » : refusé définitivement, jamais reproposé.</summary>
+    public void RejectApplication(string executablePath, string? displayName = null)
+    {
+        ValidatePath(executablePath);
+        RecordDecision(executablePath, GameDecisionKind.Rejected, displayName);
+    }
+
+    public void IgnoreApplication(string executablePath, string? displayName = null)
+    {
+        ValidatePath(executablePath);
+        RecordDecision(executablePath, GameDecisionKind.Ignored, displayName);
+    }
+
+    /// <summary>
+    /// Reporter : jamais re-notifié automatiquement, reste répondable
+    /// dans « À vérifier » du Gaming Hub. Un refus/ignorer déjà enregistré
+    /// n'est jamais écrasé par un report.
+    /// </summary>
+    public void DeferApplication(string executablePath, string? displayName = null)
     {
         ValidatePath(executablePath);
 
-        AddUniquePath(Data.IgnoredApplications, executablePath);
-
-        Data.DeferredApplications.RemoveAll(path =>
-            SamePath(path, executablePath));
-
-        Save();
-    }
-
-    public void DeferApplication(string executablePath)
-    {
-        ValidatePath(executablePath);
-
-        if (IsIgnored(executablePath))
+        var current = GetDecision(executablePath);
+        if (current is GameDecisionKind.Ignored or GameDecisionKind.Rejected
+            or GameDecisionKind.Confirmed)
             return;
 
-        AddUniquePath(Data.DeferredApplications, executablePath);
-        Save();
+        RecordDecision(executablePath, GameDecisionKind.Deferred, displayName);
     }
 
+    /// <summary>Décision durable en mémoire (chargée depuis la base), ou null.</summary>
+    public GameDecisionKind? GetDecision(string executablePath) =>
+        Data.Decisions.FirstOrDefault(d => SamePath(d.ExecutablePath, executablePath))
+            ?.Decision;
+
     public bool IsIgnored(string executablePath) =>
-        Data.IgnoredApplications.Any(path => SamePath(path, executablePath));
+        GetDecision(executablePath) == GameDecisionKind.Ignored;
 
     public bool IsDeferred(string executablePath) =>
-        Data.DeferredApplications.Any(path => SamePath(path, executablePath));
+        GetDecision(executablePath) == GameDecisionKind.Deferred;
 
+    public bool IsRejected(string executablePath) =>
+        GetDecision(executablePath) == GameDecisionKind.Rejected;
+
+    public bool IsConfirmed(string executablePath) =>
+        GetDecision(executablePath) == GameDecisionKind.Confirmed;
+
+    /// <summary>
+    /// Déjà connu : en bibliothèque ou décision déjà prise (oui/non/
+    /// ignorer/reporter). Un candidat connu n'est jamais réindexé ni reposé.
+    /// </summary>
+    public bool IsKnown(string executablePath) =>
+        Data.Games.Any(g => SamePath(g.ExecutablePath, executablePath)) ||
+        GetDecision(executablePath) is not null;
+
+    /// <summary>Applications reportées, répondables dans « À vérifier ».</summary>
+    public IReadOnlyList<GameDecisionRecord> DeferredReviews =>
+        Data.Decisions
+            .Where(d => d.Decision == GameDecisionKind.Deferred)
+            .OrderBy(d => d.DisplayLabel, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    /// <summary>
+    /// Marque un jeu connu disparu (is_installed=0) ou revenu, sans le
+    /// supprimer ni reposer de question. Retourne true si l'état a changé.
+    /// </summary>
+    public bool SetInstalled(string executablePath, bool installed)
+    {
+        var game = Data.Games.FirstOrDefault(g => SamePath(g.ExecutablePath, executablePath));
+        if (game is null || game.IsInstalled == installed)
+            return false;
+        game.IsInstalled = installed;
+        _database.SetGameInstalled(game.ExecutablePath, installed);
+        return true;
+    }
+
+    /// <summary>Efface explicitement une décision (seul moyen de la reposer).</summary>
     public void RemoveApplicationDecision(string executablePath)
     {
         if (string.IsNullOrWhiteSpace(executablePath))
             return;
 
-        Data.IgnoredApplications.RemoveAll(path =>
-            SamePath(path, executablePath));
-
-        Data.DeferredApplications.RemoveAll(path =>
-            SamePath(path, executablePath));
+        _database.ClearGameDecision(executablePath);
+        Data.Decisions.RemoveAll(d => SamePath(d.ExecutablePath, executablePath));
+        SyncDecisionLists();
     }
+
+    private void RecordDecision(
+        string executablePath, GameDecisionKind decision, string? displayName)
+    {
+        _database.RecordGameDecision(executablePath, decision, displayName);
+        var existing = Data.Decisions.FirstOrDefault(
+            d => SamePath(d.ExecutablePath, executablePath));
+        if (existing is null)
+        {
+            Data.Decisions.Add(new GameDecisionRecord
+            {
+                ExecutablePath = executablePath.Trim(),
+                Decision = decision,
+                DecidedAt = DateTime.UtcNow,
+                DisplayName = displayName
+            });
+        }
+        else
+        {
+            if (existing.Decision != decision)
+                existing.DecidedAt = DateTime.UtcNow;
+            existing.Decision = decision;
+            if (!string.IsNullOrWhiteSpace(displayName))
+                existing.DisplayName = displayName;
+        }
+        SyncDecisionLists();
+        Data.LastSaved = DateTime.Now;
+    }
+
+    private void SyncDecisionLists()
+    {
+        Data.IgnoredApplications = PathsOf(GameDecisionKind.Ignored);
+        Data.DeferredApplications = PathsOf(GameDecisionKind.Deferred);
+        Data.RejectedApplications = PathsOf(GameDecisionKind.Rejected);
+    }
+
+    private List<string> PathsOf(GameDecisionKind kind) => Data.Decisions
+        .Where(d => d.Decision == kind)
+        .Select(d => d.ExecutablePath)
+        .ToList();
 
     private static bool SamePath(string first, string second)
     {
@@ -117,20 +267,14 @@ public class GameLibraryService
             return false;
 
         return string.Equals(
-            first.Trim().TrimEnd('\\'),
-            second.Trim().TrimEnd('\\'),
-            StringComparison.OrdinalIgnoreCase);
+            LumizDatabase.NormalizePath(first),
+            LumizDatabase.NormalizePath(second),
+            StringComparison.Ordinal);
     }
 
     private static void ValidatePath(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
             throw new ArgumentException("Le chemin ne peut pas être vide.", nameof(path));
-    }
-
-    private static void AddUniquePath(List<string> paths, string path)
-    {
-        if (!paths.Any(existing => SamePath(existing, path)))
-            paths.Add(path);
     }
 }

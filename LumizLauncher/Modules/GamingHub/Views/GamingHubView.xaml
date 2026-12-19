@@ -11,6 +11,7 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <!-- En-tête -->
@@ -225,6 +226,57 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <!-- À vérifier : applications reportées, jamais re-notifiées,
+                 répondables ici (oui / non / ignorer), réponses durables. -->
+            <Border x:Name="ReviewSection" Grid.Row="4" Margin="0,26,0,0"
+                    Background="{StaticResource LumizCard}"
+                    BorderBrush="{StaticResource LumizBorder}"
+                    BorderThickness="1" CornerRadius="16" Padding="18"
+                    Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="À VÉRIFIER"
+                               Style="{StaticResource LumizSectionTitleStyle}"/>
+                    <TextBlock Text="Ces applications attendent ta réponse. Elles ne te seront jamais re-signalées automatiquement ; ta réponse sera enregistrée définitivement."
+                               Foreground="{StaticResource LumizSecondaryText}"
+                               FontSize="11" TextWrapping="Wrap" Margin="0,6,0,12"/>
+                    <ItemsControl ItemsSource="{Binding ReviewItems, Mode=OneWay,
+                                        RelativeSource={RelativeSource AncestorType=UserControl}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding DisplayLabel, Mode=OneWay}"
+                                                   Foreground="{StaticResource LumizText}"
+                                                   FontSize="13" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding ExecutablePath, Mode=OneWay}"
+                                                   Foreground="{StaticResource LumizSecondaryText}"
+                                                   FontSize="10"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                                VerticalAlignment="Center">
+                                        <Button Content="Oui, c'est un jeu" Click="ReviewYes_Click" Tag="{Binding}"
+                                                Style="{StaticResource LumizPrimaryButtonStyle}"
+                                                Padding="13,7" Margin="0,0,8,0"/>
+                                        <Button Content="Non" Click="ReviewNo_Click" Tag="{Binding}"
+                                                Style="{StaticResource LumizGhostButtonStyle}"
+                                                Padding="13,7" Margin="0,0,8,0"/>
+                                        <Button Content="Ignorer" Click="ReviewIgnore_Click" Tag="{Binding}"
+                                                Style="{StaticResource LumizGhostButtonStyle}"
+                                                Padding="13,7"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
         </Grid>
     </ScrollViewer>
 </UserControl>

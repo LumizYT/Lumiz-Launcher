@@ -6,9 +6,17 @@ Lumiz Launcher est une application Windows de bureau développée en C# / WPF av
 
 La version complète est développée sur la branche `lumiz/final-version`. La branche `main` reste inchangée pendant cette phase de construction.
 
-## Données (v0.4.0)
+## Données et modèle incrémental (v0.5.0)
 
-Toutes les données vivent dans une base SQLite unique : `%LocalAppData%\Laboratoire Lumiz\Lumiz Launcher\lumiz.db` (jeux, décisions, projets et étapes, notes, suivi des jeux, réglages, notifications). Au premier lancement, les anciens fichiers JSON (`library.json`, `projects.json`, `notes.json`, `games.json`) sont migrés automatiquement, une seule fois, avec vérification des compteurs ; les JSON sont conservés en `.bak` et jamais supprimés.
+Toutes les données vivent dans une base SQLite unique : `%LocalAppData%\Laboratoire Lumiz\Lumiz Launcher\lumiz.db` (jeux, décisions, projets et étapes, notes, suivi des jeux, réglages, notifications), schéma versionné (v4). Au premier lancement, les anciens fichiers JSON (`library.json`, `projects.json`, `notes.json`, `games.json`) sont migrés automatiquement, une seule fois, avec vérification des compteurs ; les JSON sont conservés en `.bak` et jamais supprimés.
+
+Comme Lumiz Search, la base est la source de vérité et tout est incrémental :
+
+- Une fois un jeu enregistré (reconnaissance certaine ou réponse « oui »), il est gardé en base et n'est **jamais réindexé** à chaque lancement. Le bouton **« Rechercher les nouveautés »** n'analyse que les applications jamais vues ; seul le bouton explicite **« Réindexer complètement »** (avec confirmation) relance une reconnaissance complète, en respectant les réponses « non » et « ignorer » déjà données.
+- Les réponses **oui / non / ignorer / reporter** sont enregistrées durablement (table `game_decisions` : `confirmed`, `rejected`, `ignored`, `deferred`, avec date et nom) et la même question n'est **jamais reposée**, ni au scan, ni en arrière-plan, ni après redémarrage. Les applications reportées restent répondables dans la section **« À vérifier »** du Gaming Hub, sans jamais être re-notifiées.
+- La surveillance d'arrière-plan ne traite que les nouveautés et les disparitions : un jeu connu dont l'exécutable a disparu est marqué non installé (`is_installed=0`), sans suppression ni question, et redevient installé s'il réapparaît.
+- Une notification déjà signalée n'est jamais re-signalée, même après effacement de l'historique et redémarrage (clés anti-doublon durables, table `notification_dedupe_keys`).
+- Projets, notes, tracker et réglages sont restaurés au lancement depuis la base et sauvegardés immédiatement à chaque modification, en upserts ciblés : aucun rechargement destructeur (pas de suppression globale + réinsertion).
 
 ## Environnement
 
@@ -38,10 +46,10 @@ dotnet run --project .\LumizLauncher\LumizLauncher.csproj
 - Métadonnées et jaquettes mises en cache dans la base SQLite et en local.
 - Clés API dans les user secrets uniquement : `Igdb:ClientId`, `Igdb:ClientSecret`, `SteamGridDb:ApiKey`.
 
-### Arrière-plan (v0.4.0)
+### Arrière-plan (v0.4.0, incrémental depuis v0.5.0)
 - Après le premier enregistrement des jeux, l'app reste dans la zone de notification et démarre avec Windows (clé Run HKCU, argument `--background`, réglable dans Paramètres → Général).
-- Vérification des nouveaux jeux toutes les 30 minutes et au retour de veille, sans polling agressif.
-- Jeu certain : ajouté automatiquement. Doute : notification Windows + notification persistée dans l'app, sans ajout.
+- Vérification des nouveaux jeux toutes les 30 minutes et au retour de veille, sans polling agressif, uniquement en incrémental (nouveautés + disparitions, aucune réindexation des jeux connus).
+- Jeu certain : ajouté automatiquement. Doute : notification Windows + notification persistée dans l'app, sans ajout, répondable dans « À vérifier » et jamais re-signalée.
 - Aucune surveillance avant le premier scan réussi.
 
 ### Project Manager

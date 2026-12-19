@@ -39,5 +39,8 @@
     <Compile Include="..\..\LumizLauncher\UI\ViewModels\ViewModelBase.cs" Link="ViewModelBase.cs" />
     <Compile Include="..\..\LumizLauncher\UI\ViewModels\NotificationsViewModel.cs" Link="NotificationsViewModel.cs" />
     <Compile Include="..\..\LumizLauncher\UI\ViewModels\NavigationViewModel.cs" Link="NavigationViewModel.cs" />
+    <Compile Include="..\..\LumizLauncher\Modules\ProjectManager\Services\ProjectStore.cs" Link="ProjectStore.cs" />
+    <Compile Include="..\..\LumizLauncher\Modules\Notes\Services\NoteStore.cs" Link="NoteStore.cs" />
+    <Compile Include="..\..\LumizLauncher\Modules\GameTracker\Services\GameTrackerStore.cs" Link="GameTrackerStore.cs" />
   </ItemGroup>
 </Project>

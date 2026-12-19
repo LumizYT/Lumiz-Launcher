@@ -18,10 +18,14 @@ public partial class GamingHubView : UserControl
 {
     public ObservableCollection<GameEntry> Games { get; } = new();
 
+    /// <summary>Applications reportées, répondables dans « À vérifier ».</summary>
+    public ObservableCollection<GameDecisionRecord> ReviewItems { get; } = new();
+
     private readonly ApplicationDiscoveryService _discoveryService = new();
     private readonly GameLibraryService _libraryService = new();
 
     private Button? _scanButton;
+    private Button? _reindexButton;
     private bool _initialized;
     private bool _scanInProgress;
 
@@ -47,10 +51,24 @@ public partial class GamingHubView : UserControl
         }
         if (!_initialized) return;
         _libraryService.Load();
+        RefreshGamesAndReviews();
+    }
+
+    /// <summary>Reflète la base (source de vérité) dans l'interface, sans réindexer.</summary>
+    private void RefreshGamesAndReviews()
+    {
         Games.Clear();
         foreach (var game in _libraryService.Data.Games)
             Games.Add(game);
-        LibraryStatusText.Text = $"{Games.Count} jeu(x) dans ta bibliothèque.";
+        ReviewItems.Clear();
+        foreach (var review in _libraryService.DeferredReviews)
+            ReviewItems.Add(review);
+        ReviewSection.Visibility = ReviewItems.Count > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        LibraryStatusText.Text = Games.Count == 0
+            ? "Ta bibliothèque est prête à être remplie."
+            : $"{Games.Count} jeu(x) dans ta bibliothèque.";
     }
 
     private void GamingHubView_Loaded(object sender, RoutedEventArgs e)
@@ -62,18 +80,9 @@ public partial class GamingHubView : UserControl
 
         try
         {
-            // Chargement de la bibliothèque sauvegardée.
+            // Restauration depuis la base : aucune réindexation au lancement.
             _libraryService.Load();
-
-            Games.Clear();
-
-            foreach (var game in _libraryService.Data.Games)
-                Games.Add(game);
-
-            LibraryStatusText.Text = Games.Count == 0
-                ? "Ta bibliothèque est prête à être remplie."
-                : $"{Games.Count} jeu(x) dans ta bibliothèque.";
-
+            RefreshGamesAndReviews();
             CreateScanButton();
         }
         catch (Exception ex)
@@ -96,10 +105,11 @@ public partial class GamingHubView : UserControl
         if (LibraryStatusText.Parent is not StackPanel panel)
             return;
 
-        _scanButton = new Button
+        Button MakeButton(string content, string toolTip) => new()
         {
-            Content = "DÉTECTER MES JEUX",
-            Margin = new Thickness(0, 12, 0, 0),
+            Content = content,
+            ToolTip = toolTip,
+            Margin = new Thickness(0, 12, 8, 0),
             Padding = new Thickness(14, 8, 14, 8),
             HorizontalAlignment = HorizontalAlignment.Left,
             Background = new SolidColorBrush(Color.FromRgb(35, 48, 65)),
@@ -111,9 +121,50 @@ public partial class GamingHubView : UserControl
             Cursor = System.Windows.Input.Cursors.Hand
         };
 
+        // Scan incrémental : seules les nouveautés sont analysées, les jeux
+        // et réponses déjà enregistrés ne sont jamais réindexés ni reposés.
+        _scanButton = MakeButton(
+            "RECHERCHER LES NOUVEAUTÉS",
+            "Analyse uniquement les applications jamais vues. Tes jeux et tes réponses déjà enregistrés ne sont pas réindexés.");
         _scanButton.Click += ScanButton_Click;
 
-        panel.Children.Add(_scanButton);
+        // Réindexation complète : seul moyen de relancer une reconnaissance
+        // complète, après confirmation explicite.
+        _reindexButton = MakeButton(
+            "RÉINDEXER COMPLÈTEMENT",
+            "Relance une reconnaissance complète de toutes les applications. Tes réponses « non » et « ignorer » restent respectées.");
+        _reindexButton.Click += ReindexButton_Click;
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+        buttons.Children.Add(_scanButton);
+        buttons.Children.Add(_reindexButton);
+        panel.Children.Add(buttons);
+    }
+
+    // ---------- « À vérifier » : réponses durables ----------
+
+    private void ReviewYes_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: GameDecisionRecord review })
+            return;
+        _libraryService.ConfirmApplication(review);
+        RefreshGamesAndReviews();
+    }
+
+    private void ReviewNo_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: GameDecisionRecord review })
+            return;
+        _libraryService.RejectApplication(review.ExecutablePath, review.DisplayName);
+        RefreshGamesAndReviews();
+    }
+
+    private void ReviewIgnore_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: GameDecisionRecord review })
+            return;
+        _libraryService.IgnoreApplication(review.ExecutablePath, review.DisplayName);
+        RefreshGamesAndReviews();
     }
 
     private void LaunchGame_Click(object sender, RoutedEventArgs e)
@@ -203,19 +254,45 @@ public partial class GamingHubView : UserControl
             // Retrait volontaire : la surveillance d'arrière-plan ne doit
             // pas ré-ajouter ce jeu au prochain tick.
             if (!string.IsNullOrWhiteSpace(game.ExecutablePath))
-                _libraryService.IgnoreApplication(game.ExecutablePath);
+                _libraryService.IgnoreApplication(game.ExecutablePath, game.Name);
         }
     }
 
-    private async void ScanButton_Click(object sender, RoutedEventArgs e)
+    private async void ScanButton_Click(object sender, RoutedEventArgs e) =>
+        await RunScanAsync(fullReindex: false);
+
+    private async void ReindexButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_scanInProgress)
+            return;
+        var answer = MessageBox.Show(
+            "Réindexer complètement ?\n\n" +
+            "Toutes les applications installées seront ré-analysées, y compris " +
+            "les jeux déjà dans ta bibliothèque (leurs informations seront " +
+            "rafraîchies, ton temps de jeu est conservé).\n\n" +
+            "Tes réponses déjà données restent respectées : les applications " +
+            "refusées (« non ») ou ignorées ne seront pas reproposées.",
+            "Réindexation complète",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes)
+            return;
+        await RunScanAsync(fullReindex: true);
+    }
+
+    /// <summary>
+    /// Scan incrémental (défaut) : seules les applications jamais vues sont
+    /// analysées ; jeux et réponses enregistrés ne sont ni réindexés ni
+    /// reposés. Réindexation complète uniquement sur demande explicite.
+    /// </summary>
+    private async Task RunScanAsync(bool fullReindex)
     {
         if (_scanInProgress)
             return;
 
         _scanInProgress = true;
-
-        if (_scanButton != null)
-            _scanButton.IsEnabled = false;
+        if (_scanButton != null) _scanButton.IsEnabled = false;
+        if (_reindexButton != null) _reindexButton.IsEnabled = false;
 
         try
         {
@@ -224,30 +301,17 @@ public partial class GamingHubView : UserControl
             var applications =
                 await _discoveryService.DiscoverApplicationsAsync();
 
-            // On exclut les applications déjà ajoutées,
-            // ignorées ou reportées.
-            var candidates = applications
-                .Where(app =>
-                    !string.IsNullOrWhiteSpace(app.ExecutablePath))
-                .Where(app =>
-                    !_libraryService.IsIgnored(app.ExecutablePath))
-                .Where(app =>
-                    !_libraryService.IsDeferred(app.ExecutablePath))
-                .Where(app =>
-                    !_libraryService.Data.Games.Any(game =>
-                        string.Equals(
-                            game.ExecutablePath,
-                            app.ExecutablePath,
-                            StringComparison.OrdinalIgnoreCase)))
-                .ToList();
+            // Disparitions et retours des jeux connus, sans question.
+            GameScanPlanner.ApplyInstalledChanges(applications, _libraryService);
+
+            var candidates = GameScanPlanner.SelectCandidates(
+                applications, _libraryService, fullReindex);
 
             if (candidates.Count == 0)
             {
-                LibraryStatusText.Text =
-                    "Aucune nouvelle application à analyser.";
-
+                RefreshGamesAndReviews();
                 MessageBox.Show(
-                    "Toutes les applications détectées sont déjà traitées ou présentes dans ta bibliothèque.",
+                    "Toutes les applications détectées sont déjà traitées ou présentes dans ta bibliothèque. Rien à réindexer.",
                     "Lumiz Intelligence",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -260,10 +324,8 @@ public partial class GamingHubView : UserControl
                 $"{candidates.Count} application(s) à analyser...";
 
             var recognitionService = GameMetadataServices.CreateRecognitionService();
-
             var batchService =
                 new GameRecognitionBatchService(recognitionService);
-
             var progress = new Progress<string>(message =>
             {
                 LibraryStatusText.Text = message;
@@ -283,42 +345,53 @@ public partial class GamingHubView : UserControl
                 var application = result.Application;
                 var recognition = result.Recognition;
                 string path = application.ExecutablePath;
+                bool alreadyInLibrary = _libraryService.Data.Games.Any(game =>
+                    string.Equals(
+                        LumizDatabase.NormalizePath(game.ExecutablePath),
+                        LumizDatabase.NormalizePath(path),
+                        StringComparison.Ordinal));
 
                 if (recognition.Decision == GameRecognitionDecision.NotGame)
                 {
-                    _libraryService.IgnoreApplication(path);
-                    ignored++;
+                    // Un jeu déjà en bibliothèque n'est jamais retiré ni
+                    // ignoré automatiquement par une réindexation.
+                    if (!alreadyInLibrary)
+                    {
+                        _libraryService.IgnoreApplication(path, application.Name);
+                        ignored++;
+                    }
                     continue;
                 }
 
-                // Les correspondances très fiables sont ajoutées sans interrompre le scan.
+                // Les correspondances très fiables sont ajoutées (ou
+                // rafraîchies en réindexation) sans interrompre le scan.
                 if (recognition.Decision == GameRecognitionDecision.Game &&
                     recognition.Confidence >= 0.95 &&
                     recognition.MatchedGame is { } confirmedGame)
                 {
-                    if (_libraryService.AddGame(confirmedGame))
-                    {
-                        Games.Add(confirmedGame);
+                    if (_libraryService.AddOrUpdateGame(confirmedGame))
                         added++;
-                    }
-
                     continue;
                 }
 
-                // Les cas ambigus deviennent des notifications, jamais une fenêtre bloquante.
-                _libraryService.DeferApplication(path);
+                if (alreadyInLibrary)
+                    continue;
+
+                // Les cas ambigus sont reportés (jamais re-notifiés) et
+                // répondables dans « À vérifier », jamais une fenêtre bloquante.
+                bool wasDeferred = _libraryService.IsDeferred(path);
+                _libraryService.DeferApplication(path, application.Name);
                 uncertain++;
 
-                NotificationCenter.Publish(
-                    LumizDatabase.Shared,
-                    $"Vérification nécessaire : {application.Name}",
-                    recognition.Reason,
-                    dedupeKey: "game-review:" + path.ToLowerInvariant());
+                if (!wasDeferred)
+                    NotificationCenter.Publish(
+                        LumizDatabase.Shared,
+                        $"Vérification nécessaire : {application.Name}",
+                        recognition.Reason,
+                        dedupeKey: "game-review:" + path.ToLowerInvariant());
             }
 
-            LibraryStatusText.Text =
-                $"{Games.Count} jeu(x) dans ta bibliothèque.";
-
+            RefreshGamesAndReviews();
             ((App)Application.Current).OnGameScanCompleted();
 
             MessageBox.Show(
@@ -343,9 +416,8 @@ public partial class GamingHubView : UserControl
         finally
         {
             _scanInProgress = false;
-
-            if (_scanButton != null)
-                _scanButton.IsEnabled = true;
+            if (_scanButton != null) _scanButton.IsEnabled = true;
+            if (_reindexButton != null) _reindexButton.IsEnabled = true;
         }
     }
 }

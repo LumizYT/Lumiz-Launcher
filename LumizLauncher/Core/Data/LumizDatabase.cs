@@ -18,7 +18,7 @@ namespace LumizLauncher.Core.Data;
 /// </summary>
 public sealed class LumizDatabase
 {
-    public const int CurrentSchemaVersion = 3;
+    public const int CurrentSchemaVersion = 4;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -88,6 +88,7 @@ public sealed class LumizDatabase
             if (version < 1) CreateSchemaV1(connection, tx);
             if (version < 2) CreateSchemaV2(connection, tx);
             if (version < 3) CreateSchemaV3(connection, tx);
+            if (version < 4) CreateSchemaV4(connection, tx);
             using (var cmd = connection.CreateCommand())
             {
                 cmd.Transaction = tx;
@@ -178,6 +179,103 @@ public sealed class LumizDatabase
             "ON notifications(dedupe_key) WHERE dedupe_key IS NOT NULL;";
         cmd.ExecuteNonQuery();
     }
+
+    private static void CreateSchemaV4(SqliteConnection c, SqliteTransaction tx)
+    {
+        // v0.5.0 — modèle incrémental durable :
+        // 1) game_decisions connaît les 4 réponses (confirmed = oui ou
+        //    reconnaissance certaine, rejected = non, ignored, deferred =
+        //    reporter) avec date, nom affiché et chemin normalisé.
+        //    Migration depuis v3 sans perte : les décisions ignored/deferred
+        //    existantes sont recopiées telles quelles (date = migration).
+        // 2) notification_dedupe_keys : clés anti-doublon des notifications
+        //    déjà signalées, dans une table séparée que ClearNotifications
+        //    et la purge de l'historique n'effacent jamais. Une notification
+        //    traitée ou effacée n'est donc jamais re-signalée.
+        string now = Format(DateTime.UtcNow);
+        using (var cmd = c.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = """
+                CREATE TABLE game_decisions_v4(
+                  executable_path TEXT PRIMARY KEY COLLATE NOCASE,
+                  decision TEXT NOT NULL
+                    CHECK(decision IN ('confirmed','rejected','ignored','deferred')),
+                  decided_at TEXT,
+                  display_name TEXT,
+                  normalized_path TEXT NOT NULL DEFAULT '');
+                """;
+            cmd.ExecuteNonQuery();
+        }
+        // Recopie des décisions v3 (normalized_path calculé en C# : SQLite
+        // ne connaît ni les antislashs ni la casse Windows).
+        var existing = new List<(string Path, string Decision)>();
+        using (var cmd = c.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = "SELECT executable_path, decision FROM game_decisions;";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+                existing.Add((reader.GetString(0), reader.GetString(1)));
+        }
+        foreach (var (path, decision) in existing)
+        {
+            using var cmd = c.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = """
+                INSERT OR IGNORE INTO game_decisions_v4
+                  (executable_path,decision,decided_at,display_name,normalized_path)
+                VALUES($p,$d,$t,NULL,$n);
+                """;
+            cmd.Parameters.AddWithValue("$p", path);
+            cmd.Parameters.AddWithValue("$d", decision);
+            cmd.Parameters.AddWithValue("$t", now);
+            cmd.Parameters.AddWithValue("$n", NormalizePath(path));
+            cmd.ExecuteNonQuery();
+        }
+        using (var cmd = c.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = """
+                DROP TABLE game_decisions;
+                ALTER TABLE game_decisions_v4 RENAME TO game_decisions;
+                CREATE INDEX IF NOT EXISTS ix_game_decisions_normalized
+                  ON game_decisions(normalized_path);
+                CREATE TABLE IF NOT EXISTS notification_dedupe_keys(
+                  dedupe_key TEXT PRIMARY KEY,
+                  first_seen_at TEXT NOT NULL);
+                INSERT OR IGNORE INTO notification_dedupe_keys(dedupe_key,first_seen_at)
+                  SELECT dedupe_key, $now FROM notifications WHERE dedupe_key IS NOT NULL;
+                """;
+            cmd.Parameters.AddWithValue("$now", now);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    /// <summary>
+    /// Chemin normalisé pour comparer les exécutables : barres obliques
+    /// converties, barres finales retirées, casse ignorée (Windows).
+    /// </summary>
+    public static string NormalizePath(string? path) =>
+        string.IsNullOrWhiteSpace(path)
+            ? string.Empty
+            : path.Trim().Replace('/', '\\').TrimEnd('\\').ToLowerInvariant();
+
+    private static string DecisionToText(GameDecisionKind decision) => decision switch
+    {
+        GameDecisionKind.Confirmed => "confirmed",
+        GameDecisionKind.Rejected => "rejected",
+        GameDecisionKind.Ignored => "ignored",
+        _ => "deferred"
+    };
+
+    private static GameDecisionKind DecisionFromText(string text) => text switch
+    {
+        "confirmed" => GameDecisionKind.Confirmed,
+        "rejected" => GameDecisionKind.Rejected,
+        "ignored" => GameDecisionKind.Ignored,
+        _ => GameDecisionKind.Deferred
+    };
 
     // ---------- Cache de métadonnées externes ----------
 
@@ -342,20 +440,158 @@ public sealed class LumizDatabase
                 using var r = cmd.ExecuteReader();
                 while (r.Read()) data.Games.Add(ReadGame(r));
             }
-            using (var cmd = c.CreateCommand())
+            data.Decisions = LoadDecisions(c, null);
+            foreach (var decision in data.Decisions)
             {
-                cmd.CommandText = "SELECT executable_path, decision FROM game_decisions ORDER BY executable_path;";
-                using var r = cmd.ExecuteReader();
-                while (r.Read())
+                switch (decision.Decision)
                 {
-                    if (r.GetString(1) == "ignored") data.IgnoredApplications.Add(r.GetString(0));
-                    else data.DeferredApplications.Add(r.GetString(0));
+                    case GameDecisionKind.Ignored:
+                        data.IgnoredApplications.Add(decision.ExecutablePath);
+                        break;
+                    case GameDecisionKind.Deferred:
+                        data.DeferredApplications.Add(decision.ExecutablePath);
+                        break;
+                    case GameDecisionKind.Rejected:
+                        data.RejectedApplications.Add(decision.ExecutablePath);
+                        break;
                 }
             }
             return data;
         }
     }
 
+    private static List<GameDecisionRecord> LoadDecisions(
+        SqliteConnection c, SqliteTransaction? tx)
+    {
+        using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText =
+            "SELECT executable_path,decision,decided_at,display_name " +
+            "FROM game_decisions ORDER BY executable_path;";
+        using var r = cmd.ExecuteReader();
+        var list = new List<GameDecisionRecord>();
+        while (r.Read())
+            list.Add(new GameDecisionRecord
+            {
+                ExecutablePath = r.GetString(0),
+                Decision = DecisionFromText(r.GetString(1)),
+                DecidedAt = r.IsDBNull(2) ? null : Parse(r.GetString(2)),
+                DisplayName = r.IsDBNull(3) ? null : r.GetString(3)
+            });
+        return list;
+    }
+
+    /// <summary>Toutes les décisions durables enregistrées.</summary>
+    public List<GameDecisionRecord> LoadGameDecisions()
+    {
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            return LoadDecisions(c, null);
+        }
+    }
+
+    /// <summary>Décision durable pour ce chemin, ou null si jamais tranché.</summary>
+    public GameDecisionRecord? GetGameDecision(string executablePath)
+    {
+        if (string.IsNullOrWhiteSpace(executablePath)) return null;
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText =
+                "SELECT executable_path,decision,decided_at,display_name FROM game_decisions " +
+                "WHERE normalized_path=$n OR executable_path=$p COLLATE NOCASE LIMIT 1;";
+            cmd.Parameters.AddWithValue("$n", NormalizePath(executablePath));
+            cmd.Parameters.AddWithValue("$p", executablePath.Trim());
+            using var r = cmd.ExecuteReader();
+            if (!r.Read()) return null;
+            return new GameDecisionRecord
+            {
+                ExecutablePath = r.GetString(0),
+                Decision = DecisionFromText(r.GetString(1)),
+                DecidedAt = r.IsDBNull(2) ? null : Parse(r.GetString(2)),
+                DisplayName = r.IsDBNull(3) ? null : r.GetString(3)
+            };
+        }
+    }
+
+    /// <summary>
+    /// Enregistre (ou remplace) la décision durable pour un exécutable :
+    /// oui/non/ignorer/reporter. Écriture immédiate en base ; la même
+    /// question n'est jamais reposée automatiquement ensuite.
+    /// </summary>
+    public void RecordGameDecision(
+        string executablePath, GameDecisionKind decision, string? displayName = null)
+    {
+        if (string.IsNullOrWhiteSpace(executablePath))
+            throw new ArgumentException("Le chemin ne peut pas être vide.", nameof(executablePath));
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var tx = c.BeginTransaction();
+            UpsertDecision(c, tx, executablePath.Trim(), decision, displayName,
+                Format(DateTime.UtcNow));
+            tx.Commit();
+        }
+    }
+
+    /// <summary>Efface explicitement une décision (seul moyen de la reposer).</summary>
+    public void ClearGameDecision(string executablePath)
+    {
+        if (string.IsNullOrWhiteSpace(executablePath)) return;
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText =
+                "DELETE FROM game_decisions WHERE normalized_path=$n " +
+                "OR executable_path=$p COLLATE NOCASE;";
+            cmd.Parameters.AddWithValue("$n", NormalizePath(executablePath));
+            cmd.Parameters.AddWithValue("$p", executablePath.Trim());
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    private static void UpsertDecision(
+        SqliteConnection c, SqliteTransaction tx, string path,
+        GameDecisionKind decision, string? displayName, string decidedAt)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+        using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
+        // Même décision ré-enregistrée : la date d'origine est conservée.
+        cmd.CommandText = """
+            INSERT INTO game_decisions
+              (executable_path,decision,decided_at,display_name,normalized_path)
+            VALUES($p,$d,$t,$name,$n)
+            ON CONFLICT(executable_path) DO UPDATE SET
+              decision=$d,
+              decided_at=CASE WHEN game_decisions.decision=$d
+                              THEN game_decisions.decided_at ELSE $t END,
+              display_name=COALESCE($name, game_decisions.display_name),
+              normalized_path=$n;
+            """;
+        cmd.Parameters.AddWithValue("$p", path.Trim());
+        cmd.Parameters.AddWithValue("$d", DecisionToText(decision));
+        cmd.Parameters.AddWithValue("$t", decidedAt);
+        cmd.Parameters.AddWithValue("$name", (object?)displayName ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$n", NormalizePath(path));
+        cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// Sauvegarde complète assumée de la bibliothèque : upsert de chaque jeu
+    /// présent, suppression ciblée des seuls jeux absents de la liste
+    /// (jamais de DELETE global + réinsertion). Les décisions ne sont
+    /// jamais effacées ici : elles ne changent que via RecordGameDecision /
+    /// ClearGameDecision, pour qu'un état mémoire partiel ne puisse pas
+    /// faire reposer une question déjà tranchée.
+    /// </summary>
     public void SaveLibrary(GameLibraryData data)
     {
         Initialize();
@@ -363,29 +599,128 @@ public sealed class LumizDatabase
         {
             using var c = Open();
             using var tx = c.BeginTransaction();
-            Exec(c, tx, "DELETE FROM games; DELETE FROM game_decisions;");
-            InsertLibrary(c, tx, data);
+            var ids = new List<string>();
+            for (int i = 0; i < data.Games.Count; i++)
+            {
+                InsertGame(c, tx, data.Games[i], i);
+                ids.Add(data.Games[i].Id);
+            }
+            DeleteAbsent(c, tx, "games", "id", ids);
+            string now = Format(DateTime.UtcNow);
+            foreach (string path in data.IgnoredApplications)
+                UpsertDecision(c, tx, path, GameDecisionKind.Ignored, null, now);
+            foreach (string path in data.DeferredApplications)
+                UpsertDecision(c, tx, path, GameDecisionKind.Deferred, null, now);
+            foreach (string path in data.RejectedApplications)
+                UpsertDecision(c, tx, path, GameDecisionKind.Rejected, null, now);
             tx.Commit();
+        }
+    }
+
+    /// <summary>Upsert incrémental d'un seul jeu (ajout ou mise à jour).</summary>
+    public void UpsertGame(GameEntry game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var tx = c.BeginTransaction();
+            int order;
+            using (var cmd = c.CreateCommand())
+            {
+                cmd.Transaction = tx;
+                cmd.CommandText =
+                    "SELECT COALESCE((SELECT sort_order FROM games WHERE id=$id)," +
+                    " (SELECT COALESCE(MAX(sort_order),-1)+1 FROM games));";
+                cmd.Parameters.AddWithValue("$id", game.Id ?? string.Empty);
+                order = Convert.ToInt32(cmd.ExecuteScalar() ?? 0, CultureInfo.InvariantCulture);
+            }
+            InsertGame(c, tx, game, order);
+            tx.Commit();
+        }
+    }
+
+    /// <summary>Suppression ciblée d'un jeu (sa décision durable est conservée).</summary>
+    public void DeleteGame(string gameId)
+    {
+        if (string.IsNullOrWhiteSpace(gameId)) return;
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "DELETE FROM games WHERE id=$id;";
+            cmd.Parameters.AddWithValue("$id", gameId);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    /// <summary>
+    /// Marque un jeu connu installé ou disparu (is_installed) sans le
+    /// supprimer ni reposer de question. Retourne true si un jeu a changé.
+    /// </summary>
+    public bool SetGameInstalled(string executablePath, bool installed)
+    {
+        if (string.IsNullOrWhiteSpace(executablePath)) return false;
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText =
+                "UPDATE games SET is_installed=$v WHERE is_installed<>$v AND (" +
+                "executable_path=$p COLLATE NOCASE);";
+            cmd.Parameters.AddWithValue("$v", installed ? 1 : 0);
+            cmd.Parameters.AddWithValue("$p", executablePath.Trim());
+            return cmd.ExecuteNonQuery() > 0;
         }
     }
 
     private static void InsertLibrary(SqliteConnection c, SqliteTransaction tx, GameLibraryData data)
     {
+        // Migration JSON historique uniquement (premier lancement).
         for (int i = 0; i < data.Games.Count; i++) InsertGame(c, tx, data.Games[i], i);
+        string now = Format(DateTime.UtcNow);
         foreach (string path in data.IgnoredApplications)
-            InsertDecision(c, tx, path, "ignored");
+            UpsertDecision(c, tx, path, GameDecisionKind.Ignored, null, now);
         foreach (string path in data.DeferredApplications)
-            InsertDecision(c, tx, path, "deferred");
+            UpsertDecision(c, tx, path, GameDecisionKind.Deferred, null, now);
     }
 
-    private static void InsertDecision(SqliteConnection c, SqliteTransaction tx, string path, string decision)
+    /// <summary>
+    /// Suppression ciblée des lignes dont l'id n'est plus dans la liste
+    /// fournie (sauvegarde complète assumée), dans la même transaction.
+    /// </summary>
+    private static void DeleteAbsent(
+        SqliteConnection c, SqliteTransaction tx, string table, string idColumn,
+        IReadOnlyCollection<string> keepIds, string? scopeColumn = null, string? scopeValue = null)
     {
-        if (string.IsNullOrWhiteSpace(path)) return;
         using var cmd = c.CreateCommand();
         cmd.Transaction = tx;
-        cmd.CommandText = "INSERT OR IGNORE INTO game_decisions(executable_path,decision) VALUES($p,$d);";
-        cmd.Parameters.AddWithValue("$p", path);
-        cmd.Parameters.AddWithValue("$d", decision);
+        var sql = new System.Text.StringBuilder($"DELETE FROM {table} WHERE ");
+        if (scopeColumn is not null)
+        {
+            sql.Append($"{scopeColumn}=$scope AND ");
+            cmd.Parameters.AddWithValue("$scope", scopeValue);
+        }
+        if (keepIds.Count == 0)
+        {
+            sql.Append("1=1;");
+        }
+        else
+        {
+            var names = new List<string>();
+            int i = 0;
+            foreach (string id in keepIds)
+            {
+                string name = "$keep" + i++;
+                names.Add(name);
+                cmd.Parameters.AddWithValue(name, id);
+            }
+            sql.Append($"{idColumn} NOT IN ({string.Join(",", names)});");
+        }
+        cmd.CommandText = sql.ToString();
         cmd.ExecuteNonQuery();
     }
 
@@ -403,8 +738,9 @@ public sealed class LumizDatabase
               $rdate,$ryear,$rating,$rcount,$players,$rtype,$esrb,$video,$web,$coverp,$coveru,$platform,
               $pgid,$vsrc,$meta,$last,$play,$order);
             """;
+        if (string.IsNullOrWhiteSpace(g.Id)) g.Id = Guid.NewGuid().ToString();
         void P(string n, object? v) => cmd.Parameters.AddWithValue(n, v ?? DBNull.Value);
-        P("$id", string.IsNullOrWhiteSpace(g.Id) ? Guid.NewGuid().ToString() : g.Id);
+        P("$id", g.Id);
         P("$name", g.Name); P("$exe", g.ExecutablePath); P("$install", g.InstallPath);
         P("$exename", g.ExecutableName); P("$installed", g.IsInstalled ? 1 : 0);
         P("$ipub", g.InstalledPublisher); P("$iver", g.InstalledDisplayVersion);
@@ -492,6 +828,11 @@ public sealed class LumizDatabase
         }
     }
 
+    /// <summary>
+    /// Sauvegarde complète assumée : upsert de chaque projet et de ses
+    /// étapes, suppression ciblée des seuls projets/étapes absents.
+    /// Jamais de DELETE global + réinsertion.
+    /// </summary>
     public void SaveProjects(IEnumerable<ProjectEntry> projects)
     {
         Initialize();
@@ -499,50 +840,107 @@ public sealed class LumizDatabase
         {
             using var c = Open();
             using var tx = c.BeginTransaction();
-            Exec(c, tx, "DELETE FROM project_steps; DELETE FROM projects;");
-            InsertProjects(c, tx, projects.ToList());
+            var list = projects.ToList();
+            InsertProjects(c, tx, list);
+            DeleteAbsent(c, tx, "projects", "id", list.Select(p => p.Id).ToList());
             tx.Commit();
         }
     }
 
-    private static void InsertProjects(SqliteConnection c, SqliteTransaction tx, List<ProjectEntry> projects)
+    /// <summary>Upsert incrémental d'un seul projet (et de ses étapes).</summary>
+    public void UpsertProject(ProjectEntry project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var tx = c.BeginTransaction();
+            InsertProjects(c, tx, new List<ProjectEntry> { project },
+                preserveOrderOfExisting: true);
+            tx.Commit();
+        }
+    }
+
+    /// <summary>Suppression ciblée d'un projet (étapes en cascade).</summary>
+    public void DeleteProject(string projectId)
+    {
+        if (string.IsNullOrWhiteSpace(projectId)) return;
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "DELETE FROM projects WHERE id=$id;";
+            cmd.Parameters.AddWithValue("$id", projectId);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    private static void InsertProjects(
+        SqliteConnection c, SqliteTransaction tx, List<ProjectEntry> projects,
+        bool preserveOrderOfExisting = false)
     {
         for (int i = 0; i < projects.Count; i++)
         {
             var p = projects[i];
+            if (string.IsNullOrWhiteSpace(p.Id)) p.Id = Guid.NewGuid().ToString("N");
+            int order = i;
+            if (preserveOrderOfExisting)
+            {
+                using var existing = c.CreateCommand();
+                existing.Transaction = tx;
+                existing.CommandText =
+                    "SELECT COALESCE((SELECT sort_order FROM projects WHERE id=$id)," +
+                    " (SELECT COALESCE(MAX(sort_order),-1)+1 FROM projects));";
+                existing.Parameters.AddWithValue("$id", p.Id);
+                order = Convert.ToInt32(existing.ExecuteScalar() ?? 0,
+                    CultureInfo.InvariantCulture);
+            }
             using (var cmd = c.CreateCommand())
             {
                 cmd.Transaction = tx;
                 cmd.CommandText = """
-                    INSERT OR REPLACE INTO projects(id,name,description,notes,status,created_at,updated_at,sort_order)
-                    VALUES($id,$name,$desc,$notes,$status,$created,$updated,$order);
+                    INSERT INTO projects(id,name,description,notes,status,created_at,updated_at,sort_order)
+                    VALUES($id,$name,$desc,$notes,$status,$created,$updated,$order)
+                    ON CONFLICT(id) DO UPDATE SET name=$name, description=$desc,
+                      notes=$notes, status=$status, created_at=$created,
+                      updated_at=$updated, sort_order=$order;
                     """;
-                cmd.Parameters.AddWithValue("$id", string.IsNullOrWhiteSpace(p.Id) ? Guid.NewGuid().ToString("N") : p.Id);
+                cmd.Parameters.AddWithValue("$id", p.Id);
                 cmd.Parameters.AddWithValue("$name", p.Name ?? string.Empty);
                 cmd.Parameters.AddWithValue("$desc", p.Description ?? string.Empty);
                 cmd.Parameters.AddWithValue("$notes", p.Notes ?? string.Empty);
                 cmd.Parameters.AddWithValue("$status", p.Status.ToString());
                 cmd.Parameters.AddWithValue("$created", Format(p.CreatedAt));
                 cmd.Parameters.AddWithValue("$updated", Format(p.UpdatedAt));
-                cmd.Parameters.AddWithValue("$order", i);
+                cmd.Parameters.AddWithValue("$order", order);
                 cmd.ExecuteNonQuery();
             }
+            var stepIds = new List<string>();
             int j = 0;
             foreach (var step in p.Steps)
             {
+                if (string.IsNullOrWhiteSpace(step.Id))
+                    step.Id = Guid.NewGuid().ToString("N");
+                stepIds.Add(step.Id);
                 using var cmd = c.CreateCommand();
                 cmd.Transaction = tx;
                 cmd.CommandText = """
-                    INSERT OR REPLACE INTO project_steps(id,project_id,title,is_completed,sort_order)
-                    VALUES($id,$project,$title,$done,$order);
+                    INSERT INTO project_steps(id,project_id,title,is_completed,sort_order)
+                    VALUES($id,$project,$title,$done,$order)
+                    ON CONFLICT(id) DO UPDATE SET project_id=$project, title=$title,
+                      is_completed=$done, sort_order=$order;
                     """;
-                cmd.Parameters.AddWithValue("$id", string.IsNullOrWhiteSpace(step.Id) ? Guid.NewGuid().ToString("N") : step.Id);
+                cmd.Parameters.AddWithValue("$id", step.Id);
                 cmd.Parameters.AddWithValue("$project", p.Id);
                 cmd.Parameters.AddWithValue("$title", step.Title ?? string.Empty);
                 cmd.Parameters.AddWithValue("$done", step.IsCompleted ? 1 : 0);
                 cmd.Parameters.AddWithValue("$order", j++);
                 cmd.ExecuteNonQuery();
             }
+            DeleteAbsent(c, tx, "project_steps", "id", stepIds,
+                scopeColumn: "project_id", scopeValue: p.Id);
         }
     }
 
@@ -569,6 +967,7 @@ public sealed class LumizDatabase
         }
     }
 
+    /// <summary>Sauvegarde complète assumée : upserts + suppression ciblée des absentes.</summary>
     public void SaveNotes(IEnumerable<NoteEntry> notes)
     {
         Initialize();
@@ -576,29 +975,76 @@ public sealed class LumizDatabase
         {
             using var c = Open();
             using var tx = c.BeginTransaction();
-            Exec(c, tx, "DELETE FROM notes;");
-            InsertNotes(c, tx, notes.ToList());
+            var list = notes.ToList();
+            InsertNotes(c, tx, list);
+            DeleteAbsent(c, tx, "notes", "id", list.Select(n => n.Id).ToList());
             tx.Commit();
         }
     }
 
-    private static void InsertNotes(SqliteConnection c, SqliteTransaction tx, List<NoteEntry> notes)
+    /// <summary>Upsert incrémental d'une seule note.</summary>
+    public void UpsertNote(NoteEntry note)
+    {
+        ArgumentNullException.ThrowIfNull(note);
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var tx = c.BeginTransaction();
+            InsertNotes(c, tx, new List<NoteEntry> { note }, preserveOrderOfExisting: true);
+            tx.Commit();
+        }
+    }
+
+    /// <summary>Suppression ciblée d'une note.</summary>
+    public void DeleteNote(string noteId)
+    {
+        if (string.IsNullOrWhiteSpace(noteId)) return;
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "DELETE FROM notes WHERE id=$id;";
+            cmd.Parameters.AddWithValue("$id", noteId);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    private static void InsertNotes(
+        SqliteConnection c, SqliteTransaction tx, List<NoteEntry> notes,
+        bool preserveOrderOfExisting = false)
     {
         for (int i = 0; i < notes.Count; i++)
         {
             var n = notes[i];
+            if (string.IsNullOrWhiteSpace(n.Id)) n.Id = Guid.NewGuid().ToString("N");
+            int order = i;
+            if (preserveOrderOfExisting)
+            {
+                using var existing = c.CreateCommand();
+                existing.Transaction = tx;
+                existing.CommandText =
+                    "SELECT COALESCE((SELECT sort_order FROM notes WHERE id=$id)," +
+                    " (SELECT COALESCE(MAX(sort_order),-1)+1 FROM notes));";
+                existing.Parameters.AddWithValue("$id", n.Id);
+                order = Convert.ToInt32(existing.ExecuteScalar() ?? 0,
+                    CultureInfo.InvariantCulture);
+            }
             using var cmd = c.CreateCommand();
             cmd.Transaction = tx;
             cmd.CommandText = """
-                INSERT OR REPLACE INTO notes(id,title,content,created_at,modified_at,sort_order)
-                VALUES($id,$title,$content,$created,$modified,$order);
+                INSERT INTO notes(id,title,content,created_at,modified_at,sort_order)
+                VALUES($id,$title,$content,$created,$modified,$order)
+                ON CONFLICT(id) DO UPDATE SET title=$title, content=$content,
+                  created_at=$created, modified_at=$modified, sort_order=$order;
                 """;
-            cmd.Parameters.AddWithValue("$id", string.IsNullOrWhiteSpace(n.Id) ? Guid.NewGuid().ToString("N") : n.Id);
+            cmd.Parameters.AddWithValue("$id", n.Id);
             cmd.Parameters.AddWithValue("$title", n.Title ?? string.Empty);
             cmd.Parameters.AddWithValue("$content", n.Content ?? string.Empty);
             cmd.Parameters.AddWithValue("$created", Format(n.CreatedAt));
             cmd.Parameters.AddWithValue("$modified", Format(n.ModifiedAt));
-            cmd.Parameters.AddWithValue("$order", i);
+            cmd.Parameters.AddWithValue("$order", order);
             cmd.ExecuteNonQuery();
         }
     }
@@ -628,6 +1074,7 @@ public sealed class LumizDatabase
         }
     }
 
+    /// <summary>Sauvegarde complète assumée : upserts + suppression ciblée des absentes.</summary>
     public void SaveTracker(IEnumerable<TrackedGame> games)
     {
         Initialize();
@@ -635,30 +1082,78 @@ public sealed class LumizDatabase
         {
             using var c = Open();
             using var tx = c.BeginTransaction();
-            Exec(c, tx, "DELETE FROM tracker_entries;");
-            InsertTracker(c, tx, games.ToList());
+            var list = games.ToList();
+            InsertTracker(c, tx, list);
+            DeleteAbsent(c, tx, "tracker_entries", "id", list.Select(g => g.Id).ToList());
             tx.Commit();
         }
     }
 
-    private static void InsertTracker(SqliteConnection c, SqliteTransaction tx, List<TrackedGame> games)
+    /// <summary>Upsert incrémental d'une seule entrée du tracker.</summary>
+    public void UpsertTrackerEntry(TrackedGame game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var tx = c.BeginTransaction();
+            InsertTracker(c, tx, new List<TrackedGame> { game },
+                preserveOrderOfExisting: true);
+            tx.Commit();
+        }
+    }
+
+    /// <summary>Suppression ciblée d'une entrée du tracker.</summary>
+    public void DeleteTrackerEntry(string entryId)
+    {
+        if (string.IsNullOrWhiteSpace(entryId)) return;
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "DELETE FROM tracker_entries WHERE id=$id;";
+            cmd.Parameters.AddWithValue("$id", entryId);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    private static void InsertTracker(
+        SqliteConnection c, SqliteTransaction tx, List<TrackedGame> games,
+        bool preserveOrderOfExisting = false)
     {
         for (int i = 0; i < games.Count; i++)
         {
             var g = games[i];
+            if (string.IsNullOrWhiteSpace(g.Id)) g.Id = Guid.NewGuid().ToString("N");
+            int order = i;
+            if (preserveOrderOfExisting)
+            {
+                using var existing = c.CreateCommand();
+                existing.Transaction = tx;
+                existing.CommandText =
+                    "SELECT COALESCE((SELECT sort_order FROM tracker_entries WHERE id=$id)," +
+                    " (SELECT COALESCE(MAX(sort_order),-1)+1 FROM tracker_entries));";
+                existing.Parameters.AddWithValue("$id", g.Id);
+                order = Convert.ToInt32(existing.ExecuteScalar() ?? 0,
+                    CultureInfo.InvariantCulture);
+            }
             using var cmd = c.CreateCommand();
             cmd.Transaction = tx;
             cmd.CommandText = """
-                INSERT OR REPLACE INTO tracker_entries(id,title,status,notes,added_at,updated_at,sort_order)
-                VALUES($id,$title,$status,$notes,$added,$updated,$order);
+                INSERT INTO tracker_entries(id,title,status,notes,added_at,updated_at,sort_order)
+                VALUES($id,$title,$status,$notes,$added,$updated,$order)
+                ON CONFLICT(id) DO UPDATE SET title=$title, status=$status,
+                  notes=$notes, added_at=$added, updated_at=$updated, sort_order=$order;
                 """;
-            cmd.Parameters.AddWithValue("$id", string.IsNullOrWhiteSpace(g.Id) ? Guid.NewGuid().ToString("N") : g.Id);
+            cmd.Parameters.AddWithValue("$id", g.Id);
             cmd.Parameters.AddWithValue("$title", g.Title ?? string.Empty);
             cmd.Parameters.AddWithValue("$status", g.Status.ToString());
             cmd.Parameters.AddWithValue("$notes", g.Notes ?? string.Empty);
             cmd.Parameters.AddWithValue("$added", Format(g.AddedAt));
             cmd.Parameters.AddWithValue("$updated", Format(g.UpdatedAt));
-            cmd.Parameters.AddWithValue("$order", i);
+            cmd.Parameters.AddWithValue("$order", order);
             cmd.ExecuteNonQuery();
         }
     }
@@ -703,8 +1198,11 @@ public sealed class LumizDatabase
         SetSetting(key, value ? "true" : "false");
 
     /// <summary>
-    /// Persiste une notification. Avec une clé anti-doublon, un doublon est
-    /// écarté silencieusement. L'historique est borné aux 100 plus récentes.
+    /// Persiste une notification. Avec une clé anti-doublon, la clé est
+    /// d'abord enregistrée durablement (notification_dedupe_keys, jamais
+    /// effacée) : si elle existait déjà — même après effacement de
+    /// l'historique, purge ou redémarrage — la notification est écartée
+    /// et jamais re-signalée. L'historique est borné aux 100 plus récentes.
     /// </summary>
     /// <returns>true si la notification a été insérée, false si doublon.</returns>
     public bool AddNotification(string title, string message, string? dedupeKey = null)
@@ -713,9 +1211,26 @@ public sealed class LumizDatabase
         lock (_gate)
         {
             using var c = Open();
+            using var tx = c.BeginTransaction();
+            if (!string.IsNullOrWhiteSpace(dedupeKey))
+            {
+                using var keyCmd = c.CreateCommand();
+                keyCmd.Transaction = tx;
+                keyCmd.CommandText =
+                    "INSERT OR IGNORE INTO notification_dedupe_keys(dedupe_key,first_seen_at) " +
+                    "VALUES($d,$c);";
+                keyCmd.Parameters.AddWithValue("$d", dedupeKey);
+                keyCmd.Parameters.AddWithValue("$c", Format(DateTime.UtcNow));
+                if (keyCmd.ExecuteNonQuery() == 0)
+                {
+                    tx.Commit();
+                    return false; // déjà signalée un jour : jamais re-signalée
+                }
+            }
             int inserted;
             using (var cmd = c.CreateCommand())
             {
+                cmd.Transaction = tx;
                 cmd.CommandText =
                     "INSERT OR IGNORE INTO notifications(title,message,created_at,dedupe_key) VALUES($t,$m,$c,$d);";
                 cmd.Parameters.AddWithValue("$t", title ?? string.Empty);
@@ -727,12 +1242,31 @@ public sealed class LumizDatabase
             if (inserted > 0)
             {
                 using var prune = c.CreateCommand();
+                prune.Transaction = tx;
                 prune.CommandText =
                     "DELETE FROM notifications WHERE id NOT IN " +
                     "(SELECT id FROM notifications ORDER BY id DESC LIMIT 100);";
                 prune.ExecuteNonQuery();
             }
+            tx.Commit();
             return inserted > 0;
+        }
+    }
+
+    /// <summary>Cette clé anti-doublon a-t-elle déjà été signalée un jour ?</summary>
+    public bool HasNotificationDedupeKey(string dedupeKey)
+    {
+        if (string.IsNullOrWhiteSpace(dedupeKey)) return false;
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText =
+                "SELECT COUNT(*) FROM notification_dedupe_keys WHERE dedupe_key=$d;";
+            cmd.Parameters.AddWithValue("$d", dedupeKey);
+            return Convert.ToInt64(cmd.ExecuteScalar() ?? 0L,
+                CultureInfo.InvariantCulture) > 0;
         }
     }
 
@@ -787,6 +1321,11 @@ public sealed class LumizDatabase
         }
     }
 
+    /// <summary>
+    /// Efface l'historique affiché uniquement. Les clés anti-doublon
+    /// (notification_dedupe_keys) sont conservées : une notification
+    /// traitée puis effacée n'est jamais re-signalée.
+    /// </summary>
     public void ClearNotifications()
     {
         Initialize();
@@ -800,14 +1339,6 @@ public sealed class LumizDatabase
     }
 
     // ---------- Utilitaires ----------
-
-    private static void Exec(SqliteConnection c, SqliteTransaction tx, string sql)
-    {
-        using var cmd = c.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = sql;
-        cmd.ExecuteNonQuery();
-    }
 
     private static string? Format(DateTime? value) =>
         value?.ToString("o", CultureInfo.InvariantCulture);
