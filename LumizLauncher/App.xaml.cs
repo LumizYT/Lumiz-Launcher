@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Windows;
+using Microsoft.Data.Sqlite;
 using LumizLauncher.Core.Data;
 using LumizLauncher.Core.Services;
 using LumizLauncher.Infrastructure.Windows;
@@ -96,6 +98,60 @@ public partial class App : Application
         {
             // Ne jamais faire échouer un scan réussi pour l'arrière-plan.
         }
+    }
+
+    /// <summary>
+    /// Réinitialisation de l'app (bouton Paramètres, v0.7.2, après
+    /// confirmation de Liam) : l'ancien dossier de données est renommé
+    /// en sauvegarde datée (jamais supprimé), un dossier vide est
+    /// recréé, puis le processus redémarre comme à l'installation.
+    /// Les clés IGDB/SteamGridDB en user secrets, hors du dossier,
+    /// restent intactes.
+    ///
+    /// Ordre des verrous, important : surveillance arrêtée et attendue
+    /// (plus aucune écriture en base), pools SQLite vidés à chaque
+    /// tentative de renommage (lumiz.db/-wal/-shm fermés), tray fermé
+    /// avant la relance (pas d'icône fantôme ni de double instance).
+    /// Les sauvegardes différées de l'interface (notes/projets,
+    /// minuteurs du thread UI) ne peuvent pas se déclencher pendant
+    /// l'opération, qui bloque ce même thread jusqu'à l'arrêt.
+    /// En cas d'échec du renommage, l'ancien dossier est intact,
+    /// l'arrière-plan est relancé et l'exception remonte à l'appelant.
+    /// </summary>
+    public void ResetApplicationAndRestart()
+    {
+        string dataDirectory = LumizDatabase.DefaultRootDirectory;
+        string? exePath = Environment.ProcessPath;
+
+        IsExiting = true;
+        _backgroundWatch?.StopAndWait(TimeSpan.FromSeconds(10));
+        _backgroundWatch?.Dispose();
+        _backgroundWatch = null;
+
+        try
+        {
+            AppResetService.TryReset(
+                userConfirmed: true,
+                dataDirectory,
+                releaseLocks: SqliteConnection.ClearAllPools);
+        }
+        catch
+        {
+            // Renommage impossible : rien n'a été perdu, on relance
+            // l'arrière-plan sur les données actuelles et on signale.
+            IsExiting = false;
+            StartBackgroundServices();
+            throw;
+        }
+
+        // Tray fermé avant de relancer : la nouvelle instance créera le
+        // sien, pas d'icône fantôme ni de double tray.
+        _systemTray?.Dispose();
+        _systemTray = null;
+
+        if (!string.IsNullOrWhiteSpace(exePath))
+            Process.Start(AppResetService.BuildRestartStartInfo(exePath));
+        Shutdown();
     }
 
     public void ExitApplication()

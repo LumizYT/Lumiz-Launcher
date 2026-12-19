@@ -6,6 +6,12 @@ Lumiz Launcher est une application Windows de bureau développée en C# / WPF av
 
 La version complète est développée sur la branche `lumiz/final-version`. La branche `main` reste inchangée pendant cette phase de construction.
 
+## Réinitialisation et correctifs d'affichage (v0.7.2)
+
+- **Bouton « Réinitialiser l'app »** (Paramètres → Général → Données locales, demandé par Liam) : confirmation claire d'abord (défaut sur Non), puis l'ancien dossier de données est **renommé en sauvegarde datée** à côté de l'actuel, jamais supprimé, un dossier vide est recréé et l'app redémarre comme si elle venait d'être installée (jeux, projets, notes et réglages à zéro, premier enregistrement des jeux à refaire). Les clés IGDB et SteamGridDB en user secrets, hors du dossier, restent intactes. Verrous gérés dans l'ordre : surveillance arrêtée et attendue, pools SQLite vidés avant chaque tentative de renommage (retenté quelques fois), tray fermé avant la relance (pas d'icône fantôme ni de double instance). En cas d'échec, les données actuelles sont intactes et l'arrière-plan repart.
+- **Menus déroulants et cases à cocher qui clignotaient** : le popup ComboBox n'a plus ni animation de fondu ni ombre portée sur fenêtre transparente, son fond et ses éléments sont 100 % opaques (plus de cartes visibles en transparence par-dessus le contenu). Les transitions de pages (Paramètres Général/Notifications et modules) remplacent le contenu immédiatement, seule la nouvelle page entre en fondu, et les horloges d'animation sont retirées à la fin : plus de traces de l'autre page ni de calque animé sous les contrôles.
+- **Intervalle de vérification** : choisir 15 minutes restait affiché 30. Le choix est maintenant persisté dès le changement et à la fermeture du menu, puis relu en base pour que l'affichage suive toujours la valeur réellement enregistrée.
+
 ## Derniers correctifs (v0.7.1)
 
 - **Paramètres appliqués immédiatement** : changer l'intervalle de vérification réveille tout de suite la surveillance, qui recalcule l'échéance depuis la dernière vérification (raccourcir peut déclencher une vérification immédiate, allonger la repousse) ; réactiver la surveillance lance une vérification immédiate, la désactiver gare la boucle sans vérification ; notifications Windows relues à chaque alerte ; démarrage avec Windows appliqué dans le registre dès le basculement. Plus aucun réglage n'attend la fin du cycle en cours ni un redémarrage.

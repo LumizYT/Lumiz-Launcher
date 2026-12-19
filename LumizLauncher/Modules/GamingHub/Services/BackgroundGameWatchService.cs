@@ -212,6 +212,28 @@ public sealed class BackgroundGameWatchService : IDisposable
         _loop = null;
     }
 
+    /// <summary>
+    /// Arrête la surveillance et attend la fin réelle de la boucle
+    /// (v0.7.2, réinitialisation de l'app) : après cet appel, plus
+    /// aucune vérification en cours ne peut écrire dans la base pendant
+    /// que le dossier de données est renommé. Retourne false si la
+    /// boucle n'a pas fini dans le délai (le renommage retentera).
+    /// </summary>
+    public bool StopAndWait(TimeSpan timeout)
+    {
+        var loop = _loop;
+        Stop();
+        if (loop is null) return true;
+        try
+        {
+            return loop.Wait(timeout);
+        }
+        catch (AggregateException)
+        {
+            return loop.IsCompleted;
+        }
+    }
+
     public void Dispose()
     {
         Stop();

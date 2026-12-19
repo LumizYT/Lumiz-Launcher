@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using LumizLauncher.Core.Data;
+using LumizLauncher.Core.Services;
 using LumizLauncher.Infrastructure.Windows;
 
 namespace LumizLauncher.UI.Settings;
@@ -16,9 +17,11 @@ public partial class SettingsView : UserControl
     private static readonly Duration NavigationDuration =
         new(TimeSpan.FromMilliseconds(190));
 
-    private string DataDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Laboratoire Lumiz", "Lumiz Launcher");
+    private string DataDirectory => LumizDatabase.DefaultRootDirectory;
+
+    // Génération de navigation : seul le dernier clic applique sa
+    // transition, les clics rapides ne s'empilent plus (v0.7.2).
+    private int _navigationGeneration;
 
     public SettingsView()
     {
@@ -28,29 +31,50 @@ public partial class SettingsView : UserControl
         ShowCategory("Général", "Démarrage, surveillance des nouveaux jeux et bibliothèque : de vrais réglages, appliqués immédiatement.");
     }
 
+    /// <summary>
+    /// Transition de catégorie sans traces (v0.7.2) : le contenu est
+    /// remplacé immédiatement, seule la nouvelle page entre en fondu.
+    /// L'ancien enchaînement fondu sortant → remplacement → fondu
+    /// entrant laissait l'autre page visible en transparence pendant
+    /// la transition, et les clics rapides empilaient les remplacements
+    /// (clignotements, superpositions). À la fin, les horloges
+    /// d'animation sont retirées : aucun transform ni opacité animée
+    /// ne reste sur l'ancêtre des menus déroulants et cases à cocher,
+    /// ce qui faisait clignoter leurs popups.
+    /// </summary>
     private void NavigateCategory(UserControl newContent)
     {
-        var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(90));
-        fadeOut.Completed += (_, _) =>
+        int generation = ++_navigationGeneration;
+
+        // Annuler toute transition en cours avant d'en lancer une autre.
+        SettingsContent.BeginAnimation(UIElement.OpacityProperty, null);
+        _settingsOffset.BeginAnimation(TranslateTransform.YProperty, null);
+
+        SettingsContent.Content = newContent;
+        SettingsContent.Opacity = 0;
+        _settingsOffset.Y = 10;
+
+        var fadeIn = new DoubleAnimation(0, 1, NavigationDuration)
         {
-            SettingsContent.Content = newContent;
-            SettingsContent.Opacity = 0;
-            _settingsOffset.Y = 10;
-
-            var fadeIn = new DoubleAnimation(0, 1, NavigationDuration)
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            };
-            var slideIn = new DoubleAnimation(10, 0, NavigationDuration)
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            };
-
-            SettingsContent.BeginAnimation(UIElement.OpacityProperty, fadeIn);
-            _settingsOffset.BeginAnimation(TranslateTransform.YProperty, slideIn);
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        var slideIn = new DoubleAnimation(10, 0, NavigationDuration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        fadeIn.Completed += (_, _) =>
+        {
+            if (generation != _navigationGeneration) return;
+            // Retirer les horloges : retour à des valeurs locales
+            // franches, plus aucun calque animé sous les popups.
+            SettingsContent.BeginAnimation(UIElement.OpacityProperty, null);
+            _settingsOffset.BeginAnimation(TranslateTransform.YProperty, null);
+            SettingsContent.Opacity = 1;
+            _settingsOffset.Y = 0;
         };
 
-        SettingsContent.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+        SettingsContent.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+        _settingsOffset.BeginAnimation(TranslateTransform.YProperty, slideIn);
     }
 
     private TextBlock CreateText(string text, double size, Brush color, FontWeight weight)
@@ -182,14 +206,38 @@ public partial class SettingsView : UserControl
                     : $"Toutes les {minutes} minutes",
                 Tag = minutes
             });
-        int current = BackgroundPreferences.GetWatchIntervalMinutes(database);
+        // Affichage initial relu en base, avant tout abonnement :
+        // ce qui est montré est exactement ce qui est persisté.
+        bool applyingSelection = true;
         combo.SelectedIndex = Array.IndexOf(
-            BackgroundPreferences.AllowedWatchIntervalMinutes, current);
-        combo.SelectionChanged += (_, _) =>
+            BackgroundPreferences.AllowedWatchIntervalMinutes,
+            BackgroundPreferences.GetWatchIntervalMinutes(database));
+        applyingSelection = false;
+
+        // Persistance du choix (v0.7.2 : choisir 15 minutes restait
+        // affiché 30, la sélection n'était pas appliquée). On persiste
+        // dès le changement ET à la fermeture du menu déroulant, puis
+        // on relit la base : l'affichage suit toujours la valeur
+        // réellement enregistrée, jamais un choix perdu en route.
+        void PersistSelection()
         {
-            if (combo.SelectedItem is ComboBoxItem item && item.Tag is int minutes)
-                BackgroundPreferences.SetWatchIntervalMinutes(database, minutes);
-        };
+            if (applyingSelection) return;
+            if (combo.SelectedItem is not ComboBoxItem item ||
+                item.Tag is not int minutes)
+                return;
+            BackgroundPreferences.SetWatchIntervalMinutes(database, minutes);
+            int persisted = BackgroundPreferences.GetWatchIntervalMinutes(database);
+            int persistedIndex = Array.IndexOf(
+                BackgroundPreferences.AllowedWatchIntervalMinutes, persisted);
+            if (combo.SelectedIndex != persistedIndex)
+            {
+                applyingSelection = true;
+                combo.SelectedIndex = persistedIndex;
+                applyingSelection = false;
+            }
+        }
+        combo.SelectionChanged += (_, _) => PersistSelection();
+        combo.DropDownClosed += (_, _) => PersistSelection();
         stack.Children.Add(combo);
         var text = CreateText(
             "Prend effet immédiatement : l'échéance de la prochaine vérification est recalculée tout de suite.",
@@ -280,10 +328,74 @@ public partial class SettingsView : UserControl
                     });
                 };
                 panel.Children.Add(openFolder);
+                AddResetSection(panel);
                 break;
         }
 
         NavigateCategory(new UserControl { Content = panel });
+    }
+
+    /// <summary>
+    /// Bouton « Réinitialiser l'app » (v0.7.2, demande de Liam) :
+    /// confirmation claire d'abord (défaut sur Non, annulation
+    /// possible), puis l'ancien dossier de données est renommé en
+    /// sauvegarde datée, jamais supprimé, et l'app redémarre comme
+    /// neuve. Les clés IGDB/SteamGridDB en user secrets restent
+    /// intactes. Voir AppResetService et App.ResetApplicationAndRestart.
+    /// </summary>
+    private void AddResetSection(StackPanel panel)
+    {
+        var stack = new StackPanel();
+        stack.Children.Add(CreateText(
+            "Réinitialiser l'app", 12,
+            (Brush)FindResource("LumizText"), FontWeights.SemiBold));
+        var description = CreateText(
+            "Repartir comme si l'app venait d'être installée : jeux, " +
+            "projets, notes et réglages à zéro, premier enregistrement " +
+            "des jeux à refaire. L'ancien dossier de données est renommé " +
+            "en sauvegarde datée, jamais supprimé, et tes clés IGDB et " +
+            "SteamGridDB restent intactes.",
+            10, (Brush)FindResource("LumizSecondaryText"), FontWeights.Normal);
+        description.Margin = new Thickness(0, 6, 0, 12);
+        stack.Children.Add(description);
+
+        var reset = new Button
+        {
+            Content = "Réinitialiser l'app",
+            Style = (Style)FindResource("LumizDangerButtonStyle"),
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        reset.Click += (_, _) =>
+        {
+            var answer = MessageBox.Show(
+                Window.GetWindow(this),
+                AppResetService.BuildConfirmationMessage(
+                    DataDirectory, DateTime.Now),
+                AppResetService.ConfirmationTitle,
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning,
+                MessageBoxResult.No);
+            if (answer != MessageBoxResult.Yes) return;
+
+            reset.IsEnabled = false;
+            try
+            {
+                ((App)Application.Current).ResetApplicationAndRestart();
+            }
+            catch (Exception ex)
+            {
+                reset.IsEnabled = true;
+                MessageBox.Show(
+                    Window.GetWindow(this),
+                    "La réinitialisation n'a pas pu se faire, tes données " +
+                    "actuelles sont intactes.\n\n" + ex.Message,
+                    AppResetService.ConfirmationTitle,
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        };
+        stack.Children.Add(reset);
+        panel.Children.Add(CreateCard(stack));
     }
 
     private void UpdateCategoryHighlight(string title)

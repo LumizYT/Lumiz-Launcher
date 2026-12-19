@@ -526,7 +526,9 @@
     <Style x:Key="LumizComboBoxItemStyle" TargetType="ComboBoxItem">
         <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
         <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
-        <Setter Property="Background" Value="Transparent"/>
+        <!-- Fond opaque identique au popup : aucun élément translucide
+             ne laisse transparaître le contenu derrière le menu. -->
+        <Setter Property="Background" Value="{StaticResource LumizRaised}"/>
         <Setter Property="Padding" Value="12,8"/>
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -544,8 +546,11 @@
                                     Value="{StaticResource LumizHover}"/>
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
+                            <!-- Teinte opaque, pas le voile alpha AccentSoft :
+                                 l'élément sélectionné ne doit pas être
+                                 translucide dans le popup. -->
                             <Setter TargetName="Surface" Property="Background"
-                                    Value="{StaticResource LumizAccentSoft}"/>
+                                    Value="{StaticResource LumizAccentTint}"/>
                             <Setter Property="Foreground"
                                     Value="{StaticResource LumizAccentLight}"/>
                         </Trigger>
@@ -625,17 +630,25 @@
                                  Visibility="Hidden" Focusable="False"
                                  Margin="{TemplateBinding Padding}"
                                  VerticalAlignment="Center"/>
+                        <!-- Popup opaque, sans animation ni ombre portée
+                             (v0.7.2) : le fondu + l'effet sur fenêtre
+                             transparente faisaient clignoter le menu et
+                             laissaient voir les cartes en transparence
+                             par-dessus le contenu. AllowsTransparency ne
+                             sert plus qu'aux coins arrondis et à la marge ;
+                             le fond LumizRaised est 100 % opaque. -->
                         <Popup x:Name="PART_Popup" Placement="Bottom"
                                IsOpen="{TemplateBinding IsDropDownOpen}"
                                AllowsTransparency="True" Focusable="False"
-                               PopupAnimation="Fade">
+                               PopupAnimation="None">
                             <Border Background="{StaticResource LumizRaised}"
                                     BorderBrush="{StaticResource LumizBorderStrong}"
                                     BorderThickness="1" CornerRadius="12"
                                     Padding="2,4" Margin="0,6,0,0"
+                                    SnapsToDevicePixels="True"
+                                    UseLayoutRounding="True"
                                     MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
-                                    MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                                    Effect="{StaticResource LumizFloatingShadow}">
+                                    MaxHeight="{TemplateBinding MaxDropDownHeight}">
                                 <ScrollViewer SnapsToDevicePixels="True">
                                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
                                 </ScrollViewer>

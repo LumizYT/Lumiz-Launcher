@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -47,6 +47,10 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
 
     private static readonly Duration PanelDuration =
         new(TimeSpan.FromMilliseconds(190));
+
+    // Génération de navigation : seul le dernier clic applique sa
+    // transition, les clics rapides ne s'empilent plus (v0.7.2).
+    private int _navigationGeneration;
 
     // État extrait en ViewModels (v0.4.0) : notifications persistées et navigation.
     private readonly NotificationsViewModel _notificationsVm;
@@ -193,48 +197,45 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
         ClosePanel();
     }
 
+    /// <summary>
+    /// Transition de module sans traces (v0.7.2, même correctif que les
+    /// Paramètres) : remplacement immédiat du contenu, seule la
+    /// nouvelle page entre en fondu, horloges d'animation retirées à
+    /// la fin. L'ancien enchaînement fondu sortant puis entrant
+    /// laissait l'autre page en transparence et faisait clignoter les
+    /// menus déroulants et cases à cocher sous le calque animé.
+    /// </summary>
     private void NavigateTo(UserControl newContent)
-{
-    if (ModuleContent.Content is not null)
     {
-        var fadeOut = new DoubleAnimation(1, 0,
-            TimeSpan.FromMilliseconds(90));
+        int generation = ++_navigationGeneration;
 
-        fadeOut.EasingFunction = new CubicEase
-        {
-            EasingMode = EasingMode.EaseIn
-        };
+        ModuleContent.BeginAnimation(UIElement.OpacityProperty, null);
+        _navigationOffset.BeginAnimation(TranslateTransform.YProperty, null);
 
-        fadeOut.Completed += (_, _) =>
-        {
-            ModuleContent.Content = newContent;
-            ModuleContent.Opacity = 0;
-            _navigationOffset.Y = 10;
-
-            var fadeIn = new DoubleAnimation(0, 1, NavigationDuration);
-            var slideIn = new DoubleAnimation(10, 0, NavigationDuration);
-
-            fadeIn.EasingFunction = new CubicEase
-            {
-                EasingMode = EasingMode.EaseOut
-            };
-
-            slideIn.EasingFunction = new CubicEase
-            {
-                EasingMode = EasingMode.EaseOut
-            };
-
-            ModuleContent.BeginAnimation(UIElement.OpacityProperty, fadeIn);
-            _navigationOffset.BeginAnimation(TranslateTransform.YProperty, slideIn);
-        };
-
-        ModuleContent.BeginAnimation(UIElement.OpacityProperty, fadeOut);
-    }
-    else
-    {
         ModuleContent.Content = newContent;
+        ModuleContent.Opacity = 0;
+        _navigationOffset.Y = 10;
+
+        var fadeIn = new DoubleAnimation(0, 1, NavigationDuration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        var slideIn = new DoubleAnimation(10, 0, NavigationDuration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        fadeIn.Completed += (_, _) =>
+        {
+            if (generation != _navigationGeneration) return;
+            ModuleContent.BeginAnimation(UIElement.OpacityProperty, null);
+            _navigationOffset.BeginAnimation(TranslateTransform.YProperty, null);
+            ModuleContent.Opacity = 1;
+            _navigationOffset.Y = 0;
+        };
+
+        ModuleContent.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+        _navigationOffset.BeginAnimation(TranslateTransform.YProperty, slideIn);
     }
-}
 
 private void ShowGamingHub()
 {
