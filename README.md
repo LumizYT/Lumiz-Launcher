@@ -6,6 +6,10 @@ Lumiz Launcher est une application Windows de bureau développée en C# / WPF av
 
 La version complète est développée sur la branche `lumiz/final-version`. La branche `main` reste inchangée pendant cette phase de construction.
 
+## Correctifs (v0.6.1)
+
+Trois bugs signalés après le test réel de la v0.6.0 : texte invisible dans les champs de saisie (le `PART_ContentHost` des templates TextBox ne recevait pas le `Foreground`, texte noir sur fond sombre), défilement molette/pavé tactile bloqué dans certains écrans (défilement au pixel dans listes et grilles, style ScrollViewer implicite, transmission du défilement au parent quand le contrôle interne est en butée, zone de module défilable), et sauvegardes supprimées restant affichées dans le Backup Manager (liste relue depuis le disque, surveillance du dossier, rafraîchissement à chaque affichage).
+
 ## Interface (v0.6.0)
 
 Nouvelle identité visuelle : fond bleu-noir froid, accent violet électrique vers cyan, boutons plats très arrondis, cartes épurées, nouveau logo (L blanc sur tuile dégradée violet-cyan). L'ancienne identité jaune/dorée est abandonnée ; des tests garde-fous empêchent son retour dans les XAML. Aucun changement fonctionnel : base SQLite, modèle incrémental, décisions, arrière-plan, notifications et démarrage automatique inchangés.

@@ -3,7 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- ============================================================ -->
-    <!--  LUMIZ DESIGN SYSTEM v0.6.0                                   -->
+    <!--  LUMIZ DESIGN SYSTEM v0.6.1                                   -->
     <!--  Bleu-noir froid · violet électrique · cyan           -->
     <!--  Toutes les clés historiques sont conservées.                 -->
     <!-- ============================================================ -->
@@ -424,6 +424,7 @@
         <Setter Property="CaretBrush" Value="{StaticResource LumizAccent}"/>
         <Setter Property="SelectionBrush" Value="{StaticResource LumizSelection}"/>
         <Setter Property="SelectionTextBrush" Value="{StaticResource LumizText}"/>
+        <Setter Property="SelectionOpacity" Value="0.45"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Template">
             <Setter.Value>
@@ -435,8 +436,13 @@
                             CornerRadius="14">
                         <ScrollViewer x:Name="PART_ContentHost"
                                       Margin="{TemplateBinding Padding}"
+                                      Foreground="{TemplateBinding Foreground}"
+                                      Background="Transparent"
                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                       HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"
+                                      HorizontalScrollBarVisibility="{TemplateBinding HorizontalScrollBarVisibility}"
+                                      CanContentScroll="False"
                                       Focusable="False"/>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -475,7 +481,13 @@
                             CornerRadius="0">
                         <ScrollViewer x:Name="PART_ContentHost"
                                       Margin="{TemplateBinding Padding}"
+                                      Foreground="{TemplateBinding Foreground}"
+                                      Background="Transparent"
                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"
+                                      HorizontalScrollBarVisibility="{TemplateBinding HorizontalScrollBarVisibility}"
+                                      CanContentScroll="False"
                                       Focusable="False"/>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -798,6 +810,8 @@
         <Setter Property="ItemContainerStyle" Value="{StaticResource LumizListBoxItemStyle}"/>
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
         <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+        <Setter Property="ScrollViewer.CanContentScroll" Value="False"/>
+        <Setter Property="ScrollViewer.PanningMode" Value="VerticalOnly"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     </Style>
     <Style TargetType="ListBox" BasedOn="{StaticResource LumizListBoxStyle}"/>
@@ -940,6 +954,8 @@
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto"/>
         <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+        <Setter Property="ScrollViewer.CanContentScroll" Value="False"/>
+        <Setter Property="ScrollViewer.PanningMode" Value="VerticalOnly"/>
     </Style>
     <Style TargetType="DataGrid" BasedOn="{StaticResource LumizDataGridStyle}"/>
 
@@ -1009,6 +1025,8 @@
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
         <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="CanContentScroll" Value="False"/>
+        <Setter Property="PanningMode" Value="VerticalOnly"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Template">
             <Setter.Value>
@@ -1045,5 +1063,7 @@
             </Setter.Value>
         </Setter>
     </Style>
+
+    <Style TargetType="{x:Type ScrollViewer}" BasedOn="{StaticResource LumizScrollViewerStyle}"/>
 
 </ResourceDictionary>

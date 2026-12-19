@@ -5,13 +5,19 @@ namespace LumizLauncher.Modules.BackupManager.Services;
 
 public sealed class BackupService
 {
-    private readonly string _dataRoot = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Laboratoire Lumiz", "Lumiz Launcher");
+    private readonly string _dataRoot;
 
-    public string DefaultBackupDirectory { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-        "Lumiz Backups");
+    public string DefaultBackupDirectory { get; }
+
+    public BackupService(string? dataRoot = null, string? backupDirectory = null)
+    {
+        _dataRoot = dataRoot ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Laboratoire Lumiz", "Lumiz Launcher");
+        DefaultBackupDirectory = backupDirectory ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            "Lumiz Backups");
+    }
 
     private static readonly string[] IncludedFolders =
     {
@@ -130,8 +136,13 @@ public sealed class BackupService
         if (!Directory.Exists(DefaultBackupDirectory))
             return Array.Empty<FileInfo>();
 
+        // Ne lister que les fichiers encore présents sur le disque :
+        // une sauvegarde supprimée (Explorateur, autre app…) ne doit
+        // jamais rester affichée. FileInfo est relu à chaque appel.
         return Directory.GetFiles(DefaultBackupDirectory, "LumizBackup_*.zip")
+            .Where(File.Exists)
             .Select(path => new FileInfo(path))
+            .Where(file => { file.Refresh(); return file.Exists; })
             .OrderByDescending(file => file.CreationTime)
             .ToList();
     }

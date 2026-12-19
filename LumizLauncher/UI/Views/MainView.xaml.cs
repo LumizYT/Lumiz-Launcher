@@ -33,7 +33,8 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
 
     while (current != null)
     {
-        if (current == GlobalSearchBox)
+        if (current == GlobalSearchBox || current is System.Windows.Controls.Primitives.TextBoxBase
+            || current is ComboBox || current is DataGrid)
             return;
 
         current = current is Visual || current is System.Windows.Media.Media3D.Visual3D
@@ -60,6 +61,8 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     public MainView()
     {
         InitializeComponent();
+        AddHandler(UIElement.PreviewMouseWheelEvent,
+            new MouseWheelEventHandler(MainView_PreviewMouseWheel), handledEventsToo: true);
         ModuleContent.RenderTransform = _navigationOffset;
 
         ContextPanel.RenderTransformOrigin = new Point(1, 0);
@@ -117,6 +120,47 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
 
         ShowGamingHub();
         UpdateNotificationBadge();
+    }
+
+
+    /// <summary>
+    /// Molette / pavé tactile : si le ScrollViewer le plus interne sous le
+    /// curseur ne peut pas défiler dans le sens demandé (liste non
+    /// défilable, champ texte, grille en butée…), on transmet le
+    /// défilement au premier ScrollViewer parent qui le peut, au lieu de
+    /// laisser l'événement mourir dans le contrôle interne.
+    /// </summary>
+    private void MainView_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (e.Delta == 0 || e.OriginalSource is not DependencyObject source)
+            return;
+
+        var viewers = new List<ScrollViewer>();
+        DependencyObject? current = source;
+        while (current is not null)
+        {
+            if (current is ScrollViewer viewer)
+                viewers.Add(viewer);
+            current = current is Visual || current is System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(current)
+                : LogicalTreeHelper.GetParent(current);
+        }
+
+        foreach (var viewer in viewers)
+        {
+            bool canScroll = e.Delta > 0
+                ? viewer.VerticalOffset > 0
+                : viewer.VerticalOffset < viewer.ScrollableHeight;
+            if (!canScroll)
+                continue;
+            if (viewer == viewers[0])
+                return; // le plus interne peut défiler : comportement normal
+            double lines = Math.Max(1, Math.Abs(e.Delta) / 40.0);
+            double offset = viewer.VerticalOffset - Math.Sign(e.Delta) * lines * 16;
+            viewer.ScrollToVerticalOffset(Math.Clamp(offset, 0, viewer.ScrollableHeight));
+            e.Handled = true;
+            return;
+        }
     }
 
     private void GamingHub_Click(object sender, RoutedEventArgs e)

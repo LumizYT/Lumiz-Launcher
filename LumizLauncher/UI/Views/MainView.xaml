@@ -216,7 +216,13 @@
 
             <!-- Contenu des modules + panneau flottant -->
             <Grid Grid.Row="1" ClipToBounds="True">
-                <ContentControl x:Name="ModuleContent"/>
+                <ScrollViewer x:Name="ModuleScrollViewer"
+                              Style="{StaticResource LumizScrollViewerStyle}"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <ContentControl x:Name="ModuleContent"
+                                    MinHeight="{Binding ViewportHeight, Mode=OneWay, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"/>
+                </ScrollViewer>
 
                 <Border x:Name="ContextPanel" Width="356" Height="380"
                         HorizontalAlignment="Right" VerticalAlignment="Top"

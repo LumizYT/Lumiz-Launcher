@@ -11,16 +11,54 @@ namespace LumizLauncher.Modules.BackupManager.Views;
 public partial class BackupManagerView : UserControl
 {
     private readonly BackupService _service = new();
+    private FileSystemWatcher? _watcher;
 
     public BackupManagerView()
     {
         InitializeComponent();
         BackupLocationText.Text = _service.DefaultBackupDirectory;
         RefreshBackups();
+        // Rafraîchir à chaque réaffichage et dès qu'un fichier du dossier
+        // de sauvegardes est créé/supprimé/renommé hors de l'app, pour
+        // qu'une sauvegarde supprimée ne reste jamais affichée.
+        IsVisibleChanged += (_, e) => { if (e.NewValue is true) RefreshBackups(); };
+        Loaded += (_, _) => StartWatching();
+        Unloaded += (_, _) => StopWatching();
+    }
+
+    private void StartWatching()
+    {
+        StopWatching();
+        try
+        {
+            Directory.CreateDirectory(_service.DefaultBackupDirectory);
+            _watcher = new FileSystemWatcher(_service.DefaultBackupDirectory, "LumizBackup_*.zip")
+            {
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite,
+                EnableRaisingEvents = true
+            };
+            FileSystemEventHandler onChanged = (_, _) =>
+                Dispatcher.BeginInvoke(RefreshBackups);
+            _watcher.Created += onChanged;
+            _watcher.Deleted += onChanged;
+            _watcher.Renamed += (_, _) => Dispatcher.BeginInvoke(RefreshBackups);
+        }
+        catch
+        {
+            _watcher = null; // le bouton Actualiser reste disponible
+        }
+        RefreshBackups();
+    }
+
+    private void StopWatching()
+    {
+        _watcher?.Dispose();
+        _watcher = null;
     }
 
     private void RefreshBackups()
     {
+        BackupsList.ItemsSource = null;
         BackupsList.ItemsSource = _service.GetBackups();
         if (BackupsList.Items.Count == 0)
             StatusText.Text = "Aucune sauvegarde trouvée.";
