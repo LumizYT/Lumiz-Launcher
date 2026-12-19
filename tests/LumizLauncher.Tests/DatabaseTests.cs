@@ -188,7 +188,14 @@ public sealed class DatabaseTests : IDisposable
         // Garde-fou type Lumiz Search v8 : aucun Binding TwoWay implicite
         // vers une propriété calculée en lecture seule connue.
         string repo = FindRepoRoot();
-        string[] readOnlyProps = { "Progress", "StatusLabel" };
+        // Progress/StatusLabel : propriétés calculées des modules.
+        // UnreadCount/BadgeText/HasUnread/CurrentModuleId : ViewModels v0.4.0
+        // en lecture seule, tout binding vers elles doit rester OneWay.
+        string[] readOnlyProps =
+        {
+            "Progress", "StatusLabel",
+            "UnreadCount", "BadgeText", "HasUnread", "CurrentModuleId"
+        };
         foreach (string xaml in Directory.EnumerateFiles(
                      Path.Combine(repo, "LumizLauncher"), "*.xaml", SearchOption.AllDirectories))
         {

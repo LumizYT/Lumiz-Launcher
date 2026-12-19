@@ -5,8 +5,12 @@ using LumizLauncher.Modules.GamingHub.Models;
 
 namespace LumizLauncher.Modules.GamingHub.Services;
 
-public class ApplicationDiscoveryService
+public class ApplicationDiscoveryService : IGameDiscovery
 {
+    Task<IReadOnlyList<GameEntry>> IGameDiscovery.DiscoverAsync(
+        CancellationToken cancellationToken) =>
+        DiscoverApplicationsAsync(cancellationToken);
+
     private static readonly string[] UninstallRegistryPaths =
     {
         @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",

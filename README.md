@@ -6,7 +6,7 @@ Lumiz Launcher est une application Windows de bureau développée en C# / WPF av
 
 La version complète est développée sur la branche `lumiz/final-version`. La branche `main` reste inchangée pendant cette phase de construction.
 
-## Données (v0.3.0)
+## Données (v0.4.0)
 
 Toutes les données vivent dans une base SQLite unique : `%LocalAppData%\Laboratoire Lumiz\Lumiz Launcher\lumiz.db` (jeux, décisions, projets et étapes, notes, suivi des jeux, réglages, notifications). Au premier lancement, les anciens fichiers JSON (`library.json`, `projects.json`, `notes.json`, `games.json`) sont migrés automatiquement, une seule fois, avec vérification des compteurs ; les JSON sont conservés en `.bak` et jamais supprimés.
 
@@ -37,6 +37,12 @@ dotnet run --project .\LumizLauncher\LumizLauncher.csproj
 - Ajout automatique des correspondances à très haute confiance, confirmation pour les cas incertains.
 - Métadonnées et jaquettes mises en cache dans la base SQLite et en local.
 - Clés API dans les user secrets uniquement : `Igdb:ClientId`, `Igdb:ClientSecret`, `SteamGridDb:ApiKey`.
+
+### Arrière-plan (v0.4.0)
+- Après le premier enregistrement des jeux, l'app reste dans la zone de notification et démarre avec Windows (clé Run HKCU, argument `--background`, réglable dans Paramètres → Général).
+- Vérification des nouveaux jeux toutes les 30 minutes et au retour de veille, sans polling agressif.
+- Jeu certain : ajouté automatiquement. Doute : notification Windows + notification persistée dans l'app, sans ajout.
+- Aucune surveillance avant le premier scan réussi.
 
 ### Project Manager
 - Création et suppression de projets.

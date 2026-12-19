@@ -1,37 +1,35 @@
-using System;
 using System.Windows;
-using System.Windows.Threading;
+using LumizLauncher.Core.Data;
+using LumizLauncher.Core.Models;
+using LumizLauncher.Core.Services;
 
 namespace LumizLauncher.UI.Views;
 
 public partial class MainView
 {
-    public static event Action<string, string>? NotificationRequested;
+    /// <summary>
+    /// Publie une notification persistée (lumiz.db) affichée dans la zone
+    /// notifications en haut de l'app. Conservé pour les appels existants ;
+    /// le nouveau code peut utiliser NotificationCenter directement.
+    /// </summary>
+    public static void PublishNotification(string title, string message) =>
+        NotificationCenter.Publish(LumizDatabase.Shared, title, message);
 
-    public static void PublishNotification(string title, string message)
-    {
-        NotificationRequested?.Invoke(title, message);
-    }
-
-    private void HandleNotificationRequested(string title, string message)
+    private void HandleNotificationPublished(LauncherNotification notification)
     {
         if (!Dispatcher.CheckAccess())
         {
-            Dispatcher.BeginInvoke(() => HandleNotificationRequested(title, message));
+            Dispatcher.BeginInvoke(() => HandleNotificationPublished(notification));
             return;
         }
 
-        _notifications.Insert(0, new LauncherNotification
-        {
-            Title = title,
-            Message = message,
-            CreatedAt = DateTime.Now,
-            IsRead = false
-        });
+        // L'ajout déclenche NotificationsViewModel.Changed, qui met à jour
+        // le badge et le panneau s'il est ouvert.
+        _notificationsVm.Add(notification);
+    }
 
-        if (_notifications.Count > 100)
-            _notifications.RemoveAt(_notifications.Count - 1);
-
+    private void HandleNotificationsChanged()
+    {
         UpdateNotificationBadge();
 
         if (ContextPanel.Visibility == Visibility.Visible &&

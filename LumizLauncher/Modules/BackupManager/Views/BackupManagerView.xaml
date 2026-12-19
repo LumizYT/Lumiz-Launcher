@@ -1,50 +1,47 @@
-﻿<UserControl x:Class="LumizLauncher.Modules.BackupManager.Views.BackupManagerView"
+<UserControl x:Class="LumizLauncher.Modules.BackupManager.Views.BackupManagerView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid Background="{StaticResource LumizBackground}" Margin="30,26,30,30">
+    <Grid Margin="32,28,32,30">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <StackPanel Margin="0,0,0,22">
-            <TextBlock Text="LUMIZ / SYSTEM" Foreground="{StaticResource LumizAccent}"
-                       FontSize="10" FontWeight="Bold"/>
-            <TextBlock Text="Backup Manager" Foreground="{StaticResource LumizText}"
-                       FontSize="30" FontWeight="Bold" Margin="0,7,0,0"/>
+        <StackPanel Margin="0,0,0,24">
+            <TextBlock Text="LUMIZ / SYSTEM" Style="{StaticResource LumizEyebrowStyle}"/>
+            <TextBlock Text="Backup Manager" Style="{StaticResource LumizTitleStyle}" Margin="0,8,0,0"/>
             <TextBlock Text="Protège les données locales de tes modules avec des archives ZIP vérifiées."
-                       Foreground="{StaticResource LumizSecondaryText}"
-                       FontSize="13" Margin="0,7,0,0"/>
+                       Style="{StaticResource LumizSubtitleStyle}" Margin="0,8,0,0"/>
         </StackPanel>
-        <Border Grid.Row="1" Background="{StaticResource LumizSurface}" BorderBrush="{StaticResource LumizBorder}"
-                BorderThickness="1" CornerRadius="14" Padding="17" Margin="0,0,0,18">
+
+        <Border Grid.Row="1" Style="{StaticResource LumizPanelStyle}"
+                Padding="20" Margin="0,0,0,18">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <StackPanel>
-                    <TextBlock Text="SAUVEGARDE LOCALE" Foreground="{StaticResource LumizAccent}"
-                               FontSize="10" FontWeight="Bold"/>
+                <StackPanel Margin="0,0,22,0">
+                    <TextBlock Text="SAUVEGARDE LOCALE" Style="{StaticResource LumizEyebrowStyle}"/>
                     <TextBlock Text="Gaming Hub · Project Manager · Notes · Game Tracker"
-                               Foreground="{StaticResource LumizText}" FontSize="12" Margin="0,7,0,4"/>
-                    <TextBlock x:Name="BackupLocationText" Foreground="{StaticResource LumizSecondaryText}"
-                               FontSize="10" TextWrapping="Wrap"/>
+                               Foreground="{StaticResource LumizText}"
+                               FontSize="13" FontWeight="SemiBold" Margin="0,10,0,5"/>
+                    <TextBlock x:Name="BackupLocationText"
+                               Foreground="{StaticResource LumizMutedText}"
+                               FontSize="11" TextWrapping="Wrap"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <Button Content="Créer une sauvegarde"
-                            Click="CreateBackup_Click"
-                            Background="{StaticResource LumizAccentDark}" Foreground="{StaticResource LumizText}"
-                            BorderThickness="0" Padding="16,9"/>
-                    <Button Content="Restaurer une sauvegarde"
-                            Click="RestoreBackup_Click" Margin="0,7,0,0"
-                            Background="{StaticResource LumizCard}" Foreground="{StaticResource LumizSecondaryText}"
-                            BorderBrush="{StaticResource LumizBorder}" Padding="16,8"/>
+                    <Button Content="Créer une sauvegarde" Click="CreateBackup_Click"
+                            Style="{StaticResource LumizPrimaryButtonStyle}"
+                            Padding="18,10"/>
+                    <Button Content="Restaurer une sauvegarde" Click="RestoreBackup_Click"
+                            Style="{StaticResource LumizGhostButtonStyle}"
+                            Padding="18,9" Margin="0,8,0,0"/>
                 </StackPanel>
             </Grid>
         </Border>
-        <Border Grid.Row="2" Background="{StaticResource LumizSurface}" BorderBrush="{StaticResource LumizBorder}"
-                BorderThickness="1" CornerRadius="14" Padding="17">
+
+        <Border Grid.Row="2" Style="{StaticResource LumizPanelStyle}" Padding="20">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -52,39 +49,50 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 <DockPanel>
-                    <TextBlock Text="SAUVEGARDES DISPONIBLES" Foreground="{StaticResource LumizAccent}"
-                               FontSize="10" FontWeight="Bold"/>
+                    <TextBlock Text="SAUVEGARDES DISPONIBLES"
+                               Style="{StaticResource LumizEyebrowStyle}"
+                               VerticalAlignment="Center"/>
                     <Button DockPanel.Dock="Right" Content="Actualiser" Click="Refresh_Click"
-                            Background="{StaticResource LumizCard}" Foreground="{StaticResource LumizSecondaryText}"
-                            BorderBrush="{StaticResource LumizBorder}" Padding="9,5"/>
+                            Style="{StaticResource LumizGhostButtonStyle}" Padding="13,6"/>
                 </DockPanel>
-                <ListBox x:Name="BackupsList" Grid.Row="1" Margin="0,13,0,13"
-                         Background="Transparent" BorderThickness="0">
+                <ListBox x:Name="BackupsList" Grid.Row="1" Margin="0,15,0,14">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Border Background="{StaticResource LumizCard}" BorderBrush="{StaticResource LumizBorder}"
-                                    BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,8">
+                            <Border Background="{StaticResource LumizCard}"
+                                    BorderBrush="{StaticResource LumizBorderSubtle}"
+                                    BorderThickness="1" CornerRadius="13"
+                                    Padding="15,12" Margin="2,0,2,9">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource LumizText}"
-                                                   FontWeight="SemiBold" FontSize="12"/>
-                                        <TextBlock Text="{Binding LastWriteTime, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}"
-                                                   Foreground="{StaticResource LumizSecondaryText}" FontSize="9" Margin="0,5,0,0"/>
+                                    <StackPanel Margin="0,0,16,0">
+                                        <TextBlock Text="{Binding Name, Mode=OneWay}"
+                                                   Foreground="{StaticResource LumizText}"
+                                                   FontWeight="SemiBold" FontSize="13"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding LastWriteTime, Mode=OneWay, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}"
+                                                   Foreground="{StaticResource LumizMutedText}"
+                                                   FontSize="10" Margin="0,6,0,0"/>
                                     </StackPanel>
-                                    <TextBlock Grid.Column="1" Text="{Binding Length, StringFormat='{}{0:N0} octets'}"
-                                               Foreground="{StaticResource LumizSecondaryText}" FontSize="10"
-                                               VerticalAlignment="Center"/>
+                                    <Border Grid.Column="1" Style="{StaticResource LumizChipStyle}">
+                                        <TextBlock Text="{Binding Length, Mode=OneWay, StringFormat='{}{0:N0} octets'}"
+                                                   Foreground="{StaticResource LumizAccentLight}"
+                                                   FontSize="10" FontWeight="SemiBold"/>
+                                    </Border>
                                 </Grid>
                             </Border>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-                <TextBlock x:Name="StatusText" Grid.Row="2" Foreground="{StaticResource LumizSecondaryText}"
-                           FontSize="10" Text="Aucune sauvegarde créée pour le moment."/>
+                <StackPanel Grid.Row="2" Orientation="Horizontal">
+                    <Ellipse Width="6" Height="6" Fill="{StaticResource LumizChampagne}"
+                             VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="StatusText"
+                               Text="Aucune sauvegarde créée pour le moment."
+                               Foreground="{StaticResource LumizSecondaryText}" FontSize="11"/>
+                </StackPanel>
             </Grid>
         </Border>
     </Grid>

@@ -18,7 +18,7 @@ namespace LumizLauncher.Core.Data;
 /// </summary>
 public sealed class LumizDatabase
 {
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 3;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -87,6 +87,7 @@ public sealed class LumizDatabase
             using var tx = connection.BeginTransaction();
             if (version < 1) CreateSchemaV1(connection, tx);
             if (version < 2) CreateSchemaV2(connection, tx);
+            if (version < 3) CreateSchemaV3(connection, tx);
             using (var cmd = connection.CreateCommand())
             {
                 cmd.Transaction = tx;
@@ -153,6 +154,28 @@ public sealed class LumizDatabase
         using var cmd = c.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = sql;
+        cmd.ExecuteNonQuery();
+    }
+
+    private static void CreateSchemaV3(SqliteConnection c, SqliteTransaction tx)
+    {
+        // Anti-doublon des notifications d'arrière-plan : une même clé
+        // (ex. jeu incertain déjà signalé) ne crée qu'une seule notification.
+        bool hasDedupeKey = false;
+        using (var check = c.CreateCommand())
+        {
+            check.Transaction = tx;
+            check.CommandText = "PRAGMA table_info(notifications);";
+            using var reader = check.ExecuteReader();
+            while (reader.Read())
+                if (reader.GetString(1) == "dedupe_key") hasDedupeKey = true;
+        }
+        using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText =
+            (hasDedupeKey ? "" : "ALTER TABLE notifications ADD COLUMN dedupe_key TEXT;") +
+            "CREATE UNIQUE INDEX IF NOT EXISTS ux_notifications_dedupe " +
+            "ON notifications(dedupe_key) WHERE dedupe_key IS NOT NULL;";
         cmd.ExecuteNonQuery();
     }
 
@@ -669,35 +692,110 @@ public sealed class LumizDatabase
         }
     }
 
-    public void AddNotification(string title, string message)
+    public bool GetBoolSetting(string key, bool defaultValue)
+    {
+        string? raw = GetSetting(key);
+        if (raw is null) return defaultValue;
+        return raw.Equals("true", StringComparison.OrdinalIgnoreCase) || raw == "1";
+    }
+
+    public void SetBoolSetting(string key, bool value) =>
+        SetSetting(key, value ? "true" : "false");
+
+    /// <summary>
+    /// Persiste une notification. Avec une clé anti-doublon, un doublon est
+    /// écarté silencieusement. L'historique est borné aux 100 plus récentes.
+    /// </summary>
+    /// <returns>true si la notification a été insérée, false si doublon.</returns>
+    public bool AddNotification(string title, string message, string? dedupeKey = null)
+    {
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            int inserted;
+            using (var cmd = c.CreateCommand())
+            {
+                cmd.CommandText =
+                    "INSERT OR IGNORE INTO notifications(title,message,created_at,dedupe_key) VALUES($t,$m,$c,$d);";
+                cmd.Parameters.AddWithValue("$t", title ?? string.Empty);
+                cmd.Parameters.AddWithValue("$m", message ?? string.Empty);
+                cmd.Parameters.AddWithValue("$c", Format(DateTime.UtcNow));
+                cmd.Parameters.AddWithValue("$d", (object?)dedupeKey ?? DBNull.Value);
+                inserted = cmd.ExecuteNonQuery();
+            }
+            if (inserted > 0)
+            {
+                using var prune = c.CreateCommand();
+                prune.CommandText =
+                    "DELETE FROM notifications WHERE id NOT IN " +
+                    "(SELECT id FROM notifications ORDER BY id DESC LIMIT 100);";
+                prune.ExecuteNonQuery();
+            }
+            return inserted > 0;
+        }
+    }
+
+    /// <summary>Id de la notification portant cette clé anti-doublon, ou de la plus récente si null.</summary>
+    public long LastNotificationId(string? dedupeKey = null)
     {
         Initialize();
         lock (_gate)
         {
             using var c = Open();
             using var cmd = c.CreateCommand();
-            cmd.CommandText = "INSERT INTO notifications(title,message,created_at) VALUES($t,$m,$c);";
-            cmd.Parameters.AddWithValue("$t", title ?? string.Empty);
-            cmd.Parameters.AddWithValue("$m", message ?? string.Empty);
-            cmd.Parameters.AddWithValue("$c", Format(DateTime.UtcNow));
+            cmd.CommandText = dedupeKey is null
+                ? "SELECT COALESCE(MAX(id),0) FROM notifications;"
+                : "SELECT COALESCE(MAX(id),0) FROM notifications WHERE dedupe_key=$d;";
+            if (dedupeKey is not null) cmd.Parameters.AddWithValue("$d", dedupeKey);
+            return Convert.ToInt64(cmd.ExecuteScalar() ?? 0L, CultureInfo.InvariantCulture);
+        }
+    }
+
+    public List<(long Id, string Title, string Message, DateTime CreatedAt, bool IsRead, string? DedupeKey)>
+        LoadNotifications()
+    {
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText =
+                "SELECT id,title,message,created_at,is_read,dedupe_key FROM notifications ORDER BY id DESC;";
+            using var r = cmd.ExecuteReader();
+            var list = new List<(long, string, string, DateTime, bool, string?)>();
+            while (r.Read())
+                list.Add((r.GetInt64(0), r.GetString(1), r.GetString(2),
+                    (Parse(r.GetString(3)) ?? DateTime.UtcNow).ToLocalTime(),
+                    r.GetInt64(4) != 0,
+                    r.IsDBNull(5) ? null : r.GetString(5)));
+            return list;
+        }
+    }
+
+    public void MarkNotificationRead(long id)
+    {
+        if (id <= 0) return;
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "UPDATE notifications SET is_read=1 WHERE id=$id;";
+            cmd.Parameters.AddWithValue("$id", id);
             cmd.ExecuteNonQuery();
         }
     }
 
-    public List<(string Title, string Message, DateTime CreatedAt, bool IsRead)> LoadNotifications()
+    public void ClearNotifications()
     {
         Initialize();
         lock (_gate)
         {
             using var c = Open();
             using var cmd = c.CreateCommand();
-            cmd.CommandText = "SELECT title,message,created_at,is_read FROM notifications ORDER BY id DESC;";
-            using var r = cmd.ExecuteReader();
-            var list = new List<(string, string, DateTime, bool)>();
-            while (r.Read())
-                list.Add((r.GetString(0), r.GetString(1),
-                    Parse(r.GetString(2)) ?? DateTime.UtcNow, r.GetInt64(3) != 0));
-            return list;
+            cmd.CommandText = "DELETE FROM notifications;";
+            cmd.ExecuteNonQuery();
         }
     }
 

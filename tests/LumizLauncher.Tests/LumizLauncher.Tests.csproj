@@ -27,5 +27,17 @@
     <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\Metadata\IgdbApiService.cs" Link="IgdbApiService.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\Metadata\SteamGridDbApiService.cs" Link="SteamGridDbApiService.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\GameRecognitionService.cs" Link="GameRecognitionService.cs" />
+    <Compile Include="..\..\LumizLauncher\Core\Data\LumizSettingKeys.cs" Link="LumizSettingKeys.cs" />
+    <Compile Include="..\..\LumizLauncher\Core\Models\LauncherNotification.cs" Link="LauncherNotification.cs" />
+    <Compile Include="..\..\LumizLauncher\Core\Services\NotificationCenter.cs" Link="NotificationCenter.cs" />
+    <Compile Include="..\..\LumizLauncher\Core\Services\AutostartCommand.cs" Link="AutostartCommand.cs" />
+    <Compile Include="..\..\LumizLauncher\Core\Interfaces\ILumizModule.cs" Link="ILumizModule.cs" />
+    <Compile Include="..\..\LumizLauncher\Core\Services\ModuleManager.cs" Link="ModuleManager.cs" />
+    <Compile Include="..\..\LumizLauncher\Modules\GamingHub\GamingHubModule.cs" Link="GamingHubModule.cs" />
+    <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\GameLibraryService.cs" Link="GameLibraryService.cs" />
+    <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\BackgroundGameWatchService.cs" Link="BackgroundGameWatchService.cs" />
+    <Compile Include="..\..\LumizLauncher\UI\ViewModels\ViewModelBase.cs" Link="ViewModelBase.cs" />
+    <Compile Include="..\..\LumizLauncher\UI\ViewModels\NotificationsViewModel.cs" Link="NotificationsViewModel.cs" />
+    <Compile Include="..\..\LumizLauncher\UI\ViewModels\NavigationViewModel.cs" Link="NavigationViewModel.cs" />
   </ItemGroup>
 </Project>

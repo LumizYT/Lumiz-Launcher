@@ -1,9 +1,12 @@
-﻿using System;
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using LumizLauncher.Modules.GamingHub.Views;
+using LumizLauncher.Core.Data;
+using LumizLauncher.Core.Models;
+using LumizLauncher.Core.Services;
+using LumizLauncher.UI.ViewModels;
 using LumizLauncher.Infrastructure.Windows;
 using System.Diagnostics;
 using System.Linq;
@@ -20,14 +23,6 @@ public partial class MainView : UserControl
 
 private static readonly Duration NavigationDuration =
     new(TimeSpan.FromMilliseconds(180));
-
-    private sealed class LauncherNotification
-{
-    public string Title { get; set; } = "";
-    public string Message { get; set; } = "";
-    public DateTime CreatedAt { get; set; } = DateTime.Now;
-    public bool IsRead { get; set; }
-}
 
 private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
 {
@@ -49,28 +44,76 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     Keyboard.ClearFocus();
 }
 
-private readonly List<LauncherNotification> _notifications = new()
-{
-    new LauncherNotification
-    {
-        Title = "Lumiz Launcher est prêt",
-        Message = "Le studio est opérationnel. Bienvenue dans ton espace Lumiz !",
-        CreatedAt = DateTime.Now,
-        IsRead = false
-    }
-};
-
     private static readonly Duration PanelDuration =
         new(TimeSpan.FromMilliseconds(190));
+
+    // État extrait en ViewModels (v0.4.0) : notifications persistées et navigation.
+    private readonly NotificationsViewModel _notificationsVm;
+    private readonly NavigationViewModel _navigation = new();
+
+    /// <summary>Exposé pour un futur binding XAML (propriétés lecture seule, OneWay).</summary>
+    public NotificationsViewModel NotificationsViewModel => _notificationsVm;
+
+    /// <summary>Exposé pour un futur binding XAML (propriétés lecture seule, OneWay).</summary>
+    public NavigationViewModel NavigationViewModel => _navigation;
 
     public MainView()
     {
         InitializeComponent();
-        NotificationRequested += HandleNotificationRequested;
         ModuleContent.RenderTransform = _navigationOffset;
 
         ContextPanel.RenderTransformOrigin = new Point(1, 0);
         ContextPanel.RenderTransform = _panelScale;
+
+        // Notifications : historique persisté, bienvenue seulement si vide.
+        // Une base illisible ne doit jamais empêcher l'app de démarrer.
+        try
+        {
+            _notificationsVm = new NotificationsViewModel(LumizDatabase.Shared);
+            _notificationsVm.LoadPersisted();
+        }
+        catch (Exception)
+        {
+            _notificationsVm = new NotificationsViewModel();
+        }
+        if (_notificationsVm.Notifications.Count == 0)
+        {
+            _notificationsVm.Add(new LauncherNotification
+            {
+                Title = "Lumiz Launcher est prêt",
+                Message = "Le studio est opérationnel. Bienvenue dans ton espace Lumiz !",
+                CreatedAt = DateTime.Now,
+                IsRead = false
+            });
+        }
+        _notificationsVm.Changed += HandleNotificationsChanged;
+        NotificationCenter.Published += HandleNotificationPublished;
+
+        // Navigation : fabriques des modules, contenu opaque pour le ViewModel.
+        _navigation.Register("gaming-hub",
+            () => new LumizLauncher.Modules.GamingHub.Views.GamingHubView());
+        _navigation.Register("project-manager",
+            () => new LumizLauncher.Modules.ProjectManager.Views.ProjectManagerView());
+        _navigation.Register("notes",
+            () => new LumizLauncher.Modules.Notes.Views.NotesView());
+        _navigation.Register("file-manager",
+            () => new LumizLauncher.Modules.FileManager.Views.FileManagerView());
+        _navigation.Register("game-tracker",
+            () => new LumizLauncher.Modules.GameTracker.Views.GameTrackerView());
+        _navigation.Register("network-monitor",
+            () => new LumizLauncher.Modules.NetworkMonitor.Views.NetworkMonitorView());
+        _navigation.Register("backup-manager",
+            () => new LumizLauncher.Modules.BackupManager.Views.BackupManagerView());
+        _navigation.Register("toolbox",
+            () => new LumizLauncher.Modules.Toolbox.Views.ToolboxView());
+        _navigation.Register("system-cleaner",
+            () => new LumizLauncher.Modules.SystemCleaner.Views.SystemCleanerView());
+        _navigation.Register("hardware-monitor",
+            () => new LumizLauncher.Modules.HardwareMonitor.Views.HardwareMonitorView());
+        _navigation.Register("settings",
+            () => new LumizLauncher.UI.Settings.SettingsView());
+        _navigation.NavigationRequested += (_, content) =>
+            NavigateTo((UserControl)content);
 
         ShowGamingHub();
         UpdateNotificationBadge();
@@ -127,7 +170,7 @@ private readonly List<LauncherNotification> _notifications = new()
 
 private void ShowGamingHub()
 {
-    NavigateTo(new GamingHubView());
+    _navigation.TryNavigate("gaming-hub");
 }
 
     private void GlobalSearchBox_TextChanged(
@@ -161,13 +204,9 @@ private void ShowGamingHub()
     }
 private void UpdateNotificationBadge()
 {
-    int unreadCount = _notifications.Count(n => !n.IsRead);
-
-    if (unreadCount > 0)
+    if (_notificationsVm.HasUnread)
     {
-        NotificationBadgeText.Text =
-            unreadCount > 99 ? "99+" : unreadCount.ToString();
-
+        NotificationBadgeText.Text = _notificationsVm.BadgeText;
         NotificationBadge.Visibility = Visibility.Visible;
     }
     else
@@ -213,7 +252,7 @@ var counter = new Border
     CornerRadius = new CornerRadius(7),
     Padding = new Thickness(9, 5, 9, 5),
     Child = CreateText(
-     $"{_notifications.FindAll(n => !n.IsRead).Count} NON LUES",
+     $"{_notificationsVm.UnreadCount} NON LUES",
         9,
         ThemeBrush("LumizAccentLight"),
         FontWeights.Bold)
@@ -233,7 +272,7 @@ var clearButton = new Button
 
 clearButton.Click += (_, _) =>
 {
-    _notifications.Clear();
+    _notificationsVm.Clear();
     ContextPanelContent.Content = BuildNotificationsContent();
 };
 
@@ -247,9 +286,9 @@ header.Children.Add(clearButton);
 
 container.Children.Add(header);
 
-if (_notifications.Count > 0)
+if (_notificationsVm.Notifications.Count > 0)
 {
-    foreach (var notification in _notifications)
+    foreach (var notification in _notificationsVm.Notifications)
     {
         var notificationCard = new Border
         {
@@ -300,7 +339,7 @@ if (!notification.IsRead)
 
     readButton.Click += (_, _) =>
     {
-        notification.IsRead = true;
+        _notificationsVm.MarkRead(notification);
         ContextPanelContent.Content = BuildNotificationsContent();
     };
 
@@ -313,7 +352,7 @@ if (!notification.IsRead)
 }
 
         // Carte d'état vide
-        if (_notifications.Count == 0)
+        if (_notificationsVm.Notifications.Count == 0)
 {
         var emptyCard = new Border
         {
@@ -876,7 +915,7 @@ private UIElement BuildProfileContent()
      settingsButton.Click += (_, _) =>
 {
     ClosePanel();
-    NavigateTo(new LumizLauncher.UI.Settings.SettingsView());
+    _navigation.TryNavigate("settings");
 };
 
     container.Children.Add(settingsButton);

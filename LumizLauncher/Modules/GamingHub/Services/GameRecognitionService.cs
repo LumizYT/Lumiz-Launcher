@@ -12,8 +12,17 @@ namespace LumizLauncher.Modules.GamingHub.Services;
 /// et d'éditeur. Les cas incertains demandent confirmation à l'utilisateur ;
 /// les décisions sont stockées dans lumiz.db (game_decisions).
 /// </summary>
-public class GameRecognitionService
+public class GameRecognitionService : IGameRecognizer
 {
+    /// <summary>Vrai si les clés IGDB sont présentes (sinon aucune reconnaissance possible).</summary>
+    public bool IsConfigured => _igdb.IsConfigured;
+
+    Task<IReadOnlyList<(GameEntry Application, GameRecognitionResult Recognition)>>
+        IGameRecognizer.RecognizeAsync(
+            IReadOnlyList<GameEntry> applications,
+            CancellationToken cancellationToken) =>
+        RecognizeApplicationsAsync(applications, cancellationToken);
+
     private readonly IgdbApiService _igdb;
     private readonly SteamGridDbApiService? _steamGridDb;
 

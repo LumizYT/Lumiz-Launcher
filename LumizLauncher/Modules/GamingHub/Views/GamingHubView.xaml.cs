@@ -5,6 +5,9 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using LumizLauncher.Core.Data;
+using LumizLauncher.Core.Models;
+using LumizLauncher.Core.Services;
 using LumizLauncher.Modules.GamingHub.Models;
 using LumizLauncher.Modules.GamingHub.Services;
 using LumizLauncher.Modules.GamingHub.Services.Metadata;
@@ -27,6 +30,27 @@ public partial class GamingHubView : UserControl
         InitializeComponent();
 
         Loaded += GamingHubView_Loaded;
+        // Un jeu ajouté par la surveillance d'arrière-plan apparaît sans rouvrir la vue.
+        NotificationCenter.Published += OnNotificationPublished;
+        Unloaded += (_, _) => NotificationCenter.Published -= OnNotificationPublished;
+    }
+
+    private void OnNotificationPublished(LauncherNotification notification)
+    {
+        if (notification.DedupeKey is null ||
+            !notification.DedupeKey.StartsWith("game-added:", StringComparison.Ordinal))
+            return;
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(() => OnNotificationPublished(notification));
+            return;
+        }
+        if (!_initialized) return;
+        _libraryService.Load();
+        Games.Clear();
+        foreach (var game in _libraryService.Data.Games)
+            Games.Add(game);
+        LibraryStatusText.Text = $"{Games.Count} jeu(x) dans ta bibliothèque.";
     }
 
     private void GamingHubView_Loaded(object sender, RoutedEventArgs e)
@@ -174,7 +198,13 @@ public partial class GamingHubView : UserControl
             return;
 
         if (_libraryService.RemoveGame(game.Id))
+        {
             Games.Remove(game);
+            // Retrait volontaire : la surveillance d'arrière-plan ne doit
+            // pas ré-ajouter ce jeu au prochain tick.
+            if (!string.IsNullOrWhiteSpace(game.ExecutablePath))
+                _libraryService.IgnoreApplication(game.ExecutablePath);
+        }
     }
 
     private async void ScanButton_Click(object sender, RoutedEventArgs e)
@@ -222,6 +252,7 @@ public partial class GamingHubView : UserControl
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
 
+                ((App)Application.Current).OnGameScanCompleted();
                 return;
             }
 
@@ -278,13 +309,17 @@ public partial class GamingHubView : UserControl
                 _libraryService.DeferApplication(path);
                 uncertain++;
 
-                LumizLauncher.UI.Views.MainView.PublishNotification(
+                NotificationCenter.Publish(
+                    LumizDatabase.Shared,
                     $"Vérification nécessaire : {application.Name}",
-                    recognition.Reason);
+                    recognition.Reason,
+                    dedupeKey: "game-review:" + path.ToLowerInvariant());
             }
 
             LibraryStatusText.Text =
                 $"{Games.Count} jeu(x) dans ta bibliothèque.";
+
+            ((App)Application.Current).OnGameScanCompleted();
 
             MessageBox.Show(
                 $"Analyse terminée !\n\n" +

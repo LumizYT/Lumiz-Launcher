@@ -5,6 +5,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using LumizLauncher.Core.Data;
+using LumizLauncher.Infrastructure.Windows;
 
 namespace LumizLauncher.UI.Settings;
 
@@ -87,6 +89,70 @@ public partial class SettingsView : UserControl
         panel.Children.Add(CreateCard(stack));
     }
 
+    /// <summary>
+    /// Interrupteur d'arrière-plan persisté dans lumiz.db (table settings).
+    /// Coché/décoché écrit immédiatement la préférence et applique l'effet.
+    /// </summary>
+    private Border CreateBackgroundToggle(
+        string title, string description, bool isChecked, Action<bool> onChanged)
+    {
+        var stack = new StackPanel();
+        var checkBox = new CheckBox
+        {
+            Content = title,
+            IsChecked = isChecked,
+            Foreground = (Brush)FindResource("LumizText"),
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold
+        };
+        checkBox.Checked += (_, _) => onChanged(true);
+        checkBox.Unchecked += (_, _) => onChanged(false);
+        stack.Children.Add(checkBox);
+        var text = CreateText(description, 10,
+            (Brush)FindResource("LumizSecondaryText"), FontWeights.Normal);
+        text.Margin = new Thickness(24, 6, 0, 0);
+        stack.Children.Add(text);
+        return CreateCard(stack);
+    }
+
+    private void AddBackgroundSettings(StackPanel panel)
+    {
+        LumizDatabase database;
+        try
+        {
+            database = LumizDatabase.Shared;
+        }
+        catch (Exception)
+        {
+            AddSection(panel, "Arrière-plan",
+                "Réglages indisponibles : la base locale n'a pas pu être ouverte.");
+            return;
+        }
+        bool firstScanDone = BackgroundPreferences.HasCompletedFirstGameScan(database);
+
+        panel.Children.Add(CreateBackgroundToggle(
+            "Démarrer avec Windows",
+            firstScanDone
+                ? "Lumiz Launcher démarre réduit dans la zone de notification, " +
+                  "prêt à surveiller les nouveaux jeux."
+                : "S'activera après le premier enregistrement des jeux dans le Gaming Hub.",
+            BackgroundPreferences.IsAutostartEnabled(database),
+            enabled =>
+            {
+                BackgroundPreferences.SetAutostartEnabled(database, enabled);
+                AutostartService.ApplyPreference(database);
+            }));
+
+        panel.Children.Add(CreateBackgroundToggle(
+            "Surveiller les nouveaux jeux en arrière-plan",
+            "Vérification toutes les 30 minutes et au retour de veille, " +
+            "après le premier enregistrement. Un jeu certain est ajouté " +
+            "automatiquement ; en cas de doute, tu reçois une notification Windows " +
+            "et une notification dans l'app, sans ajout.",
+            BackgroundPreferences.IsWatchEnabled(database),
+            enabled => BackgroundPreferences.SetWatchEnabled(database, enabled)));
+    }
+
     private void ShowCategory(string title, string description)
     {
         var panel = new StackPanel();
@@ -120,6 +186,7 @@ public partial class SettingsView : UserControl
                     });
                 };
                 panel.Children.Add(openFolder);
+                AddBackgroundSettings(panel);
                 break;
 
             case "Apparence":
@@ -133,14 +200,16 @@ public partial class SettingsView : UserControl
                 AddSection(panel, "Centre de notifications",
                     "Les notifications des modules apparaissent dans le panneau accessible depuis la cloche de la barre supérieure.");
                 AddSection(panel, "Conservation",
-                    "Les notifications sont actuellement conservées pendant la session de l'application. Leur historique persistant pourra être ajouté ultérieurement.");
+                    "Les notifications sont conservées dans la base locale (lumiz.db) et restent visibles après redémarrage. Les 100 plus récentes sont gardées.");
                 break;
 
             case "Gaming Hub":
                 AddSection(panel, "Bibliothèque",
                     "La bibliothèque est stockée localement et dispose d'une copie de secours automatique.");
                 AddSection(panel, "Reconnaissance",
-                    "Les correspondances IGDB à très haute confiance sont ajoutées automatiquement. Les détections ambiguës génèrent une notification.");
+                    "Les correspondances IGDB à très haute confiance sont ajoutées automatiquement. Les détections ambiguës génèrent une notification, sans ajout.");
+                AddSection(panel, "Arrière-plan",
+                    "Après le premier enregistrement, Lumiz Launcher reste dans la zone de notification, démarre avec Windows et vérifie les nouveaux jeux toutes les 30 minutes. Réglages dans Général.");
                 break;
 
             case "Performances":
