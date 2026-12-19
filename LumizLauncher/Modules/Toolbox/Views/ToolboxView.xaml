@@ -49,7 +49,7 @@
                                            Style="{StaticResource LumizCaptionStyle}"
                                            TextWrapping="Wrap"/>
                                 <TextBlock Text="OUVRIR  →"
-                                           Foreground="{StaticResource LumizChampagne}"
+                                           Foreground="{StaticResource LumizAccentAlt}"
                                            FontSize="9" FontWeight="Bold"
                                            Margin="0,15,0,0"/>
                             </StackPanel>

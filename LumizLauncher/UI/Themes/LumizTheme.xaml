@@ -3,41 +3,41 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- ============================================================ -->
-    <!--  LUMIZ DESIGN SYSTEM v0.4.0                                   -->
-    <!--  Graphite profond chaud · champagne · doré lumineux           -->
+    <!--  LUMIZ DESIGN SYSTEM v0.6.0                                   -->
+    <!--  Bleu-noir froid · violet électrique · cyan           -->
     <!--  Toutes les clés historiques sont conservées.                 -->
     <!-- ============================================================ -->
 
     <!-- ======================= PALETTE ======================= -->
-    <Color x:Key="LumizBackgroundColor">#0D0E11</Color>
-    <Color x:Key="LumizSurfaceColor">#15171C</Color>
-    <Color x:Key="LumizCardColor">#1B1E24</Color>
-    <Color x:Key="LumizRaisedColor">#21252D</Color>
-    <Color x:Key="LumizInsetColor">#101216</Color>
-    <Color x:Key="LumizHoverColor">#262B34</Color>
-    <Color x:Key="LumizPressedColor">#2C323C</Color>
-    <Color x:Key="LumizBorderColor">#2B3039</Color>
-    <Color x:Key="LumizBorderStrongColor">#3B414D</Color>
-    <Color x:Key="LumizAccentColor">#FFC857</Color>
-    <Color x:Key="LumizChampagneColor">#D9B978</Color>
-    <Color x:Key="LumizAccentLightColor">#F6DEAC</Color>
-    <Color x:Key="LumizAccentDarkColor">#9A7B4F</Color>
-    <Color x:Key="LumizOnAccentColor">#201605</Color>
-    <Color x:Key="LumizTextColor">#F4F1EA</Color>
-    <Color x:Key="LumizSecondaryTextColor">#A9AEB8</Color>
-    <Color x:Key="LumizMutedTextColor">#7D838F</Color>
-    <Color x:Key="LumizSuccessColor">#8FCB9B</Color>
-    <Color x:Key="LumizDangerColor">#E07A6B</Color>
+    <Color x:Key="LumizBackgroundColor">#0A0C14</Color>
+    <Color x:Key="LumizSurfaceColor">#10131D</Color>
+    <Color x:Key="LumizCardColor">#151927</Color>
+    <Color x:Key="LumizRaisedColor">#1B2033</Color>
+    <Color x:Key="LumizInsetColor">#0D1019</Color>
+    <Color x:Key="LumizHoverColor">#232840</Color>
+    <Color x:Key="LumizPressedColor">#2A3050</Color>
+    <Color x:Key="LumizBorderColor">#262C42</Color>
+    <Color x:Key="LumizBorderStrongColor">#39415E</Color>
+    <Color x:Key="LumizAccentColor">#7C6CFF</Color>
+    <Color x:Key="LumizAccentAltColor">#22D3EE</Color>
+    <Color x:Key="LumizAccentLightColor">#C4B5FD</Color>
+    <Color x:Key="LumizAccentDarkColor">#5B4BD6</Color>
+    <Color x:Key="LumizOnAccentColor">#FFFFFF</Color>
+    <Color x:Key="LumizTextColor">#F2F4FA</Color>
+    <Color x:Key="LumizSecondaryTextColor">#A7B0C4</Color>
+    <Color x:Key="LumizMutedTextColor">#7E89A3</Color>
+    <Color x:Key="LumizSuccessColor">#34D399</Color>
+    <Color x:Key="LumizDangerColor">#FB7185</Color>
 
     <!-- ======================= FONDS ======================= -->
     <LinearGradientBrush x:Key="LumizBackground" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#101216" Offset="0"/>
-        <GradientStop Color="#0D0E11" Offset="0.55"/>
-        <GradientStop Color="#0B0C0F" Offset="1"/>
+        <GradientStop Color="#0D1019" Offset="0"/>
+        <GradientStop Color="#0A0C14" Offset="0.55"/>
+        <GradientStop Color="#080A12" Offset="1"/>
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="LumizSidebar" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#171A20" Offset="0"/>
-        <GradientStop Color="#12141A" Offset="1"/>
+        <GradientStop Color="#121627" Offset="0"/>
+        <GradientStop Color="#0C0F1A" Offset="1"/>
     </LinearGradientBrush>
     <SolidColorBrush x:Key="LumizSurface" Color="{StaticResource LumizSurfaceColor}"/>
     <SolidColorBrush x:Key="LumizInset" Color="{StaticResource LumizInsetColor}"/>
@@ -46,38 +46,38 @@
     <SolidColorBrush x:Key="LumizPressed" Color="{StaticResource LumizPressedColor}"/>
     <SolidColorBrush x:Key="LumizBorder" Color="{StaticResource LumizBorderColor}"/>
     <SolidColorBrush x:Key="LumizBorderStrong" Color="{StaticResource LumizBorderStrongColor}"/>
-    <SolidColorBrush x:Key="LumizBorderSubtle" Color="#1F232B"/>
+    <SolidColorBrush x:Key="LumizBorderSubtle" Color="#1C2133"/>
     <LinearGradientBrush x:Key="LumizCard" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#1E222A" Offset="0"/>
-        <GradientStop Color="#191C22" Offset="1"/>
+        <GradientStop Color="#171C2C" Offset="0"/>
+        <GradientStop Color="#131827" Offset="1"/>
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="LumizPanel" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#1B1F27" Offset="0"/>
-        <GradientStop Color="#15181F" Offset="1"/>
+        <GradientStop Color="#161B2B" Offset="0"/>
+        <GradientStop Color="#111524" Offset="1"/>
     </LinearGradientBrush>
-    <SolidColorBrush x:Key="LumizTopBar" Color="#E614171D"/>
-    <SolidColorBrush x:Key="LumizFloatingPanel" Color="#F41A1E26"/>
+    <SolidColorBrush x:Key="LumizTopBar" Color="#E60E111C"/>
+    <SolidColorBrush x:Key="LumizFloatingPanel" Color="#F4151A2A"/>
 
     <!-- ======================= ACCENT ======================= -->
     <SolidColorBrush x:Key="LumizAccent" Color="{StaticResource LumizAccentColor}"/>
-    <SolidColorBrush x:Key="LumizChampagne" Color="{StaticResource LumizChampagneColor}"/>
+    <SolidColorBrush x:Key="LumizAccentAlt" Color="{StaticResource LumizAccentAltColor}"/>
     <SolidColorBrush x:Key="LumizAccentLight" Color="{StaticResource LumizAccentLightColor}"/>
     <SolidColorBrush x:Key="LumizAccentDark" Color="{StaticResource LumizAccentDarkColor}"/>
     <SolidColorBrush x:Key="LumizOnAccent" Color="{StaticResource LumizOnAccentColor}"/>
     <LinearGradientBrush x:Key="LumizAccentGradient" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#FFE0A1" Offset="0"/>
-        <GradientStop Color="#FFC857" Offset="0.55"/>
-        <GradientStop Color="#E3A93E" Offset="1"/>
+        <GradientStop Color="#A78BFA" Offset="0"/>
+        <GradientStop Color="#7C6CFF" Offset="0.55"/>
+        <GradientStop Color="#22D3EE" Offset="1"/>
     </LinearGradientBrush>
-    <LinearGradientBrush x:Key="LumizChampagneGradient" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#F2D9A0" Offset="0"/>
-        <GradientStop Color="#D9B978" Offset="0.6"/>
-        <GradientStop Color="#B08D57" Offset="1"/>
+    <LinearGradientBrush x:Key="LumizAccentAltGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#67E8F9" Offset="0"/>
+        <GradientStop Color="#22D3EE" Offset="0.6"/>
+        <GradientStop Color="#0891B2" Offset="1"/>
     </LinearGradientBrush>
-    <SolidColorBrush x:Key="LumizAccentSoft" Color="#24FFC857"/>
-    <SolidColorBrush x:Key="LumizAccentSoftStrong" Color="#38FFC857"/>
-    <SolidColorBrush x:Key="LumizAccentBorder" Color="#73D9B978"/>
-    <SolidColorBrush x:Key="LumizAccentTint" Color="#2A2417"/>
+    <SolidColorBrush x:Key="LumizAccentSoft" Color="#247C6CFF"/>
+    <SolidColorBrush x:Key="LumizAccentSoftStrong" Color="#387C6CFF"/>
+    <SolidColorBrush x:Key="LumizAccentBorder" Color="#7322D3EE"/>
+    <SolidColorBrush x:Key="LumizAccentTint" Color="#1E1B38"/>
 
     <!-- ======================= TEXTES / ÉTATS ======================= -->
     <SolidColorBrush x:Key="LumizText" Color="{StaticResource LumizTextColor}"/>
@@ -85,13 +85,13 @@
     <SolidColorBrush x:Key="LumizMutedText" Color="{StaticResource LumizMutedTextColor}"/>
     <SolidColorBrush x:Key="LumizSuccess" Color="{StaticResource LumizSuccessColor}"/>
     <SolidColorBrush x:Key="LumizDanger" Color="{StaticResource LumizDangerColor}"/>
-    <SolidColorBrush x:Key="LumizDangerSoft" Color="#2BE07A6B"/>
-    <SolidColorBrush x:Key="LumizSelection" Color="#4DFFC857"/>
+    <SolidColorBrush x:Key="LumizDangerSoft" Color="#2BFB7185"/>
+    <SolidColorBrush x:Key="LumizSelection" Color="#4D7C6CFF"/>
 
     <!-- ======================= LUMIÈRE ======================= -->
-    <DropShadowEffect x:Key="LumizGlow" Color="#FFC857" BlurRadius="20" ShadowDepth="0" Opacity="0.32"/>
-    <DropShadowEffect x:Key="LumizSoftShadow" Color="#050607" BlurRadius="24" ShadowDepth="5" Opacity="0.42"/>
-    <DropShadowEffect x:Key="LumizFocusGlow" Color="#FFC857" BlurRadius="12" ShadowDepth="0" Opacity="0.35"/>
+    <DropShadowEffect x:Key="LumizGlow" Color="#7C6CFF" BlurRadius="20" ShadowDepth="0" Opacity="0.32"/>
+    <DropShadowEffect x:Key="LumizSoftShadow" Color="#04050A" BlurRadius="24" ShadowDepth="5" Opacity="0.42"/>
+    <DropShadowEffect x:Key="LumizFocusGlow" Color="#7C6CFF" BlurRadius="12" ShadowDepth="0" Opacity="0.35"/>
     <DropShadowEffect x:Key="LumizFloatingShadow" Color="#000000" BlurRadius="32" ShadowDepth="8" Opacity="0.55"/>
 
     <!-- ======================= LOGO VECTORIEL ======================= -->
@@ -107,19 +107,19 @@
                     </GeometryDrawing.Geometry>
                     <GeometryDrawing.Brush>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                            <GradientStop Color="#23272F" Offset="0"/>
-                            <GradientStop Color="#14161B" Offset="0.6"/>
-                            <GradientStop Color="#0E0F13" Offset="1"/>
+                            <GradientStop Color="#7C6CFF" Offset="0"/>
+                            <GradientStop Color="#4F46E5" Offset="0.55"/>
+                            <GradientStop Color="#0891B2" Offset="1"/>
                         </LinearGradientBrush>
                     </GeometryDrawing.Brush>
                     <GeometryDrawing.Pen>
-                        <Pen Brush="#59D9B978" Thickness="1.6"/>
+                        <Pen Brush="#33FFFFFF" Thickness="1.6"/>
                     </GeometryDrawing.Pen>
                 </GeometryDrawing>
                 <GeometryDrawing Geometry="{StaticResource LumizLogoGeometry}"
-                                 Brush="{StaticResource LumizAccentGradient}"/>
+                                 Brush="#FFFFFF"/>
                 <GeometryDrawing Geometry="{StaticResource LumizLogoSparkGeometry}"
-                                 Brush="{StaticResource LumizAccentLight}"/>
+                                 Brush="#A5F3FC"/>
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
@@ -130,7 +130,7 @@
 
     <Style x:Key="LumizEyebrowStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
-        <Setter Property="Foreground" Value="{StaticResource LumizChampagne}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizAccentAlt}"/>
         <Setter Property="FontSize" Value="10"/>
         <Setter Property="FontWeight" Value="Bold"/>
     </Style>
@@ -183,21 +183,21 @@
         <Setter Property="Background" Value="{StaticResource LumizCard}"/>
         <Setter Property="BorderBrush" Value="{StaticResource LumizBorder}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="16"/>
-        <Setter Property="Padding" Value="20"/>
+        <Setter Property="CornerRadius" Value="20"/>
+        <Setter Property="Padding" Value="24"/>
     </Style>
     <Style x:Key="LumizPanelStyle" TargetType="Border">
         <Setter Property="Background" Value="{StaticResource LumizPanel}"/>
         <Setter Property="BorderBrush" Value="{StaticResource LumizBorder}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="18"/>
+        <Setter Property="CornerRadius" Value="22"/>
         <Setter Property="Padding" Value="20"/>
     </Style>
     <Style x:Key="LumizInsetStyle" TargetType="Border">
         <Setter Property="Background" Value="{StaticResource LumizInset}"/>
         <Setter Property="BorderBrush" Value="{StaticResource LumizBorderSubtle}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="CornerRadius" Value="16"/>
         <Setter Property="Padding" Value="14"/>
     </Style>
     <Style x:Key="LumizChipStyle" TargetType="Border">
@@ -215,7 +215,7 @@
         <Setter Property="Background" Value="{StaticResource LumizAccentTint}"/>
         <Setter Property="BorderBrush" Value="{StaticResource LumizAccentBorder}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="CornerRadius" Value="16"/>
         <Setter Property="HorizontalAlignment" Value="Left"/>
     </Style>
     <Style x:Key="LumizDividerStyle" TargetType="Border">
@@ -239,7 +239,7 @@
         <Setter Property="UseLayoutRounding" Value="True"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
     </Style>
-    <!-- Pas de Foreground ici : il doit hériter du parent (boutons dorés, etc.) -->
+    <!-- Pas de Foreground ici : il doit hériter du parent (boutons primaires, etc.) -->
     <Style TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
     </Style>
@@ -259,14 +259,14 @@
 
     <!-- ======================= BOUTONS ======================= -->
     <!-- Le survol est un voile translucide : il fonctionne sur toutes
-         les variantes (secondaire, doré, fantôme, danger, carte). -->
+         les variantes (secondaire, primaire, fantôme, danger, carte). -->
     <Style x:Key="LumizButtonStyle" TargetType="Button">
         <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
         <Setter Property="Background" Value="{StaticResource LumizRaised}"/>
         <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
         <Setter Property="BorderBrush" Value="{StaticResource LumizBorder}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Padding" Value="16,9"/>
+        <Setter Property="Padding" Value="20,11"/>
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Cursor" Value="Hand"/>
@@ -281,11 +281,11 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="11"/>
-                        <Border x:Name="HoverVeil" CornerRadius="11"
+                                CornerRadius="14"/>
+                        <Border x:Name="HoverVeil" CornerRadius="14"
                                 Background="#FFFFFF" Opacity="0"
                                 IsHitTestVisible="False"/>
-                        <Border x:Name="PressVeil" CornerRadius="11"
+                        <Border x:Name="PressVeil" CornerRadius="14"
                                 Background="#000000" Opacity="0"
                                 IsHitTestVisible="False"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}"
@@ -325,7 +325,7 @@
            BasedOn="{StaticResource LumizButtonStyle}">
         <Setter Property="Background" Value="{StaticResource LumizAccentGradient}"/>
         <Setter Property="Foreground" Value="{StaticResource LumizOnAccent}"/>
-        <Setter Property="BorderBrush" Value="#66FFE0A1"/>
+        <Setter Property="BorderBrush" Value="#66A78BFA"/>
         <Setter Property="FontWeight" Value="Bold"/>
     </Style>
 
@@ -340,7 +340,7 @@
            BasedOn="{StaticResource LumizButtonStyle}">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Foreground" Value="{StaticResource LumizDanger}"/>
-        <Setter Property="BorderBrush" Value="#59E07A6B"/>
+        <Setter Property="BorderBrush" Value="#59FB7185"/>
     </Style>
 
     <Style x:Key="LumizIconButtonStyle" TargetType="Button"
@@ -368,8 +368,8 @@
                     <Grid>
                         <Border x:Name="Surface"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="11"/>
-                        <Border x:Name="HoverVeil" CornerRadius="11"
+                                CornerRadius="14"/>
+                        <Border x:Name="HoverVeil" CornerRadius="14"
                                 Background="#FFFFFF" Opacity="0"
                                 IsHitTestVisible="False"/>
                         <Rectangle x:Name="ActiveBar" Width="3" RadiusX="2" RadiusY="2"
@@ -432,7 +432,7 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="11">
+                            CornerRadius="14">
                         <ScrollViewer x:Name="PART_ContentHost"
                                       Margin="{TemplateBinding Padding}"
                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -550,9 +550,9 @@
                     <Border x:Name="Surface"
                             Background="{Binding Background, RelativeSource={RelativeSource AncestorType=ComboBox}}"
                             BorderBrush="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=ComboBox}}"
-                            BorderThickness="1" CornerRadius="11">
+                            BorderThickness="1" CornerRadius="14">
                         <Path x:Name="Chevron" Data="M0,0 L5,5 L10,0"
-                              Stroke="{StaticResource LumizChampagne}"
+                              Stroke="{StaticResource LumizAccentAlt}"
                               StrokeThickness="1.8" StrokeStartLineCap="Round"
                               StrokeEndLineCap="Round" Fill="Transparent"
                               HorizontalAlignment="Right" VerticalAlignment="Center"
@@ -682,7 +682,7 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Box" Property="BorderBrush"
-                                    Value="{StaticResource LumizChampagne}"/>
+                                    Value="{StaticResource LumizAccentAlt}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Box" Property="Background"
@@ -714,7 +714,7 @@
 
     <!-- ======================= BARRES DE PROGRESSION ======================= -->
     <Style x:Key="LumizProgressBarStyle" TargetType="ProgressBar">
-        <Setter Property="Background" Value="#262B34"/>
+        <Setter Property="Background" Value="#232840"/>
         <Setter Property="Foreground" Value="{StaticResource LumizAccentGradient}"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Height" Value="6"/>
@@ -756,7 +756,7 @@
                 <ControlTemplate TargetType="ListBoxItem">
                     <Border x:Name="Surface" Background="{TemplateBinding Background}"
                             BorderBrush="Transparent" BorderThickness="1"
-                            CornerRadius="13">
+                            CornerRadius="16">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="Center"/>
                     </Border>
@@ -824,7 +824,7 @@
                                               VerticalAlignment="Center"
                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
                             <Path x:Name="SortArrow" Data="M0,0 L8,0 L4,5 Z"
-                                  Fill="{StaticResource LumizChampagne}"
+                                  Fill="{StaticResource LumizAccentAlt}"
                                   HorizontalAlignment="Right" VerticalAlignment="Center"
                                   Margin="0,0,12,0" Visibility="Collapsed"/>
                         </Grid>
@@ -947,7 +947,7 @@
     <Style x:Key="LumizScrollBarStyle" TargetType="{x:Type ScrollBar}">
         <Setter Property="Width" Value="8"/>
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Foreground" Value="{StaticResource LumizChampagne}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizAccentAlt}"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Template">
             <Setter.Value>
@@ -964,11 +964,11 @@
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
                                             <Border x:Name="ThumbBorder" CornerRadius="4"
-                                                    Margin="1" Background="#4A4234"/>
+                                                    Margin="1" Background="#333A55"/>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
                                                     <Setter TargetName="ThumbBorder" Property="Background"
-                                                            Value="{StaticResource LumizChampagne}"/>
+                                                            Value="{StaticResource LumizAccentAlt}"/>
                                                 </Trigger>
                                                 <Trigger Property="IsDragging" Value="True">
                                                     <Setter TargetName="ThumbBorder" Property="Background"

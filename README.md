@@ -6,6 +6,10 @@ Lumiz Launcher est une application Windows de bureau développée en C# / WPF av
 
 La version complète est développée sur la branche `lumiz/final-version`. La branche `main` reste inchangée pendant cette phase de construction.
 
+## Interface (v0.6.0)
+
+Nouvelle identité visuelle : fond bleu-noir froid, accent violet électrique vers cyan, boutons plats très arrondis, cartes épurées, nouveau logo (L blanc sur tuile dégradée violet-cyan). L'ancienne identité jaune/dorée est abandonnée ; des tests garde-fous empêchent son retour dans les XAML. Aucun changement fonctionnel : base SQLite, modèle incrémental, décisions, arrière-plan, notifications et démarrage automatique inchangés.
+
 ## Données et modèle incrémental (v0.5.0)
 
 Toutes les données vivent dans une base SQLite unique : `%LocalAppData%\Laboratoire Lumiz\Lumiz Launcher\lumiz.db` (jeux, décisions, projets et étapes, notes, suivi des jeux, réglages, notifications), schéma versionné (v4). Au premier lancement, les anciens fichiers JSON (`library.json`, `projects.json`, `notes.json`, `games.json`) sont migrés automatiquement, une seule fois, avec vérification des compteurs ; les JSON sont conservés en `.bak` et jamais supprimés.

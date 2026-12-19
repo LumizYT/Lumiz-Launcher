@@ -55,7 +55,7 @@
                                            FontSize="10" TextTrimming="CharacterEllipsis"
                                            ToolTip="{Binding Path, Mode=OneWay}"/>
                                 <TextBlock Text="{Binding Status, Mode=OneWay}"
-                                           Foreground="{StaticResource LumizChampagne}"
+                                           Foreground="{StaticResource LumizAccentAlt}"
                                            FontSize="10" FontWeight="SemiBold"
                                            Margin="0,8,0,14"/>
                                 <StackPanel Orientation="Horizontal">

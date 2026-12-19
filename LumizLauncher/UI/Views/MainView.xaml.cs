@@ -246,8 +246,8 @@ recentTitle.VerticalAlignment = VerticalAlignment.Center;
 
 var counter = new Border
 {
-    Background = new SolidColorBrush(Color.FromRgb(41, 37, 31)),
-    BorderBrush = new SolidColorBrush(Color.FromRgb(105, 80, 45)),
+    Background = new SolidColorBrush(Color.FromRgb(30, 27, 56)),
+    BorderBrush = new SolidColorBrush(Color.FromRgb(91, 75, 214)),
     BorderThickness = new Thickness(1),
     CornerRadius = new CornerRadius(7),
     Padding = new Thickness(9, 5, 9, 5),
@@ -376,9 +376,9 @@ if (!notification.IsRead)
             Height = 48,
             CornerRadius = new CornerRadius(15),
             Background = new SolidColorBrush(
-                Color.FromRgb(41, 37, 27)),
+                Color.FromRgb(30, 27, 56)),
             BorderBrush = new SolidColorBrush(
-                Color.FromRgb(105, 80, 45)),
+                Color.FromRgb(91, 75, 214)),
             BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Center,
             Child = new TextBlock
@@ -670,7 +670,7 @@ private void QuickActions_Click(object sender, RoutedEventArgs e)
             Height = 32,
             CornerRadius = new CornerRadius(9),
             Background = new SolidColorBrush(
-                Color.FromRgb(48, 42, 31)),
+                Color.FromRgb(35, 32, 64)),
             BorderBrush = ThemeBrush("LumizAccentDark"),
             BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Left,

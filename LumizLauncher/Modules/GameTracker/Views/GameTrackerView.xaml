@@ -55,7 +55,7 @@
                                                    FontWeight="SemiBold" FontSize="13"
                                                    TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Text="{Binding StatusLabel, Mode=OneWay}"
-                                                   Foreground="{StaticResource LumizChampagne}"
+                                                   Foreground="{StaticResource LumizAccentAlt}"
                                                    FontSize="10" FontWeight="Bold"
                                                    Margin="0,6,0,0"/>
                                     </StackPanel>

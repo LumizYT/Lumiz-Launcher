@@ -46,7 +46,7 @@
                                    FontFamily="{StaticResource LumizDisplayFontFamily}"
                                    Foreground="{StaticResource LumizText}"/>
                         <TextBlock Text="LABORATOIRE" FontSize="9" FontWeight="Bold"
-                                   Foreground="{StaticResource LumizChampagne}"
+                                   Foreground="{StaticResource LumizAccentAlt}"
                                    Margin="1,2,0,0"/>
                     </StackPanel>
                 </StackPanel>

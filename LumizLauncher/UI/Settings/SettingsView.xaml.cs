@@ -191,9 +191,9 @@ public partial class SettingsView : UserControl
 
             case "Apparence":
                 AddSection(panel, "Thème Lumiz",
-                    "Interface sombre graphite, surfaces contrastées et accent champagne. Le thème est appliqué à l'ensemble des modules.");
+                    "Interface sombre bleu-noir, surfaces épurées et accent violet électrique. Le thème est appliqué à l'ensemble des modules.");
                 AddSection(panel, "Identité visuelle",
-                    "Palette principale : graphite, blanc cassé et champagne. Le confort de lecture reste prioritaire.");
+                    "Palette principale : bleu-noir froid, violet électrique et cyan. Le confort de lecture reste prioritaire.");
                 break;
 
             case "Notifications":
