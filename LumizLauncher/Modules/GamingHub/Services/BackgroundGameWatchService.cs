@@ -164,6 +164,12 @@ public sealed class BackgroundGameWatchService : IDisposable
     private Task? _loop;
     private DateTime _lastCheckUtc = DateTime.MinValue;
 
+    // Réveil immédiat de la boucle quand un réglage change (v0.7.1) :
+    // sans lui, un intervalle raccourci ou une surveillance réactivée
+    // n'aurait d'effet qu'à la fin de l'attente en cours (jusqu'à 2 h).
+    private readonly SemaphoreSlim _settingsWake = new(0, 1);
+    private volatile bool _checkRequested;
+
     public BackgroundGameWatchService(
         LumizDatabase database,
         IGameDiscovery discovery,
@@ -186,6 +192,7 @@ public sealed class BackgroundGameWatchService : IDisposable
     public void Start()
     {
         if (_loop is not null) return;
+        BackgroundPreferences.Changed += OnPreferencesChanged;
         _stopSource = new CancellationTokenSource();
         _loop = Task.Run(() => RunLoopAsync(_stopSource.Token));
 #if WINDOWS
@@ -195,6 +202,7 @@ public sealed class BackgroundGameWatchService : IDisposable
 
     public void Stop()
     {
+        BackgroundPreferences.Changed -= OnPreferencesChanged;
 #if WINDOWS
         Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
 #endif
@@ -208,6 +216,51 @@ public sealed class BackgroundGameWatchService : IDisposable
     {
         Stop();
         _gate.Dispose();
+        _settingsWake.Dispose();
+    }
+
+    /// <summary>
+    /// Un réglage vient de changer : la boucle se réveille tout de suite.
+    /// Surveillance (ré)activée ou premier scan terminé = vérification
+    /// immédiate ; intervalle modifié = échéance recalculée depuis la
+    /// dernière vérification ; surveillance désactivée = boucle garée
+    /// sans vérification jusqu'à réactivation.
+    /// </summary>
+    private void OnPreferencesChanged(string key)
+    {
+        if (key == LumizSettingKeys.BackgroundWatchEnabled &&
+            BackgroundPreferences.IsWatchEnabled(_database))
+            _checkRequested = true;
+        if (key == LumizSettingKeys.FirstGameScanCompletedAt)
+            _checkRequested = true;
+        WakeLoop();
+    }
+
+    /// <summary>Réveille la boucle pour recalculer son échéance (réglages, premier scan).</summary>
+    public void NotifySettingsChanged(bool checkNow = false)
+    {
+        if (checkNow) _checkRequested = true;
+        WakeLoop();
+    }
+
+    private void WakeLoop()
+    {
+        try { _settingsWake.Release(); }
+        catch (SemaphoreFullException) { /* déjà réveillée, un seul réveil suffit */ }
+        catch (ObjectDisposedException) { /* arrêt en cours */ }
+    }
+
+    /// <summary>
+    /// Délai avant la prochaine vérification, recalculé depuis la
+    /// dernière : raccourcir l'intervalle peut rendre l'échéance
+    /// immédiate, l'allonger la repousse. Jamais négatif.
+    /// </summary>
+    public static TimeSpan ComputeNextDelay(
+        DateTime lastCheckUtc, TimeSpan interval, DateTime nowUtc)
+    {
+        if (lastCheckUtc == DateTime.MinValue) return TimeSpan.Zero;
+        var remaining = lastCheckUtc + interval - nowUtc;
+        return remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero;
     }
 
 #if WINDOWS
@@ -223,8 +276,9 @@ public sealed class BackgroundGameWatchService : IDisposable
 
     /// <summary>
     /// Intervalle du prochain cycle : celui des Paramètres (relu en base
-    /// à chaque cycle, effet sans redémarrage), sauf intervalle explicite
-    /// passé au constructeur (tests).
+    /// à chaque cycle et à chaque changement de réglage, effet immédiat
+    /// sans redémarrage), sauf intervalle explicite passé au
+    /// constructeur (tests).
     /// </summary>
     public TimeSpan CurrentInterval => _intervalOverride ??
         TimeSpan.FromMinutes(BackgroundPreferences.GetWatchIntervalMinutes(_database));
@@ -237,7 +291,36 @@ public sealed class BackgroundGameWatchService : IDisposable
             while (!cancellationToken.IsCancellationRequested)
             {
                 await CheckOnceAsync(cancellationToken).ConfigureAwait(false);
-                await Task.Delay(CurrentInterval, cancellationToken).ConfigureAwait(false);
+                if (_lastCheckUtc == DateTime.MinValue ||
+                    DateTime.UtcNow - _lastCheckUtc > CurrentInterval)
+                    _lastCheckUtc = DateTime.UtcNow;
+                _checkRequested = false;
+
+                // Attente interruptible : un changement de réglage la
+                // réveille et l'échéance est recalculée immédiatement
+                // (v0.7.1), au lieu d'attendre la fin de l'ancien délai.
+                while (!cancellationToken.IsCancellationRequested &&
+                       !_checkRequested)
+                {
+                    if (!BackgroundPreferences.IsWatchEnabled(_database) &&
+                        _intervalOverride is null)
+                    {
+                        // Surveillance désactivée : garée sans vérification
+                        // jusqu'au prochain changement de réglage.
+                        await _settingsWake.WaitAsync(cancellationToken)
+                            .ConfigureAwait(false);
+                        continue;
+                    }
+                    var delay = ComputeNextDelay(
+                        _lastCheckUtc, CurrentInterval, DateTime.UtcNow);
+                    if (delay <= TimeSpan.Zero) break;
+                    var delayTask = Task.Delay(delay, cancellationToken);
+                    var wakeTask = _settingsWake.WaitAsync(cancellationToken);
+                    if (await Task.WhenAny(delayTask, wakeTask)
+                            .ConfigureAwait(false) == delayTask)
+                        break; // échéance normale atteinte
+                    // Réveillée par un réglage : recalculer (boucle).
+                }
             }
         }
         catch (OperationCanceledException)

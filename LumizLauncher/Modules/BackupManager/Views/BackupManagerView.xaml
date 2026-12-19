@@ -48,12 +48,13 @@
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
-                <DockPanel>
+                <DockPanel LastChildFill="False">
                     <TextBlock Text="SAUVEGARDES DISPONIBLES"
                                Style="{StaticResource LumizEyebrowStyle}"
                                VerticalAlignment="Center"/>
                     <Button DockPanel.Dock="Right" Content="Actualiser" Click="Refresh_Click"
-                            Style="{StaticResource LumizGhostButtonStyle}" Padding="13,6"/>
+                            Style="{StaticResource LumizGhostButtonStyle}" Padding="13,6"
+                            Margin="16,0,0,0"/>
                 </DockPanel>
                 <ListBox x:Name="BackupsList" Grid.Row="1" Margin="0,15,0,14">
                     <ListBox.ItemTemplate>

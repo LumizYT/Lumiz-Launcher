@@ -25,7 +25,7 @@ public partial class SettingsView : UserControl
         InitializeComponent();
         SettingsContent.RenderTransform = _settingsOffset;
         UpdateCategoryHighlight("Général");
-        ShowCategory("Général", "Démarrage, surveillance et notifications : de vrais réglages, enregistrés immédiatement.");
+        ShowCategory("Général", "Démarrage, surveillance des nouveaux jeux et bibliothèque : de vrais réglages, appliqués immédiatement.");
     }
 
     private void NavigateCategory(UserControl newContent)
@@ -149,25 +149,18 @@ public partial class SettingsView : UserControl
             "Vérification périodique et au retour de veille, " +
             "après le premier enregistrement. Un jeu certain est ajouté " +
             "automatiquement ; en cas de doute, tu reçois une notification " +
-            "dans l'app (et Windows si activée ci-dessous), sans ajout.",
+            "dans l'app (et Windows si activée dans Notifications), sans ajout.",
             BackgroundPreferences.IsWatchEnabled(database),
             enabled => BackgroundPreferences.SetWatchEnabled(database, enabled)));
 
         panel.Children.Add(CreateIntervalSelector(database));
 
-        panel.Children.Add(CreateBackgroundToggle(
-            "Notifications Windows",
-            "Affiche aussi une notification Windows quand un nouveau jeu " +
-            "demande ton avis. Désactivée, la notification reste visible " +
-            "dans l'app, sans fenêtre Windows.",
-            BackgroundPreferences.IsWindowsNotificationsEnabled(database),
-            enabled => BackgroundPreferences.SetWindowsNotificationsEnabled(database, enabled)));
     }
 
     /// <summary>
-    /// Intervalle de vérification des nouveaux jeux, persisté en base et
-    /// relu à chaque cycle par la surveillance : effet au cycle suivant,
-    /// sans redémarrer l'app.
+    /// Intervalle de vérification des nouveaux jeux, persisté en base :
+    /// le changement réveille immédiatement la surveillance, qui
+    /// recalcule son échéance sans redémarrer l'app (v0.7.1).
     /// </summary>
     private Border CreateIntervalSelector(LumizDatabase database)
     {
@@ -199,7 +192,7 @@ public partial class SettingsView : UserControl
         };
         stack.Children.Add(combo);
         var text = CreateText(
-            "Prend effet au prochain cycle de surveillance, sans redémarrage.",
+            "Prend effet immédiatement : l'échéance de la prochaine vérification est recalculée tout de suite.",
             10, (Brush)FindResource("LumizSecondaryText"), FontWeights.Normal);
         text.Margin = new Thickness(0, 8, 0, 0);
         stack.Children.Add(text);
@@ -261,14 +254,13 @@ public partial class SettingsView : UserControl
                 AddNotificationSettings(panel);
                 break;
 
-            case "Gaming Hub":
+            default: // Général : démarrage, surveillance Gaming Hub et
+                     // informations, fusionnés en une seule zone (v0.7.1,
+                     // les anciennes zones Général et Gaming Hub étaient
+                     // quasi identiques).
                 AddBackgroundSettings(panel);
                 AddSection(panel, "Bibliothèque et reconnaissance",
                     "Bibliothèque locale incrémentale : les jeux enregistrés et tes réponses (oui / non / ignorer / reporter) sont conservés sans réindexation. Les correspondances IGDB certaines sont ajoutées automatiquement, les doutes te sont signalés sans ajout.");
-                break;
-
-            default: // Général
-                AddBackgroundSettings(panel);
                 AddSection(panel, "Version de l'application",
                     $"Lumiz Launcher · {Assembly.GetExecutingAssembly().GetName().Version}");
                 AddSection(panel, "Données locales", DataDirectory);
@@ -297,7 +289,7 @@ public partial class SettingsView : UserControl
     private void UpdateCategoryHighlight(string title)
     {
         foreach (var button in new[]
-                 { CategoryGeneral, CategoryNotifications, CategoryGamingHub })
+                 { CategoryGeneral, CategoryNotifications })
         {
             bool active = string.Equals(
                 button.Tag?.ToString(), title, StringComparison.OrdinalIgnoreCase);
@@ -313,8 +305,7 @@ public partial class SettingsView : UserControl
         string description = title switch
         {
             "Notifications" => "Notifications Windows et historique de l'app.",
-            "Gaming Hub" => "Surveillance des nouveaux jeux et bibliothèque.",
-            _ => "Démarrage, surveillance et notifications : de vrais réglages, enregistrés immédiatement."
+            _ => "Démarrage, surveillance des nouveaux jeux et bibliothèque : de vrais réglages, appliqués immédiatement."
         };
         UpdateCategoryHighlight(title);
         ShowCategory(title, description);

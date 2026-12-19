@@ -33,6 +33,16 @@ public static class LumizSettingKeys
 /// </summary>
 public static class BackgroundPreferences
 {
+    /// <summary>
+    /// Levée immédiatement après chaque changement de réglage
+    /// d'arrière-plan (clé modifiée en argument). La surveillance s'y
+    /// abonne pour reconfigurer son minuteur tout de suite, sans
+    /// attendre la fin du cycle en cours ni un redémarrage (v0.7.1).
+    /// </summary>
+    public static event Action<string>? Changed;
+
+    private static void RaiseChanged(string key) => Changed?.Invoke(key);
+
     public static bool HasCompletedFirstGameScan(LumizDatabase database) =>
         !string.IsNullOrWhiteSpace(database.GetSetting(LumizSettingKeys.FirstGameScanCompletedAt));
 
@@ -43,6 +53,7 @@ public static class BackgroundPreferences
         database.SetSetting(
             LumizSettingKeys.FirstGameScanCompletedAt,
             DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
+        RaiseChanged(LumizSettingKeys.FirstGameScanCompletedAt);
     }
 
     /// <summary>
@@ -62,20 +73,31 @@ public static class BackgroundPreferences
     public static bool IsAutostartEnabled(LumizDatabase database) =>
         database.GetBoolSetting(LumizSettingKeys.AutostartEnabled, defaultValue: true);
 
-    public static void SetAutostartEnabled(LumizDatabase database, bool enabled) =>
+    public static void SetAutostartEnabled(LumizDatabase database, bool enabled)
+    {
         database.SetBoolSetting(LumizSettingKeys.AutostartEnabled, enabled);
+        RaiseChanged(LumizSettingKeys.AutostartEnabled);
+    }
 
     public static bool IsWatchEnabled(LumizDatabase database) =>
         database.GetBoolSetting(LumizSettingKeys.BackgroundWatchEnabled, defaultValue: true);
 
-    public static void SetWatchEnabled(LumizDatabase database, bool enabled) =>
+    public static void SetWatchEnabled(LumizDatabase database, bool enabled)
+    {
         database.SetBoolSetting(LumizSettingKeys.BackgroundWatchEnabled, enabled);
+        RaiseChanged(LumizSettingKeys.BackgroundWatchEnabled);
+    }
 
     public static bool IsWindowsNotificationsEnabled(LumizDatabase database) =>
         database.GetBoolSetting(LumizSettingKeys.WindowsNotificationsEnabled, defaultValue: true);
 
-    public static void SetWindowsNotificationsEnabled(LumizDatabase database, bool enabled) =>
+    public static void SetWindowsNotificationsEnabled(LumizDatabase database, bool enabled)
+    {
+        // Relu à chaque notification par TrayNotificationSink : effet
+        // immédiat dès la prochaine alerte, sans redémarrage.
         database.SetBoolSetting(LumizSettingKeys.WindowsNotificationsEnabled, enabled);
+        RaiseChanged(LumizSettingKeys.WindowsNotificationsEnabled);
+    }
 
     /// <summary>Intervalles proposés dans les Paramètres, en minutes.</summary>
     public static readonly int[] AllowedWatchIntervalMinutes = { 15, 30, 60, 120 };
@@ -83,9 +105,10 @@ public static class BackgroundPreferences
     public const int DefaultWatchIntervalMinutes = 30;
 
     /// <summary>
-    /// Intervalle de vérification relu en base à chaque cycle : un
-    /// changement dans les Paramètres prend effet au cycle suivant,
-    /// sans redémarrer l'app. Toute valeur hors liste retombe sur 30.
+    /// Intervalle de vérification relu en base à chaque cycle ; un
+    /// changement dans les Paramètres réveille immédiatement la
+    /// surveillance, qui recalcule l'échéance depuis la dernière
+    /// vérification (v0.7.1). Toute valeur hors liste retombe sur 30.
     /// </summary>
     public static int GetWatchIntervalMinutes(LumizDatabase database)
     {
@@ -96,13 +119,16 @@ public static class BackgroundPreferences
             : DefaultWatchIntervalMinutes;
     }
 
-    public static void SetWatchIntervalMinutes(LumizDatabase database, int minutes) =>
+    public static void SetWatchIntervalMinutes(LumizDatabase database, int minutes)
+    {
         database.SetSetting(
             LumizSettingKeys.WatchIntervalMinutes,
             (AllowedWatchIntervalMinutes.Contains(minutes)
                 ? minutes
                 : DefaultWatchIntervalMinutes).ToString(
                     System.Globalization.CultureInfo.InvariantCulture));
+        RaiseChanged(LumizSettingKeys.WatchIntervalMinutes);
+    }
 
     /// <summary>
     /// La clé Run Windows ne doit être écrite qu'après le premier scan,

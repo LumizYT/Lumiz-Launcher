@@ -16,13 +16,13 @@
 
         <Border Grid.Row="1" Style="{StaticResource LumizPanelStyle}"
                 Padding="18,14" Margin="0,0,0,18">
-            <DockPanel>
+            <DockPanel LastChildFill="False">
                 <TextBlock Text="EMPLACEMENTS RAPIDES"
                            Style="{StaticResource LumizEyebrowStyle}"
                            VerticalAlignment="Center"/>
                 <TextBlock x:Name="FolderCountText" DockPanel.Dock="Right"
                            Foreground="{StaticResource LumizSecondaryText}" FontSize="11"
-                           VerticalAlignment="Center"/>
+                           Margin="16,0,0,0" VerticalAlignment="Center"/>
             </DockPanel>
         </Border>
 

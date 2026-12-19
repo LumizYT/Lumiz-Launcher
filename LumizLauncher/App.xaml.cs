@@ -80,7 +80,7 @@ public partial class App : Application
     /// <summary>
     /// Appelé par le Gaming Hub après un scan manuel réussi : marque le
     /// premier enregistrement, active le démarrage avec Windows si la
-    /// préférence l'autorise, la surveillance prend le relais au prochain tick.
+    /// préférence l'autorise, la surveillance prend le relais immédiatement.
     /// </summary>
     public void OnGameScanCompleted()
     {
@@ -89,6 +89,8 @@ public partial class App : Application
             var database = LumizDatabase.Shared;
             BackgroundPreferences.MarkFirstGameScanCompleted(database);
             AutostartService.ApplyPreference(database);
+            // Surveillance effective tout de suite, pas au prochain tick.
+            _backgroundWatch?.NotifySettingsChanged(checkNow: true);
         }
         catch (Exception)
         {

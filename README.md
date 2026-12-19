@@ -6,6 +6,12 @@ Lumiz Launcher est une application Windows de bureau développée en C# / WPF av
 
 La version complète est développée sur la branche `lumiz/final-version`. La branche `main` reste inchangée pendant cette phase de construction.
 
+## Derniers correctifs (v0.7.1)
+
+- **Paramètres appliqués immédiatement** : changer l'intervalle de vérification réveille tout de suite la surveillance, qui recalcule l'échéance depuis la dernière vérification (raccourcir peut déclencher une vérification immédiate, allonger la repousse) ; réactiver la surveillance lance une vérification immédiate, la désactiver gare la boucle sans vérification ; notifications Windows relues à chaque alerte ; démarrage avec Windows appliqué dans le registre dès le basculement. Plus aucun réglage n'attend la fin du cycle en cours ni un redémarrage.
+- **Paramètres fusionnés** : les zones Général et Gaming Hub, quasi identiques, ne font plus qu'une seule zone Général (démarrage, surveillance, bibliothèque, version, données) ; Notifications reste distincte et le réglage Notifications Windows n'existe plus qu'à un seul endroit. Aucun réglage perdu.
+- **Textes collés** : les en-têtes titre + compteur/valeur (File Manager « EMPLACEMENTS RAPIDES » + nombre d'emplacements, Hardware Monitor, Network Monitor, Backup Manager) ne se collent plus : le dernier élément du DockPanel ne remplit plus l'espace restant et garde une marge.
+
 ## Retours de test réel (v0.7.0)
 
 - **Project Manager** : le pourcentage suit immédiatement les étapes cochées. État automatique (en cours par défaut, terminé quand toutes les étapes sont cochées, retour en cours si on décoche), plus de choix manuel ; bouton pause/reprendre (⏸/▶) à côté de « Supprimer le projet », pause persistée en base. Un projet en pause ne passe pas terminé tout seul : à la reprise, l'état automatique est recalculé.
