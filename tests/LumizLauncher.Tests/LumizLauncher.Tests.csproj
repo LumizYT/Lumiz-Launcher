@@ -31,6 +31,8 @@
     <Compile Include="..\..\LumizLauncher\Core\Services\NotificationCenter.cs" Link="NotificationCenter.cs" />
     <Compile Include="..\..\LumizLauncher\Core\Services\AutostartCommand.cs" Link="AutostartCommand.cs" />
     <Compile Include="..\..\LumizLauncher\Core\Services\AppResetService.cs" Link="AppResetService.cs" />
+    <Compile Include="..\..\LumizLauncher\Core\Services\SingleInstancePolicy.cs" Link="SingleInstancePolicy.cs" />
+    <Compile Include="..\..\LumizLauncher\Core\Services\UninstallPlan.cs" Link="UninstallPlan.cs" />
     <Compile Include="..\..\LumizLauncher\Core\Services\WatchIntervalSelector.cs" Link="WatchIntervalSelector.cs" />
     <Compile Include="..\..\LumizLauncher\Core\Interfaces\ILumizModule.cs" Link="ILumizModule.cs" />
     <Compile Include="..\..\LumizLauncher\Core\Services\ModuleManager.cs" Link="ModuleManager.cs" />

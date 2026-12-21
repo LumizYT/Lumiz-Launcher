@@ -63,14 +63,10 @@ public class SystemTrayService : IDisposable
 
     public void ShowMainWindow()
     {
-        var window = Application.Current.MainWindow;
-
-        if (window == null)
-            return;
-
-        window.Show();
-        window.WindowState = WindowState.Normal;
-        window.Activate();
+        // Même chemin que le second lancement (instance unique,
+        // v0.8.0) : fenêtre affichée/restaurée/activée, état maximisé
+        // conservé, clignotement si Windows refuse le premier plan.
+        SingleInstanceGuard.BringMainWindowToFront();
     }
 
 

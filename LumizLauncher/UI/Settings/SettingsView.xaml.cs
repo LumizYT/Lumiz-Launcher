@@ -337,6 +337,7 @@ public partial class SettingsView : UserControl
                 };
                 panel.Children.Add(openFolder);
                 AddResetSection(panel);
+                AddUninstallSection(panel);
                 break;
         }
 
@@ -403,6 +404,81 @@ public partial class SettingsView : UserControl
             }
         };
         stack.Children.Add(reset);
+        panel.Children.Add(CreateCard(stack));
+    }
+
+    /// <summary>
+    /// Bouton « Désinstaller Lumiz Launcher » (v0.8.0) : lance le
+    /// désinstallateur autonome livré à côté de l'app
+    /// (LumizLauncher.Uninstall.exe), ou le mode --uninstall de
+    /// l'exécutable principal s'il est absent. La confirmation et le
+    /// choix garder/supprimer les données se font dans le
+    /// désinstallateur ; rien n'est supprimé depuis ce bouton.
+    /// Pas d'intégration « Programmes et fonctionnalités » pour
+    /// l'instant (décision de Liam, quand l'app sera validée à 100 %).
+    /// </summary>
+    private void AddUninstallSection(StackPanel panel)
+    {
+        var stack = new StackPanel();
+        stack.Children.Add(CreateText(
+            "Désinstaller Lumiz Launcher", 12,
+            (Brush)FindResource("LumizText"), FontWeights.SemiBold));
+        var description = CreateText(
+            "Ouvre le désinstallateur autonome : confirmation d'abord, " +
+            "choix de garder ou supprimer tes données (jeux " +
+            "enregistrés, projets, notes, réglages, clés API), " +
+            "démarrage automatique et raccourcis retirés. Tes jeux et " +
+            "tes projets ne sont jamais touchés.",
+            10, (Brush)FindResource("LumizSecondaryText"), FontWeights.Normal);
+        description.Margin = new Thickness(0, 6, 0, 12);
+        stack.Children.Add(description);
+
+        var uninstall = new Button
+        {
+            Content = "Désinstaller Lumiz Launcher",
+            Style = (Style)FindResource("LumizDangerButtonStyle"),
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        uninstall.Click += (_, _) =>
+        {
+            string? exePath = Environment.ProcessPath;
+            string? directory = exePath is null
+                ? null
+                : Path.GetDirectoryName(exePath);
+            string uninstaller = directory is null
+                ? string.Empty
+                : Path.Combine(directory, UninstallPlan.UninstallerFileName);
+            try
+            {
+                if (File.Exists(uninstaller))
+                {
+                    Process.Start(new ProcessStartInfo(uninstaller)
+                    {
+                        UseShellExecute = true,
+                        WorkingDirectory = directory!
+                    });
+                }
+                else if (!string.IsNullOrWhiteSpace(exePath))
+                {
+                    Process.Start(new ProcessStartInfo(exePath,
+                        UninstallPlan.UninstallArgument)
+                    {
+                        UseShellExecute = true,
+                        WorkingDirectory = directory ?? string.Empty
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    Window.GetWindow(this),
+                    "Le désinstallateur n'a pas pu démarrer.\n\n" + ex.Message,
+                    "Désinstaller Lumiz Launcher",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        };
+        stack.Children.Add(uninstall);
         panel.Children.Add(CreateCard(stack));
     }
 

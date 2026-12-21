@@ -1,0 +1,391 @@
+using System.IO;
+using System.Text;
+
+namespace LumizLauncher.Core.Services;
+
+/// <summary>Une étape du plan de désinstallation, dans l'ordre d'exécution.</summary>
+public enum UninstallStepKind
+{
+    /// <summary>Demander à l'app en cours de quitter proprement (tray compris) et attendre.</summary>
+    StopRunningApp,
+
+    /// <summary>Retirer la valeur de démarrage automatique (clé Run HKCU), si elle pointe sur nous.</summary>
+    RemoveAutostart,
+
+    /// <summary>Supprimer un raccourci Bureau / menu Démarrer pointant sur notre exécutable.</summary>
+    RemoveShortcut,
+
+    /// <summary>Supprimer le dossier des données locales (choix explicite de Liam uniquement).</summary>
+    RemoveDataDirectory,
+
+    /// <summary>Supprimer une sauvegarde datée de réinitialisation (même choix explicite).</summary>
+    RemoveDataBackupDirectory,
+
+    /// <summary>Supprimer les clés API en user secrets (même choix explicite).</summary>
+    RemoveUserSecretsDirectory,
+
+    /// <summary>Supprimer le dossier d'installation (exécutables et fichiers de l'app).</summary>
+    RemoveInstallDirectory
+}
+
+/// <param name="Kind">Nature de l'étape.</param>
+/// <param name="Path">Chemin concerné (vide pour l'arrêt de l'app).</param>
+/// <param name="Description">Description en français, affichée dans la confirmation.</param>
+public sealed record UninstallStep(
+    UninstallStepKind Kind, string Path, string Description);
+
+/// <summary>Chemins connus du désinstallateur, injectés pour être testables.</summary>
+public sealed record UninstallPaths(
+    string InstallDirectory,
+    string DataDirectory,
+    string UserSecretsDirectory,
+    string DesktopDirectory,
+    string StartMenuProgramsDirectory);
+
+/// <summary>
+/// Plan pur de la désinstallation autonome (v0.8.0, demande de Liam).
+///
+/// Décision de Liam, à respecter strictement : PAS d'intégration
+/// registre « Programmes et fonctionnalités » pour l'instant.
+/// L'intégration comme vraie app Windows se fera seulement quand il
+/// validera l'app terminée à 100 %. Ce plan ne contient donc aucune
+/// écriture dans la clé registre Uninstall : le désinstallateur est
+/// autonome (LumizLauncher.Uninstall.exe, ou LumizLauncher.exe
+/// --uninstall) et ne touche au registre que pour retirer notre
+/// valeur de démarrage automatique dans la clé Run.
+///
+/// Garanties du plan :
+/// - les jeux et projets de Liam ne sont jamais touchés : seuls le
+///   dossier d'installation, nos raccourcis, notre valeur Run et —
+///   uniquement sur choix explicite « supprimer mes données » — le
+///   dossier de données de l'app, ses sauvegardes de réinitialisation
+///   et les clés API en user secrets sont supprimés ;
+/// - un raccourci n'est supprimé que s'il porte notre nom ET pointe
+///   réellement sur notre exécutable ;
+/// - la valeur Run n'est retirée que si elle pointe sur notre
+///   exécutable (jamais une valeur étrangère) ;
+/// - les dossiers dangereux (racine d'un volume, dossier de données
+///   confondu avec le dossier d'installation, etc.) sont refusés.
+/// </summary>
+public static class UninstallPlan
+{
+    /// <summary>Argument qui lance le mode désinstallation de l'exécutable principal.</summary>
+    public const string UninstallArgument = "--uninstall";
+
+    /// <summary>Nom de l'exécutable désinstallateur autonome livré dans le zip.</summary>
+    public const string UninstallerFileName = "LumizLauncher.Uninstall.exe";
+
+    /// <summary>Nom de l'exécutable principal.</summary>
+    public const string MainExecutableFileName = "LumizLauncher.exe";
+
+    /// <summary>Argument interne : cette copie tourne depuis le dossier temporaire.</summary>
+    public const string StagedArgument = "--desinstallation-confirmee";
+
+    /// <summary>Argument interne : dossier d'installation à supprimer (copie temporaire).</summary>
+    public const string InstallDirectoryArgument = "--dossier-installation";
+
+    /// <summary>Argument interne : Liam a choisi de supprimer aussi ses données.</summary>
+    public const string DeleteDataArgument = "--supprimer-donnees";
+
+    /// <summary>Argument interne : Liam a choisi de garder ses données.</summary>
+    public const string KeepDataArgument = "--garder-donnees";
+
+    /// <summary>Noms de raccourcis reconnus comme les nôtres (Bureau et menu Démarrer).</summary>
+    public static readonly string[] ShortcutFileNames =
+        ["Lumiz Launcher.lnk", "LumizLauncher.lnk"];
+
+    /// <summary>
+    /// Fichiers de l'app livrés dans le zip (exécutable autonome +
+    /// désinstallateur + certificat + bibliothèques natives). Le
+    /// désinstallateur ne supprime QUE ces fichiers dans le dossier
+    /// d'installation, puis le dossier lui-même seulement s'il est
+    /// devenu vide : si Liam a extrait le zip sur son Bureau ou y a
+    /// rangé d'autres fichiers, ils ne sont jamais emportés.
+    /// </summary>
+    public static readonly string[] AppFileNames =
+    [
+        MainExecutableFileName,
+        UninstallerFileName,
+        "LumizLauncher.dll",
+        "LumizLauncher.deps.json",
+        "LumizLauncher.runtimeconfig.json",
+        "LumizLauncher.pdb",
+        "Lumiz.cer",
+        "D3DCompiler_47_cor3.dll",
+        "PenImc_cor3.dll",
+        "PresentationNative_cor3.dll",
+        "e_sqlite3.dll",
+        "vcruntime140_cor3.dll",
+        "wpfgfx_cor3.dll"
+    ];
+
+    /// <summary>Vrai si ce nom de fichier fait partie de l'application livrée.</summary>
+    public static bool IsKnownAppFile(string fileName) =>
+        AppFileNames.Contains(Path.GetFileName(fileName),
+            StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Vrai si ce lancement est une désinstallation : argument
+    /// --uninstall, ou double-clic sur LumizLauncher.Uninstall.exe.
+    /// </summary>
+    public static bool IsUninstallLaunch(
+        IEnumerable<string> args, string? executableFileName) =>
+        args.Any(arg => string.Equals(arg, UninstallArgument,
+            StringComparison.OrdinalIgnoreCase)) ||
+        string.Equals(executableFileName, UninstallerFileName,
+            StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Vrai si cette copie est la copie temporaire déjà confirmée.</summary>
+    public static bool IsStagedLaunch(IEnumerable<string> args) =>
+        args.Any(arg => string.Equals(arg, StagedArgument,
+            StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Choix données transmis à la copie temporaire (null si absent).</summary>
+    public static bool? ParseDeleteDataChoice(IEnumerable<string> args)
+    {
+        var list = args.ToList();
+        if (list.Any(arg => string.Equals(arg, DeleteDataArgument,
+                StringComparison.OrdinalIgnoreCase)))
+            return true;
+        if (list.Any(arg => string.Equals(arg, KeepDataArgument,
+                StringComparison.OrdinalIgnoreCase)))
+            return false;
+        return null;
+    }
+
+    /// <summary>Dossier d'installation transmis à la copie temporaire (null si absent).</summary>
+    public static string? ParseInstallDirectory(IEnumerable<string> args)
+    {
+        string? previous = null;
+        foreach (string arg in args)
+        {
+            if (string.Equals(previous, InstallDirectoryArgument,
+                    StringComparison.OrdinalIgnoreCase))
+                return arg;
+            previous = arg;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Arguments de la copie temporaire lancée après confirmation :
+    /// elle sait quoi supprimer et ne redemande rien.
+    /// </summary>
+    public static string[] BuildStagedArguments(
+        string installDirectory, bool deleteData) =>
+    [
+        StagedArgument,
+        InstallDirectoryArgument, installDirectory,
+        deleteData ? DeleteDataArgument : KeepDataArgument
+    ];
+
+    /// <summary>
+    /// Construit le plan ordonné. <paramref name="existingShortcutPaths"/>
+    /// et <paramref name="existingDataBackupDirectories"/> sont les
+    /// chemins réellement présents sur le disque (filtrés par
+    /// l'appelant) ; le plan ne supprime que ce qui lui est donné,
+    /// après validation.
+    /// </summary>
+    public static IReadOnlyList<UninstallStep> Build(
+        UninstallPaths paths,
+        bool deleteData,
+        IEnumerable<string> existingShortcutPaths,
+        IEnumerable<string> existingDataBackupDirectories)
+    {
+        string install = ValidateInstallDirectory(
+            paths.InstallDirectory, paths.DataDirectory);
+        string data = Normalize(paths.DataDirectory);
+
+        var steps = new List<UninstallStep>
+        {
+            new(UninstallStepKind.StopRunningApp, string.Empty,
+                "Fermer Lumiz Launcher proprement (fenêtre et icône tray)"),
+            new(UninstallStepKind.RemoveAutostart, AutostartCommand.RunKeyPath,
+                "Retirer le démarrage automatique avec Windows")
+        };
+
+        foreach (string shortcut in existingShortcutPaths)
+        {
+            string full = Normalize(shortcut);
+            if (!ShortcutFileNames.Contains(Path.GetFileName(full),
+                    StringComparer.OrdinalIgnoreCase))
+                continue;
+            steps.Add(new UninstallStep(UninstallStepKind.RemoveShortcut, full,
+                $"Supprimer le raccourci « {Path.GetFileName(full)} »"));
+        }
+
+        if (deleteData)
+        {
+            steps.Add(new UninstallStep(UninstallStepKind.RemoveDataDirectory, data,
+                "Supprimer tes données Lumiz Launcher (jeux enregistrés, " +
+                "projets, notes, réglages)"));
+            foreach (string backup in existingDataBackupDirectories)
+            {
+                string full = Normalize(backup);
+                // Uniquement les sauvegardes datées de réinitialisation,
+                // sœurs du dossier de données : jamais un dossier quelconque.
+                if (!IsDataBackupDirectory(full, data)) continue;
+                steps.Add(new UninstallStep(
+                    UninstallStepKind.RemoveDataBackupDirectory, full,
+                    $"Supprimer la sauvegarde « {Path.GetFileName(full)} »"));
+            }
+            if (!string.IsNullOrWhiteSpace(paths.UserSecretsDirectory))
+                steps.Add(new UninstallStep(
+                    UninstallStepKind.RemoveUserSecretsDirectory,
+                    Normalize(paths.UserSecretsDirectory),
+                    "Supprimer tes clés API IGDB et SteamGridDB (user secrets)"));
+        }
+
+        steps.Add(new UninstallStep(UninstallStepKind.RemoveInstallDirectory, install,
+            "Supprimer l'application (dossier d'installation)"));
+        return steps;
+    }
+
+    /// <summary>
+    /// Texte de confirmation en français : exactement ce qui sera
+    /// supprimé, ce qui ne le sera jamais (jeux et projets de Liam),
+    /// et le choix garder/supprimer les données.
+    /// </summary>
+    public static string BuildConfirmationMessage(
+        UninstallPaths paths, int shortcutCount, int dataBackupCount)
+    {
+        string install = Normalize(paths.InstallDirectory);
+        string data = Normalize(paths.DataDirectory);
+        var text = new StringBuilder();
+        text.AppendLine("Désinstaller Lumiz Launcher ?");
+        text.AppendLine();
+        text.AppendLine("Seront supprimés :");
+        text.AppendLine($"• L'application : {install}");
+        text.AppendLine("• Le démarrage automatique avec Windows");
+        if (shortcutCount > 0)
+            text.AppendLine($"• {shortcutCount} raccourci(s) (Bureau / menu Démarrer)");
+        text.AppendLine();
+        text.AppendLine("Ne seront JAMAIS touchés : tes jeux et tes projets, " +
+                        "où qu'ils soient sur ton PC.");
+        text.AppendLine();
+        text.AppendLine($"Tes données Lumiz Launcher (jeux enregistrés, projets, " +
+                        $"notes, réglages) vivent dans :\n{data}");
+        if (dataBackupCount > 0)
+            text.AppendLine($"ainsi que {dataBackupCount} sauvegarde(s) de réinitialisation à côté.");
+        text.AppendLine();
+        text.AppendLine("« Garder mes données » : tu pourras réinstaller plus tard " +
+                        "et tout retrouver (clés API comprises).");
+        text.AppendLine("« Supprimer mes données » : données, sauvegardes de " +
+                        "réinitialisation et clés API IGDB/SteamGridDB sont " +
+                        "supprimées définitivement.");
+        return text.ToString().TrimEnd();
+    }
+
+    /// <summary>
+    /// La valeur Run ne doit être retirée que si elle lance bien notre
+    /// exécutable depuis le dossier d'installation désinstallé.
+    /// </summary>
+    public static bool ShouldRemoveAutostartValue(
+        string? runValue, string installDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(runValue)) return false;
+        string exe = Path.Combine(Normalize(installDirectory),
+            MainExecutableFileName);
+        return runValue.Contains(exe, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Un raccourci .lnk n'est le nôtre que si son contenu référence
+    /// notre exécutable (chemin en UTF-16LE ou ASCII dans le fichier).
+    /// Un raccourci du même nom pointant ailleurs est conservé.
+    /// </summary>
+    public static bool ShortcutPointsToExecutable(
+        byte[] shortcutContent, string executablePath)
+    {
+        if (shortcutContent.Length == 0 ||
+            string.IsNullOrWhiteSpace(executablePath))
+            return false;
+        return ContainsBytes(shortcutContent,
+                   Encoding.Unicode.GetBytes(executablePath)) ||
+               ContainsBytes(shortcutContent,
+                   Encoding.ASCII.GetBytes(executablePath));
+    }
+
+    /// <summary>
+    /// Vrai pour une sauvegarde datée de réinitialisation : dossier
+    /// sœur du dossier de données, nommé « Lumiz Launcher
+    /// (sauvegarde avant réinitialisation du …) » (voir AppResetService).
+    /// </summary>
+    public static bool IsDataBackupDirectory(string candidate, string dataDirectory)
+    {
+        string full = Normalize(candidate);
+        string data = Normalize(dataDirectory);
+        string? parent = Path.GetDirectoryName(full);
+        string? dataParent = Path.GetDirectoryName(data);
+        if (parent is null || dataParent is null ||
+            !string.Equals(parent, dataParent, StringComparison.OrdinalIgnoreCase))
+            return false;
+        string name = Path.GetFileName(full);
+        string dataName = Path.GetFileName(data);
+        return name.StartsWith(
+            dataName + " (sauvegarde avant réinitialisation du ",
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Refuse les dossiers d'installation dangereux : racine d'un
+    /// volume, dossier sans parent, dossier de données lui-même ou
+    /// son parent (supprimer l'app ne doit jamais emporter les
+    /// données sans le choix explicite, ni l'inverse).
+    /// </summary>
+    public static string ValidateInstallDirectory(
+        string installDirectory, string dataDirectory)
+    {
+        string install = Normalize(installDirectory);
+        string data = Normalize(dataDirectory);
+        if (Path.GetDirectoryName(install) is null ||
+            string.IsNullOrEmpty(Path.GetFileName(install)))
+            throw new ArgumentException(
+                "Dossier d'installation invalide pour une désinstallation.",
+                nameof(installDirectory));
+        if (string.Equals(install, data, StringComparison.OrdinalIgnoreCase) ||
+            IsParentOf(install, data) || IsParentOf(data, install))
+            throw new ArgumentException(
+                "Le dossier d'installation et le dossier de données se " +
+                "recouvrent : désinstallation refusée par sécurité.",
+                nameof(installDirectory));
+        return install;
+    }
+
+    private static bool IsParentOf(string parent, string child) =>
+        child.StartsWith(parent + Path.DirectorySeparatorChar,
+            StringComparison.OrdinalIgnoreCase) ||
+        child.StartsWith(parent + Path.AltDirectorySeparatorChar,
+            StringComparison.OrdinalIgnoreCase);
+
+    private static string Normalize(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return Path.GetFullPath(path.Trim().Trim('"'))
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+    }
+
+    private static bool ContainsBytes(byte[] haystack, byte[] needle)
+    {
+        if (needle.Length == 0 || needle.Length > haystack.Length) return false;
+        for (int i = 0; i <= haystack.Length - needle.Length; i++)
+        {
+            bool match = true;
+            for (int j = 0; j < needle.Length; j++)
+            {
+                // Comparaison insensible à la casse pour l'ASCII des
+                // chemins Windows (les octets nuls UTF-16 restent égaux).
+                if (LowerAscii(haystack[i + j]) != LowerAscii(needle[j]))
+                {
+                    match = false;
+                    break;
+                }
+            }
+            if (match) return true;
+        }
+        return false;
+    }
+
+    private static byte LowerAscii(byte b) =>
+        b is >= (byte)'A' and <= (byte)'Z' ? (byte)(b + 32) : b;
+}

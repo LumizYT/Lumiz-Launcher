@@ -21,6 +21,7 @@ public partial class App : Application
 
     private SystemTrayService? _systemTray;
     private BackgroundGameWatchService? _backgroundWatch;
+    private SingleInstanceGuard? _singleInstance;
 
     public bool IsExiting { get; private set; }
 
@@ -32,6 +33,46 @@ public partial class App : Application
         // seul "Quitter" du tray arrête le processus.
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
+        // Désinstallateur autonome (v0.8.0) : double-clic sur
+        // LumizLauncher.Uninstall.exe ou LumizLauncher.exe --uninstall.
+        // Ni fenêtre principale, ni tray, ni scan, ni verrou
+        // d'instance unique : le désinstallateur demande lui-même à
+        // l'instance en cours de quitter proprement.
+        string? exeFileName = Environment.ProcessPath is { } exePath
+            ? System.IO.Path.GetFileName(exePath)
+            : null;
+        if (UninstallPlan.IsUninstallLaunch(e.Args, exeFileName))
+        {
+            int exitCode = UninstallService.Run(e.Args);
+            Shutdown(exitCode);
+            return;
+        }
+
+        // Instance unique (v0.8.0, bug signalé par Liam le 2026-12-20 :
+        // chaque lancement créait une nouvelle instance et un nouvel
+        // icône tray). Le verrou est pris avant toute création de
+        // fenêtre, de tray ou de scan : un second lancement ramène la
+        // fenêtre existante au premier plan puis quitte, un lancement
+        // --background en double quitte en silence sans faire surgir
+        // la fenêtre.
+        bool backgroundLaunch = AutostartCommand.IsBackgroundLaunch(e.Args);
+        bool handoverLaunch = SingleInstancePolicy.IsHandoverLaunch(e.Args);
+        _singleInstance = SingleInstanceGuard.TryAcquire(handoverLaunch);
+        var decision = SingleInstancePolicy.Decide(
+            _singleInstance.IsPrimary, backgroundLaunch, handoverLaunch);
+        if (decision != LaunchDecision.StartAsPrimary)
+        {
+            if (decision == LaunchDecision.SignalExistingAndExit)
+                SingleInstanceGuard.SignalExistingInstanceToShowWindow();
+            _singleInstance.Dispose();
+            _singleInstance = null;
+            Shutdown();
+            return;
+        }
+        _singleInstance.StartListening(
+            onShowWindowRequested: SingleInstanceGuard.BringMainWindowToFront,
+            onQuitRequested: ExitApplication);
+
         ModuleManager.RegisterModule(new GamingHubModule());
 
         MainWindow = new MainWindow();
@@ -39,7 +80,7 @@ public partial class App : Application
 
         StartBackgroundServices();
 
-        if (AutostartCommand.IsBackgroundLaunch(e.Args))
+        if (backgroundLaunch)
             MainWindow.Hide();
         else
             MainWindow.Show();
@@ -149,6 +190,15 @@ public partial class App : Application
         _systemTray?.Dispose();
         _systemTray = null;
 
+        // Verrou d'instance unique libéré avant la relance (v0.8.0) :
+        // sinon la nouvelle instance croirait qu'une instance tourne
+        // déjà, lui signalerait de s'afficher et quitterait — et
+        // l'ancienne quitterait aussi, plus aucune fenêtre. La relance
+        // porte en plus l'argument de passage de relais, qui lui fait
+        // attendre la libération du verrou en cas de course.
+        _singleInstance?.Dispose();
+        _singleInstance = null;
+
         if (!string.IsNullOrWhiteSpace(exePath))
             Process.Start(AppResetService.BuildRestartStartInfo(exePath));
         Shutdown();
@@ -164,6 +214,11 @@ public partial class App : Application
     {
         _backgroundWatch?.Dispose();
         _systemTray?.Dispose();
+        // Libère le verrou d'instance unique : le prochain lancement
+        // pourra devenir l'instance principale (thread UI, comme à la
+        // prise du verrou dans OnStartup).
+        _singleInstance?.Dispose();
+        _singleInstance = null;
         base.OnExit(e);
     }
 }

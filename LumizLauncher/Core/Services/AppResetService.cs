@@ -155,7 +155,10 @@ public static class AppResetService
     /// Informations de relance du processus après réinitialisation :
     /// même exécutable, fenêtre visible (pas d'argument --background,
     /// l'app repart comme à l'installation), dossier de travail = celui
-    /// de l'exécutable.
+    /// de l'exécutable. L'argument de passage de relais (v0.8.0) dit à
+    /// la nouvelle instance d'attendre la libération du verrou
+    /// d'instance unique par l'ancienne, au lieu de conclure qu'une
+    /// instance tourne déjà et de quitter.
     /// </summary>
     public static ProcessStartInfo BuildRestartStartInfo(string exePath)
     {
@@ -163,6 +166,7 @@ public static class AppResetService
         return new ProcessStartInfo
         {
             FileName = exePath,
+            Arguments = SingleInstancePolicy.HandoverArgument,
             WorkingDirectory = Path.GetDirectoryName(exePath) ?? string.Empty,
             UseShellExecute = true
         };
