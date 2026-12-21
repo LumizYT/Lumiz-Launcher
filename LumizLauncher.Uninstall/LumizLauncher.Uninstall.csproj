@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Désinstallateur léger et autonome de Lumiz Launcher (v0.8.0).
+
+    Projet console séparé, SANS WPF et sans aucune dépendance NuGet :
+    la première version livrée dans le zip était une copie complète
+    de l'exécutable principal self-contained (163 Mo), ce qui rendait
+    le zip trop gros à héberger. Celui-ci réutilise uniquement la
+    logique pure existante (UninstallPlan, AutostartCommand,
+    SingleInstancePolicy) compilée en lien, et se publie en
+    .NET 8 win-x64 self-contained single-file trimmed : quelques Mo.
+
+    Publication : voir README.md de ce dossier (publish win-x64
+    self-contained, single-file, trimmed, compressé).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <!-- Permet la compilation (vérification) depuis Linux / CI sans Windows. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>LumizLauncher.Uninstall</AssemblyName>
+    <RootNamespace>LumizLauncher.Uninstall</RootNamespace>
+    <Product>Lumiz Launcher — Désinstallation</Product>
+    <Description>Désinstallateur propre et léger de Lumiz Launcher (Laboratoire Lumiz).</Description>
+    <Version>0.8.0</Version>
+    <AssemblyVersion>0.8.0.0</AssemblyVersion>
+    <FileVersion>0.8.0.0</FileVersion>
+    <ApplicationIcon Condition="Exists('..\LumizLauncher\Assets\Icône.ico')">..\LumizLauncher\Assets\Icône.ico</ApplicationIcon>
+    <!-- asInvoker : aucun droit administrateur requis (HKCU et dossiers
+         utilisateur uniquement), et pas de détection d'installeur UAC
+         malgré le nom « Uninstall ». -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Allègement de la publication single-file : pas de données de
+         culture (textes français littéraux, comparaisons ordinales). -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <!-- Logique pure partagée avec l'app, compilée en lien : aucune
+       référence au projet WPF, aucun package. -->
+  <ItemGroup>
+    <Compile Include="..\LumizLauncher\Core\Services\UninstallPlan.cs" Link="Core\UninstallPlan.cs" />
+    <Compile Include="..\LumizLauncher\Core\Services\AutostartCommand.cs" Link="Core\AutostartCommand.cs" />
+    <Compile Include="..\LumizLauncher\Core\Services\SingleInstancePolicy.cs" Link="Core\SingleInstancePolicy.cs" />
+  </ItemGroup>
+
+</Project>

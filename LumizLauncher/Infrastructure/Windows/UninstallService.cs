@@ -15,9 +15,12 @@ public sealed record UninstallResult(
     bool Success, bool DataDeleted, IReadOnlyList<string> Failures);
 
 /// <summary>
-/// Désinstallateur autonome (v0.8.0, demande de Liam) : lancé par
-/// double-clic sur LumizLauncher.Uninstall.exe (copie de l'exécutable
-/// livrée dans le zip) ou par LumizLauncher.exe --uninstall.
+/// Désinstallateur autonome (v0.8.0, demande de Liam) : mode
+/// LumizLauncher.exe --uninstall de l'exécutable principal. Le
+/// LumizLauncher.Uninstall.exe livré dans le zip est un petit projet
+/// console séparé sans WPF (dossier LumizLauncher.Uninstall) qui
+/// applique le même plan pur ; la première version livrée était une
+/// copie complète de cet exécutable (163 Mo), zip trop gros.
 ///
 /// Décision de Liam : aucune intégration registre « Programmes et
 /// fonctionnalités » pour l'instant, elle viendra seulement quand il
@@ -241,10 +244,12 @@ public static class UninstallService
 
     /// <summary>
     /// Copie l'exécutable en cours dans un dossier temporaire et le
-    /// relance en mode confirmé, en attendant sa fin : si la copie ne
-    /// démarre pas, l'exception remonte et rien n'a encore été
-    /// supprimé (repli sur place possible). Le code de retour est
-    /// celui de la copie temporaire, qui a déjà affiché le bilan.
+    /// relance en mode confirmé : si la copie ne démarre pas,
+    /// l'exception remonte et rien n'a encore été supprimé (repli
+    /// sur place possible). L'original se termine tout de suite sans
+    /// attendre : s'il attendait, la copie temporaire le compterait
+    /// comme « app en cours » et ne pourrait pas supprimer son
+    /// fichier verrouillé. Le bilan est affiché par la copie.
     /// </summary>
     private static int StageAndRun(string installDirectory, bool deleteData)
     {
@@ -271,8 +276,7 @@ public static class UninstallService
         using var process = Process.Start(startInfo)
             ?? throw new InvalidOperationException(
                 "La copie temporaire du désinstallateur n'a pas démarré.");
-        process.WaitForExit();
-        return process.ExitCode;
+        return 0;
     }
 
     /// <summary>
@@ -358,26 +362,25 @@ public static class UninstallService
     {
         var running = new List<Process>();
         int currentPid = Environment.ProcessId;
-        foreach (string processName in new[]
-                 { "LumizLauncher", "LumizLauncher.Uninstall" })
+        // Seule l'app principale compte : un désinstallateur en cours
+        // (original qui vient de relancer sa copie temporaire) ne
+        // doit pas se bloquer lui-même.
+        foreach (var process in Process.GetProcessesByName("LumizLauncher"))
         {
-            foreach (var process in Process.GetProcessesByName(processName))
+            if (process.Id == currentPid) continue;
+            try
             {
-                if (process.Id == currentPid) continue;
-                try
-                {
-                    string? path = process.MainModule?.FileName;
-                    if (path is not null &&
-                        string.Equals(Path.GetDirectoryName(path),
-                            installDirectory,
-                            StringComparison.OrdinalIgnoreCase))
-                        running.Add(process);
-                }
-                catch (Exception)
-                {
-                    // Processus inaccessible : on ne peut pas prouver
-                    // qu'il vient de notre dossier, on ne le bloque pas.
-                }
+                string? path = process.MainModule?.FileName;
+                if (path is not null &&
+                    string.Equals(Path.GetDirectoryName(path),
+                        installDirectory,
+                        StringComparison.OrdinalIgnoreCase))
+                    running.Add(process);
+            }
+            catch (Exception)
+            {
+                // Processus inaccessible : on ne peut pas prouver
+                // qu'il vient de notre dossier, on ne le bloque pas.
             }
         }
         return running;

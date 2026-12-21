@@ -28,6 +28,22 @@ public enum UninstallStepKind
     RemoveInstallDirectory
 }
 
+/// <summary>Choix de Liam dans la confirmation du désinstallateur léger.</summary>
+public enum UninstallConfirmationChoice
+{
+    /// <summary>Désinstaller en gardant les données (clés API comprises).</summary>
+    KeepData,
+
+    /// <summary>Désinstaller en supprimant aussi données, sauvegardes et clés API.</summary>
+    DeleteData,
+
+    /// <summary>Annuler : rien n'est supprimé.</summary>
+    Cancel,
+
+    /// <summary>Réponse non reconnue : redemander, rien n'est supprimé.</summary>
+    Invalid
+}
+
 /// <param name="Kind">Nature de l'étape.</param>
 /// <param name="Path">Chemin concerné (vide pour l'arrêt de l'app).</param>
 /// <param name="Description">Description en français, affichée dans la confirmation.</param>
@@ -50,7 +66,8 @@ public sealed record UninstallPaths(
 /// L'intégration comme vraie app Windows se fera seulement quand il
 /// validera l'app terminée à 100 %. Ce plan ne contient donc aucune
 /// écriture dans la clé registre Uninstall : le désinstallateur est
-/// autonome (LumizLauncher.Uninstall.exe, ou LumizLauncher.exe
+/// autonome (LumizLauncher.Uninstall.exe, petit projet console séparé
+/// sans WPF réutilisant ce plan, ou LumizLauncher.exe
 /// --uninstall) et ne touche au registre que pour retirer notre
 /// valeur de démarrage automatique dans la clé Run.
 ///
@@ -89,6 +106,26 @@ public static class UninstallPlan
 
     /// <summary>Argument interne : Liam a choisi de garder ses données.</summary>
     public const string KeepDataArgument = "--garder-donnees";
+
+    /// <summary>
+    /// Identifiant user secrets de l'app (doit rester identique au
+    /// &lt;UserSecretsId&gt; de LumizLauncher.csproj ; un test le
+    /// vérifie). Le désinstallateur léger ne référence ni WPF ni la
+    /// base SQLite : il reconstruit les chemins depuis ces constantes.
+    /// </summary>
+    public const string UserSecretsId = "971992a4-7e6a-44c4-b568-7336591d5983";
+
+    /// <summary>
+    /// Dossier de données par défaut, à partir de %LocalAppData% :
+    /// « Laboratoire Lumiz\Lumiz Launcher » (même chemin que
+    /// LumizDatabase.DefaultRootDirectory, sans dépendance SQLite).
+    /// </summary>
+    public static string DefaultDataDirectory(string localApplicationData) =>
+        Path.Combine(localApplicationData, "Laboratoire Lumiz", "Lumiz Launcher");
+
+    /// <summary>Dossier des clés API user secrets, à partir de %AppData%.</summary>
+    public static string DefaultUserSecretsDirectory(string applicationData) =>
+        Path.Combine(applicationData, "Microsoft", "UserSecrets", UserSecretsId);
 
     /// <summary>Noms de raccourcis reconnus comme les nôtres (Bureau et menu Démarrer).</summary>
     public static readonly string[] ShortcutFileNames =
@@ -178,6 +215,78 @@ public static class UninstallPlan
         InstallDirectoryArgument, installDirectory,
         deleteData ? DeleteDataArgument : KeepDataArgument
     ];
+
+    /// <summary>
+    /// Arguments de la copie temporaire du désinstallateur léger
+    /// (LumizLauncher.Uninstall.exe) : elle connaît le dossier
+    /// d'installation, mais la confirmation (garder/supprimer les
+    /// données, ou annuler) se fait dans la copie temporaire, pas
+    /// avant la relance.
+    /// </summary>
+    public static string[] BuildTempCopyArguments(string installDirectory) =>
+        [InstallDirectoryArgument, installDirectory];
+
+    /// <summary>
+    /// Vrai si le désinstallateur léger doit d'abord se recopier dans
+    /// %TEMP% et se relancer de là : lancé depuis le dossier
+    /// d'installation, il ne pourrait pas supprimer son propre
+    /// fichier d'origine. La copie temporaire porte l'argument
+    /// dossier d'installation et ne se relance pas une seconde fois.
+    /// </summary>
+    public static bool ShouldRelocateToTemp(
+        string? processPath, string installDirectory, IEnumerable<string> args)
+    {
+        if (string.IsNullOrWhiteSpace(processPath)) return false;
+        if (ParseInstallDirectory(args) is not null) return false;
+        string? processDirectory = Path.GetDirectoryName(processPath);
+        if (string.IsNullOrEmpty(processDirectory)) return false;
+        return string.Equals(Normalize(processDirectory),
+            Normalize(installDirectory), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Vrai si le dossier d'installation est un dossier personnel ou
+    /// système protégé (profil, Bureau, Documents, Program Files…) :
+    /// désinstallation refusée, pour ne jamais supprimer autre chose
+    /// que l'app. La liste des dossiers protégés est fournie par
+    /// l'appelant (chemins réels de la machine).
+    /// </summary>
+    public static bool IsProtectedInstallDirectory(
+        string installDirectory, IEnumerable<string> protectedDirectories)
+    {
+        string install = Normalize(installDirectory);
+        return protectedDirectories.Any(dir =>
+            !string.IsNullOrWhiteSpace(dir) &&
+            string.Equals(install, Normalize(dir),
+                StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Lit le choix tapé dans la confirmation console du
+    /// désinstallateur léger. Entrée vide ou fin d'entrée (null) =
+    /// annuler : la réponse sûre par défaut, rien n'est supprimé.
+    /// </summary>
+    public static UninstallConfirmationChoice ParseConfirmationChoice(
+        string? answer)
+    {
+        string value = (answer ?? string.Empty).Trim();
+        if (value.Length == 0) return UninstallConfirmationChoice.Cancel;
+        if (value is "1" ||
+            value.Equals("garder", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("g", StringComparison.OrdinalIgnoreCase))
+            return UninstallConfirmationChoice.KeepData;
+        if (value is "2" ||
+            value.Equals("supprimer", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("s", StringComparison.OrdinalIgnoreCase))
+            return UninstallConfirmationChoice.DeleteData;
+        if (value is "3" ||
+            value.Equals("annuler", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("a", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("non", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("n", StringComparison.OrdinalIgnoreCase))
+            return UninstallConfirmationChoice.Cancel;
+        return UninstallConfirmationChoice.Invalid;
+    }
 
     /// <summary>
     /// Construit le plan ordonné. <paramref name="existingShortcutPaths"/>
