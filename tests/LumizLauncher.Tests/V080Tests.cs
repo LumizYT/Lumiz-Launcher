@@ -350,12 +350,12 @@ public sealed class V080Tests
     }
 
     [Fact]
-    public void Version_080_partout()
+    public void Version_courante_081_partout()
     {
         string csproj = File.ReadAllText(
             Path.Combine(SourceRoot(), "LumizLauncher.csproj"));
-        Assert.Contains("<Version>0.8.0</Version>", csproj);
-        Assert.Contains("<AssemblyVersion>0.8.0.0</AssemblyVersion>", csproj);
-        Assert.Contains("<FileVersion>0.8.0.0</FileVersion>", csproj);
+        Assert.Contains("<Version>0.8.1</Version>", csproj);
+        Assert.Contains("<AssemblyVersion>0.8.1.0</AssemblyVersion>", csproj);
+        Assert.Contains("<FileVersion>0.8.1.0</FileVersion>", csproj);
     }
 }

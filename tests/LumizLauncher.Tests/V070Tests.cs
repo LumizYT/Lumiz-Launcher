@@ -249,7 +249,8 @@ public class V070Tests : IDisposable
         Assert.Contains("Surveiller les nouveaux jeux", settings);
         Assert.Contains("Notifications Windows", settings);
         Assert.Contains("CreateIntervalSelector", settings);
-        Assert.Contains("ClearNotifications", settings);
+        // v0.8.1 : effacement via NotificationCenter (base + écran)
+        Assert.Contains("NotificationCenter.ClearHistory", settings);
         // Plus de catégories décoratives.
         var settingsXaml = ReadSource("UI", "Settings", "SettingsView.xaml");
         Assert.DoesNotContain("Apparence", settingsXaml);

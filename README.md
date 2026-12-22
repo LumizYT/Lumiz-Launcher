@@ -6,6 +6,17 @@ Lumiz Launcher est une application Windows de bureau développée en C# / WPF av
 
 La version complète est développée sur la branche `lumiz/final-version`. La branche `main` reste inchangée pendant cette phase de construction.
 
+## Notifications qui disparaissent pour de bon (v0.8.1)
+
+Correctif des bugs signalés par Liam le 21/12 au soir après le test réel de la v0.8.0, sans toucher aux animations ni au design violet/cyan, et sans intégration « Programmes et fonctionnalités » (toujours en attente de sa validation de l'app terminée à 100 %, les jeux n'ayant pas pu être testés faute de clés IGDB) :
+
+- **« Marquer comme lu » fait disparaître la carte immédiatement**, comme sur WhatsApp : écran, badge et base affichée sont mis à jour ensemble, et la carte ne revient pas au redémarrage. Les cartes déjà lues par une ancienne version ne sont plus réaffichées.
+- **La réponse est enregistrée durablement** : lue ou supprimée, une notification à clé anti-doublon n'est jamais re-signalée et la même question n'est jamais reposée, effacement d'historique et redémarrage compris.
+- **Message de bienvenue une seule fois** : il est persisté comme une vraie notification anti-doublon sur une base neuve ; lu ou effacé, il ne réapparaît plus au lancement suivant. Sur une base déjà utilisée par une version précédente, il n'est pas réaffiché à la mise à jour.
+- **Effacement depuis les Paramètres** : il vide aussi la liste affichée et le badge, pas seulement la base.
+- Audit ciblé : l'id exact de la ligne insérée est rendu à l'interface (deux publications rapprochées sans clé anti-doublon ne peuvent plus partager le même id et faire disparaître la mauvaise carte), et un ajout déjà lu ou en doublon anti-doublon est écarté à l'écran.
+- Seul le test réel de Liam tranche : l'exe n'est pas lancé sous Windows côté développement.
+
 ## Instance unique et désinstallateur autonome (v0.8.0)
 
 - **Instance unique** (bug signalé par Liam le 2026-12-20 : chaque lancement créait une nouvelle instance et une nouvelle icône tray) : la première instance tient un mutex nommé pendant toute sa vie et écoute deux événements nommés. Un second lancement ramène la fenêtre existante au premier plan (affichée si elle était dans le tray, restaurée si elle était réduite, état maximisé conservé, clignotement dans la barre des tâches si Windows refuse le premier plan) puis quitte, sans créer ni fenêtre, ni tray, ni scan. Un lancement `--background` en double (démarrage avec Windows alors que l'app tourne déjà) quitte en silence sans faire surgir la fenêtre. « Quitter » du tray libère le verrou ; la relance après réinitialisation le libère avant de relancer et porte un argument de passage de relais qui fait attendre la libération en cas de course. Le clic tray passe par le même chemin de retour au premier plan.

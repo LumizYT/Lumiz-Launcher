@@ -72,7 +72,10 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
         ContextPanel.RenderTransformOrigin = new Point(1, 0);
         ContextPanel.RenderTransform = _panelScale;
 
-        // Notifications : historique persisté, bienvenue seulement si vide.
+        // Notifications : non lues persistées, bienvenue semée une
+        // seule fois dans la base (v0.8.1). Plus de message de session
+        // recréé quand la liste est vide : lu ou effacé, rien ne
+        // revient au lancement suivant.
         // Une base illisible ne doit jamais empêcher l'app de démarrer.
         try
         {
@@ -83,18 +86,10 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
         {
             _notificationsVm = new NotificationsViewModel();
         }
-        if (_notificationsVm.Notifications.Count == 0)
-        {
-            _notificationsVm.Add(new LauncherNotification
-            {
-                Title = "Lumiz Launcher est prêt",
-                Message = "Le studio est opérationnel. Bienvenue dans ton espace Lumiz !",
-                CreatedAt = DateTime.Now,
-                IsRead = false
-            });
-        }
         _notificationsVm.Changed += HandleNotificationsChanged;
         NotificationCenter.Published += HandleNotificationPublished;
+        // Effacement depuis les Paramètres : vider aussi l'écran.
+        NotificationCenter.HistoryCleared += HandleNotificationHistoryCleared;
 
         // Navigation : fabriques des modules, contenu opaque pour le ViewModel.
         _navigation.Register("gaming-hub",

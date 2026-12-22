@@ -284,13 +284,17 @@ public sealed class BackgroundWatchTests : IDisposable
         Assert.True(vm.HasUnread);
         Assert.Equal("2", vm.BadgeText);
 
+        // v0.8.1 : marquer comme lu fait disparaître la carte tout de
+        // suite (écran et base affichée), sans retour au redémarrage.
         vm.MarkRead(vm.Notifications[0]);
         Assert.Equal(1, vm.UnreadCount);
-        Assert.Equal(1, db.LoadNotifications().Count(n => n.IsRead));
+        Assert.Single(vm.Notifications);
+        Assert.Single(db.LoadNotifications());
+        Assert.False(db.AddNotification("Titre 2 ter", "doublon", dedupeKey: "k2"));
 
         // Ajout déjà affiché : ignoré.
         vm.Add(vm.Notifications[0]);
-        Assert.Equal(2, vm.Notifications.Count);
+        Assert.Single(vm.Notifications);
 
         vm.Clear();
         Assert.Empty(vm.Notifications);

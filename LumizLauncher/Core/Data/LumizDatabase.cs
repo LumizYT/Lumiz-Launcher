@@ -1156,8 +1156,21 @@ public sealed class LumizDatabase
     /// et jamais re-signalée. L'historique est borné aux 100 plus récentes.
     /// </summary>
     /// <returns>true si la notification a été insérée, false si doublon.</returns>
-    public bool AddNotification(string title, string message, string? dedupeKey = null)
+    public bool AddNotification(string title, string message, string? dedupeKey = null) =>
+        TryAddNotification(title, message, dedupeKey, out _);
+
+    /// <summary>
+    /// Comme <see cref="AddNotification"/>, en rendant l'id exact de la
+    /// ligne insérée (v0.8.1). L'ancien chemin relisait « le plus grand
+    /// id » après coup : deux publications rapprochées sans clé
+    /// anti-doublon pouvaient recevoir le même id à l'écran, et
+    /// « marquer comme lu » visait alors la mauvaise carte.
+    /// </summary>
+    /// <returns>true si la notification a été insérée, false si doublon.</returns>
+    public bool TryAddNotification(
+        string title, string message, string? dedupeKey, out long id)
     {
+        id = 0;
         Initialize();
         lock (_gate)
         {
@@ -1192,6 +1205,13 @@ public sealed class LumizDatabase
             }
             if (inserted > 0)
             {
+                using (var idCmd = c.CreateCommand())
+                {
+                    idCmd.Transaction = tx;
+                    idCmd.CommandText = "SELECT last_insert_rowid();";
+                    id = Convert.ToInt64(idCmd.ExecuteScalar() ?? 0L,
+                        CultureInfo.InvariantCulture);
+                }
                 using var prune = c.CreateCommand();
                 prune.Transaction = tx;
                 prune.CommandText =
@@ -1221,19 +1241,77 @@ public sealed class LumizDatabase
         }
     }
 
-    /// <summary>Id de la notification portant cette clé anti-doublon, ou de la plus récente si null.</summary>
-    public long LastNotificationId(string? dedupeKey = null)
+    /// <summary>
+    /// Message de bienvenue, une seule fois dans la vie de la base
+    /// (v0.8.1, bug signalé par Liam le 21/12 : le message de session
+    /// revenait à chaque lancement après lecture ou effacement).
+    /// Base neuve : la bienvenue est persistée comme une vraie
+    /// notification anti-doublon ; lue ou effacée, sa clé durable
+    /// empêche tout retour, redémarrage compris. Base déjà utilisée
+    /// par une version précédente (réglages, jeux, décisions, projets,
+    /// notes ou notifications présents) : Liam a déjà vu ce message,
+    /// on enregistre seulement la clé, sans le réafficher une fois de
+    /// plus à la mise à jour.
+    /// </summary>
+    /// <returns>true si la bienvenue vient d'être insérée.</returns>
+    public bool EnsureWelcomeNotification(string title, string message, string dedupeKey)
     {
+        if (string.IsNullOrWhiteSpace(dedupeKey)) return false;
         Initialize();
         lock (_gate)
         {
             using var c = Open();
-            using var cmd = c.CreateCommand();
-            cmd.CommandText = dedupeKey is null
-                ? "SELECT COALESCE(MAX(id),0) FROM notifications;"
-                : "SELECT COALESCE(MAX(id),0) FROM notifications WHERE dedupe_key=$d;";
-            if (dedupeKey is not null) cmd.Parameters.AddWithValue("$d", dedupeKey);
-            return Convert.ToInt64(cmd.ExecuteScalar() ?? 0L, CultureInfo.InvariantCulture);
+            using var tx = c.BeginTransaction();
+            using (var keyCmd = c.CreateCommand())
+            {
+                keyCmd.Transaction = tx;
+                keyCmd.CommandText =
+                    "INSERT OR IGNORE INTO notification_dedupe_keys(dedupe_key,first_seen_at) " +
+                    "VALUES($d,$c);";
+                keyCmd.Parameters.AddWithValue("$d", dedupeKey);
+                keyCmd.Parameters.AddWithValue("$c", Format(DateTime.UtcNow));
+                if (keyCmd.ExecuteNonQuery() == 0)
+                {
+                    tx.Commit();
+                    return false; // déjà semée, lue ou effacée : jamais de retour
+                }
+            }
+            bool alreadyUsed;
+            using (var check = c.CreateCommand())
+            {
+                check.Transaction = tx;
+                // migration_state est exclue : elle est écrite dès le
+                // premier lancement, même sans aucune donnée à migrer.
+                check.CommandText =
+                    "SELECT EXISTS(SELECT 1 FROM settings) " +
+                    "OR EXISTS(SELECT 1 FROM notifications) " +
+                    "OR EXISTS(SELECT 1 FROM notification_dedupe_keys WHERE dedupe_key <> $d) " +
+                    "OR EXISTS(SELECT 1 FROM games) " +
+                    "OR EXISTS(SELECT 1 FROM game_decisions) " +
+                    "OR EXISTS(SELECT 1 FROM projects) " +
+                    "OR EXISTS(SELECT 1 FROM notes);";
+                check.Parameters.AddWithValue("$d", dedupeKey);
+                alreadyUsed = Convert.ToInt64(check.ExecuteScalar() ?? 0L,
+                    CultureInfo.InvariantCulture) != 0;
+            }
+            if (alreadyUsed)
+            {
+                tx.Commit();
+                return false;
+            }
+            using (var cmd = c.CreateCommand())
+            {
+                cmd.Transaction = tx;
+                cmd.CommandText =
+                    "INSERT OR IGNORE INTO notifications(title,message,created_at,dedupe_key) VALUES($t,$m,$c,$d);";
+                cmd.Parameters.AddWithValue("$t", title ?? string.Empty);
+                cmd.Parameters.AddWithValue("$m", message ?? string.Empty);
+                cmd.Parameters.AddWithValue("$c", Format(DateTime.UtcNow));
+                cmd.Parameters.AddWithValue("$d", dedupeKey);
+                int inserted = cmd.ExecuteNonQuery();
+                tx.Commit();
+                return inserted > 0;
+            }
         }
     }
 
@@ -1258,7 +1336,15 @@ public sealed class LumizDatabase
         }
     }
 
-    public void MarkNotificationRead(long id)
+    /// <summary>
+    /// « Marquer comme lu » (v0.8.1, demande de Liam : la carte doit
+    /// disparaître immédiatement, comme sur WhatsApp, et ne jamais
+    /// revenir). La ligne affichée est supprimée ; la clé anti-doublon
+    /// éventuelle reste dans notification_dedupe_keys, donc la réponse
+    /// est enregistrée durablement et la même question n'est jamais
+    /// reposée, redémarrage et effacement d'historique compris.
+    /// </summary>
+    public void DismissNotification(long id)
     {
         if (id <= 0) return;
         Initialize();
@@ -1266,7 +1352,7 @@ public sealed class LumizDatabase
         {
             using var c = Open();
             using var cmd = c.CreateCommand();
-            cmd.CommandText = "UPDATE notifications SET is_read=1 WHERE id=$id;";
+            cmd.CommandText = "DELETE FROM notifications WHERE id=$id;";
             cmd.Parameters.AddWithValue("$id", id);
             cmd.ExecuteNonQuery();
         }

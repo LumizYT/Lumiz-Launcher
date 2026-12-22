@@ -197,7 +197,7 @@ public class V071Tests : IDisposable
                      // v0.7.4 : l'intervalle passe par WatchIntervalSelector
                      // (boutons d'options), plus par le menu déroulant.
                      "WatchIntervalSelector.Select", "SetWindowsNotificationsEnabled",
-                     "ClearNotifications"
+                     "NotificationCenter.ClearHistory" /* v0.8.1 : base + écran */
                  })
             Assert.Contains(setter, code);
         Assert.Equal(1, CountOccurrences(code, "\"Notifications Windows\","));

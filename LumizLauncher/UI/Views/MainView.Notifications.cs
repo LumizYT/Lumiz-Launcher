@@ -28,6 +28,23 @@ public partial class MainView
         _notificationsVm.Add(notification);
     }
 
+    /// <summary>
+    /// Historique effacé depuis les Paramètres (v0.8.1) : la base est
+    /// déjà vide, on vide aussi la liste affichée et le badge. Le
+    /// Clear du ViewModel ré-efface la base (idempotent) et déclenche
+    /// Changed, qui reconstruit le panneau s'il est ouvert.
+    /// </summary>
+    private void HandleNotificationHistoryCleared()
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(HandleNotificationHistoryCleared);
+            return;
+        }
+
+        _notificationsVm.Clear();
+    }
+
     private void HandleNotificationsChanged()
     {
         UpdateNotificationBadge();

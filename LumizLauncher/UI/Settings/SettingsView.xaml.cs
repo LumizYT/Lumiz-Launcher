@@ -274,7 +274,7 @@ public partial class SettingsView : UserControl
             enabled => BackgroundPreferences.SetWindowsNotificationsEnabled(database, enabled)));
 
         AddSection(panel, "Centre de notifications",
-            "Les notifications des modules apparaissent dans le panneau accessible depuis la cloche de la barre supérieure. Les 100 plus récentes sont conservées dans la base locale.");
+            "Les notifications des modules apparaissent dans le panneau accessible depuis la cloche de la barre supérieure. Lue ou effacée, une notification disparaît et ne revient jamais.");
 
         var clear = new Button
         {
@@ -285,9 +285,11 @@ public partial class SettingsView : UserControl
         };
         clear.Click += (_, _) =>
         {
-            // Efface l'historique affiché ; les clés anti-doublon sont
-            // conservées en base, rien ne sera re-signalé.
-            database.ClearNotifications();
+            // Efface l'historique en base ET à l'écran (v0.8.1 :
+            // avant, les cartes restaient affichées jusqu'au
+            // redémarrage). Les clés anti-doublon sont conservées en
+            // base, rien ne sera re-signalé.
+            NotificationCenter.ClearHistory(database);
             clear.Content = "Historique effacé";
             clear.IsEnabled = false;
         };

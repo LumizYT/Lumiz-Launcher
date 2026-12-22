@@ -5,8 +5,9 @@ namespace LumizLauncher.Core.Models;
 
 /// <summary>
 /// Notification affichée dans la zone notifications en haut de l'app.
-/// Persistée dans lumiz.db (table notifications) quand <see cref="Id"/> &gt; 0 ;
-/// les notifications de session (ex. bienvenue) ont un Id de 0.
+/// Toujours persistée dans lumiz.db (table notifications, bienvenue
+/// comprise depuis la v0.8.1) ; lue ou effacée, elle disparaît de
+/// l'écran et de la base affichée, sans jamais revenir.
 /// </summary>
 public sealed class LauncherNotification : INotifyPropertyChanged
 {
