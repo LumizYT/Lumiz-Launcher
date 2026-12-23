@@ -76,6 +76,8 @@ public class GameLibraryService
             return AddGame(game);
 
         game.Id = existing.Id;
+        // Un ajout manuel le reste, même après réindexation (v0.8.4).
+        game.IsManuallyAdded = game.IsManuallyAdded || existing.IsManuallyAdded;
         game.PlayTime = existing.PlayTime;
         game.LastPlayed = existing.LastPlayed;
         // Une réindexation ne doit jamais effacer une jaquette déjà là.

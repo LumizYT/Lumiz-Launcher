@@ -6,6 +6,16 @@ Lumiz Launcher est une application Windows de bureau développée en C# / WPF av
 
 La version complète est développée sur la branche `lumiz/final-version`. La branche `main` reste inchangée pendant cette phase de construction.
 
+## Ajout manuel et vraie détection élargie (v0.8.4)
+
+Retour réel de Liam le 23/12 à 22 h 47 sur la v0.8.3 (« Sa marche dans l'ensemble ») : des jeux manquaient encore, dont Minecraft et Roblox, et les jeux hors vrais stores. Pas de nom codé en dur : causes racines corrigées et sources élargies, animations/design inchangés, toujours aucune intégration « Programmes et fonctionnalités » :
+
+- **Bouton « Ajouter un jeu… » caché dans Paramètres > Général > Bibliothèque et reconnaissance** : sélecteur exe/raccourci (.lnk/.url résolus) ou dossier (exe réel résolu), nom prérempli modifiable, recherche IGDB de la jaquette/métadonnées, confirmation claire, doublon détecté sans écraser l'entrée existante. Un jeu manuel est marqué en base (schéma v5) et n'est jamais retiré par un scan, un nettoyage ou une réindexation ; seul « Retirer » dans le Gaming Hub peut l'enlever.
+- **Cause Minecraft/Roblox** : « Minecraft Launcher » et « Roblox Player » ne correspondaient pas aux titres IGDB « Minecraft »/« Roblox » (similarité sous le seuil de doute, skip silencieux) ; le suffixe d'accès Launcher/Player est désormais retiré du nom cherché. Minecraft Bedrock (Microsoft Store) vit dans WindowsApps sans entrée Uninstall : les packages Store sont lus dans le registre AppModel (lecture seule) et lancés par shell:AppsFolder, les applications Microsoft intégrées (Photos…) restant écartées. Roblox s'installe dans %LocalAppData%\Roblox\Versions\version-xxx : les installations à versions sont inspectées, Roblox Studio (outil de création) écarté sans question.
+- **Sources élargies** en plus de la v0.8.3 : bibliothèques Riot Games, EA Games/Origin Games, Ubisoft Game Launcher\games, Amazon Games\Library, itch.io (apps), GOG Galaxy\Games, raccourcis protocole (steam://, roblox-player:, minecraft:), et dossiers portables/hors store (Program Files, Program Files (x86), %LocalAppData%, %LocalAppData%\Programs, %AppData% : exe réel + structure de jeu data/assets/engine…, un niveau seulement, aucun scan récursif du disque).
+- **Bibliothèque de boutique établie** (Steam/Epic/GOG/HoYoPlay/Xbox/Riot/EA/Ubisoft/Battle.net/Rockstar/Amazon/itch) : un jeu y est ajouté même si IGDB ne le connaît pas. Microsoft Store et dossiers portables restent tranchés par IGDB + signaux convergents ; Photos/Windhawk/outils toujours skip sans question.
+- Cache IGDB re-versionné une fois (search:v084), limite 4 requêtes/seconde, compteurs par source, réponses durables, anti-purge et jaquettes placeholder intacts. Seul le test réel de Liam tranche : exe non lancé sous Windows côté développement.
+
 ## Faux positifs, jeux manquants et jaquettes (v0.8.3)
 
 Correctif du retour réel de Liam le 23/12 à 21 h 50 sur la v0.8.2 (59 inspectées, 5 ajoutés, 53 ignorées, 1 doute) : Photos (application Windows) et Windhawk (outil de barre des tâches, pris pour le jeu Windhawk 2010) ajoutés comme jeux, miniatures Photos/Genshin Impact noires, jeux manquants dont Petit Planet. Animations/design inchangés, toujours aucune intégration « Programmes et fonctionnalités » :

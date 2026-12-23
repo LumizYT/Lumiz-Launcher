@@ -71,6 +71,13 @@ public class GameEntry
     public string CoverInitial =>
         string.IsNullOrWhiteSpace(Name) ? "?" : Name.Trim()[..1].ToUpperInvariant();
 
+    /// <summary>
+    /// Ajouté manuellement par Liam (v0.8.4, bouton Paramètres) :
+    /// jamais retiré par un scan, un nettoyage ou une réindexation.
+    /// Seul « Retirer » dans le Gaming Hub peut l'enlever. Persisté.
+    /// </summary>
+    public bool IsManuallyAdded { get; set; }
+
     // Statistiques
     public DateTime? LastPlayed { get; set; }
     public TimeSpan PlayTime { get; set; }

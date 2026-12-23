@@ -33,6 +33,8 @@
     <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\ApplicationDiscoveryRules.cs" Link="ApplicationDiscoveryRules.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\GameScanService.cs" Link="GameScanService.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\GameLaunchRules.cs" Link="GameLaunchRules.cs" />
+    <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\ExtendedDiscoveryRules.cs" Link="ExtendedDiscoveryRules.cs" />
+    <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\ManualGameAddService.cs" Link="ManualGameAddService.cs" />
     <Compile Include="..\..\LumizLauncher\Core\Data\LumizSettingKeys.cs" Link="LumizSettingKeys.cs" />
     <Compile Include="..\..\LumizLauncher\Core\Models\LauncherNotification.cs" Link="LauncherNotification.cs" />
     <Compile Include="..\..\LumizLauncher\Core\Services\NotificationCenter.cs" Link="NotificationCenter.cs" />

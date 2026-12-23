@@ -17,10 +17,34 @@ public static class GameLaunchRules
     private static readonly HashSet<string> LaunchableExtensions =
         new(StringComparer.OrdinalIgnoreCase) { ".exe", ".bat", ".cmd", ".lnk" };
 
-    /// <summary>Vrai si le chemin peut être lancé (jamais .ico/.png/.jpg…).</summary>
-    public static bool IsLaunchablePath(string? path) =>
-        !string.IsNullOrWhiteSpace(path) &&
-        LaunchableExtensions.Contains(Path.GetExtension(path.Trim().Trim('"')));
+    /// <summary>
+    /// Vrai si le chemin peut être lancé (jamais .ico/.png/.jpg…) :
+    /// exe/bat/cmd/lnk, application Microsoft Store
+    /// (shell:AppsFolder\&lt;AUMID&gt;) ou protocole de jeu
+    /// (roblox-player:, minecraft:, steam://rungameid/…).
+    /// </summary>
+    public static bool IsLaunchablePath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        string trimmed = path.Trim().Trim('"');
+        if (LaunchableExtensions.Contains(Path.GetExtension(trimmed)))
+            return true;
+        return IsProtocolLaunchPath(trimmed);
+    }
+
+    /// <summary>Lancement sans exe : Store (AppsFolder) ou protocole.</summary>
+    public static bool IsProtocolLaunchPath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        string trimmed = path.Trim().Trim('"');
+        if (trimmed.StartsWith("shell:AppsFolder\\", StringComparison.OrdinalIgnoreCase))
+            return trimmed.Length > "shell:AppsFolder\\".Length;
+        int colon = trimmed.IndexOf(':');
+        if (colon <= 1) return false; // « C: » est un lecteur, pas un protocole
+        string scheme = trimmed[..colon];
+        return scheme.All(ch => char.IsLetterOrDigit(ch) || ch is '+' or '-' or '.') &&
+               !trimmed.Contains(' ');
+    }
 
     /// <summary>
     /// Chemin réellement lancé pour un jeu : le chemin stocké s'il est
@@ -39,6 +63,8 @@ public static class GameLaunchRules
         listExecutables ??= DefaultListExecutables;
 
         string stored = (game.ExecutablePath ?? string.Empty).Trim().Trim('"');
+        if (IsProtocolLaunchPath(stored))
+            return stored; // Store/protocole : aucun fichier à vérifier
         if (IsLaunchablePath(stored) && fileExists(stored))
             return stored;
         if (IsLaunchablePath(stored) && string.IsNullOrWhiteSpace(game.InstallPath))

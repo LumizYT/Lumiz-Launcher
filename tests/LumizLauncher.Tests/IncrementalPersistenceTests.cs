@@ -429,7 +429,7 @@ public sealed class IncrementalPersistenceTests : IDisposable
             connection.Open();
             using var cmd = connection.CreateCommand();
             cmd.CommandText = "PRAGMA user_version;";
-            Assert.Equal(4L, (long)cmd.ExecuteScalar()!);
+            Assert.Equal((long)LumizDatabase.CurrentSchemaVersion, (long)cmd.ExecuteScalar()!);
             cmd.CommandText =
                 "SELECT normalized_path FROM game_decisions " +
                 "WHERE executable_path='C:\\Jeux\\Mystere.exe';";

@@ -5,9 +5,13 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using Microsoft.Win32;
 using LumizLauncher.Core.Data;
 using LumizLauncher.Core.Services;
 using LumizLauncher.Infrastructure.Windows;
+using LumizLauncher.Modules.GamingHub.Models;
+using LumizLauncher.Modules.GamingHub.Services;
+using LumizLauncher.Modules.GamingHub.Services.Metadata;
 
 namespace LumizLauncher.UI.Settings;
 
@@ -317,8 +321,7 @@ public partial class SettingsView : UserControl
                      // les anciennes zones Général et Gaming Hub étaient
                      // quasi identiques).
                 AddBackgroundSettings(panel);
-                AddSection(panel, "Bibliothèque et reconnaissance",
-                    "Bibliothèque locale incrémentale : les jeux enregistrés et tes réponses (oui / non / ignorer / reporter) sont conservés sans réindexation. Les correspondances IGDB certaines sont ajoutées automatiquement, les doutes te sont signalés sans ajout.");
+                AddLibrarySection(panel);
                 AddSection(panel, "Version de l'application",
                     $"Lumiz Launcher · {Assembly.GetExecutingAssembly().GetName().Version}");
                 AddSection(panel, "Données locales", DataDirectory);
@@ -344,6 +347,229 @@ public partial class SettingsView : UserControl
         }
 
         NavigateCategory(new UserControl { Content = panel });
+    }
+
+    /// <summary>
+    /// Bibliothèque et reconnaissance, avec le bouton discret
+    /// « Ajouter un jeu… » demandé par Liam (v0.8.4) : caché ici
+    /// dans les Paramètres, pour les jeux hors vrais stores que la
+    /// détection automatique rate. Sélecteur exe/raccourci ou
+    /// dossier, nom prérempli modifiable, recherche IGDB de la
+    /// jaquette, confirmation, ajout durable jamais retiré par un
+    /// scan. Doublon détecté sans écraser l'entrée existante.
+    /// </summary>
+    private void AddLibrarySection(StackPanel panel)
+    {
+        var stack = new StackPanel();
+        stack.Children.Add(CreateText(
+            "Bibliothèque et reconnaissance", 12,
+            (Brush)FindResource("LumizText"), FontWeights.SemiBold));
+        var description = CreateText(
+            "Bibliothèque locale incrémentale : les jeux enregistrés et " +
+            "tes réponses (oui / non / ignorer / reporter) sont conservés " +
+            "sans réindexation. Les correspondances IGDB certaines sont " +
+            "ajoutées automatiquement, les doutes te sont signalés sans " +
+            "ajout. Un jeu que la détection rate (hors vrais stores) peut " +
+            "être ajouté à la main : il ne sera jamais retiré par un scan.",
+            10, (Brush)FindResource("LumizSecondaryText"), FontWeights.Normal);
+        description.Margin = new Thickness(0, 6, 0, 12);
+        stack.Children.Add(description);
+
+        var status = CreateText(
+            "", 10, (Brush)FindResource("LumizSecondaryText"),
+            FontWeights.Normal);
+        status.Margin = new Thickness(0, 8, 0, 0);
+
+        var buttons = new WrapPanel();
+        var addFile = new Button
+        {
+            Content = "Ajouter un jeu…",
+            Style = (Style)FindResource("LumizButtonStyle"),
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        addFile.Click += async (_, _) =>
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = "Choisir l'exécutable ou le raccourci du jeu",
+                Filter = "Jeu (*.exe;*.lnk;*.url;*.bat;*.cmd)|*.exe;*.lnk;*.url;*.bat;*.cmd" +
+                         "|Tous les fichiers (*.*)|*.*",
+                CheckFileExists = true
+            };
+            if (dialog.ShowDialog(Window.GetWindow(this)) == true)
+                await AddManualGameAsync(dialog.FileName, status);
+        };
+        buttons.Children.Add(addFile);
+
+        var addFolder = new Button
+        {
+            Content = "Ajouter depuis un dossier…",
+            Style = (Style)FindResource("LumizButtonStyle")
+        };
+        addFolder.Click += async (_, _) =>
+        {
+            var dialog = new OpenFolderDialog
+            {
+                Title = "Choisir le dossier du jeu"
+            };
+            if (dialog.ShowDialog(Window.GetWindow(this)) == true)
+                await AddManualGameAsync(dialog.FolderName, status);
+        };
+        buttons.Children.Add(addFolder);
+        stack.Children.Add(buttons);
+        stack.Children.Add(status);
+        panel.Children.Add(CreateCard(stack));
+    }
+
+    private async Task AddManualGameAsync(string chosenPath, TextBlock status)
+    {
+        string suggested = ManualGameAddService.SuggestName(chosenPath);
+        string? name = PromptGameName(suggested, chosenPath);
+        if (name is null)
+            return; // annulé : rien n'est ajouté
+
+        var candidate = ManualGameAddService.BuildCandidate(
+            chosenPath, name,
+            resolveShortcut: ResolveManualShortcut);
+        if (candidate is null)
+        {
+            MessageBox.Show(
+                Window.GetWindow(this),
+                "Aucun exécutable de jeu réel trouvé à cet endroit.\n\n" +
+                chosenPath,
+                "Ajouter un jeu", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        status.Text = $"Recherche IGDB pour « {candidate.Name} »…";
+        GameEntry enriched = candidate;
+        try
+        {
+            enriched = await GameMetadataServices.CreateRecognitionService()
+                .EnrichManualCandidateAsync(candidate);
+        }
+        catch (Exception)
+        {
+            // IGDB injoignable ou clés absentes : l'ajout manuel reste
+            // possible, jaquette placeholder propre dans le Gaming Hub.
+            enriched = candidate;
+        }
+
+        string coverLine = enriched.HasCover
+            ? "Jaquette IGDB trouvée."
+            : "Aucune jaquette IGDB : placeholder propre dans le Gaming Hub.";
+        var answer = MessageBox.Show(
+            Window.GetWindow(this),
+            $"Ajouter « {enriched.Name} » à ta bibliothèque ?\n\n" +
+            $"Lancement : {enriched.ExecutablePath}\n{coverLine}\n\n" +
+            "Il ne sera jamais retiré par un scan automatique.",
+            "Ajouter un jeu", MessageBoxButton.YesNo, MessageBoxImage.Question,
+            MessageBoxResult.Yes);
+        if (answer != MessageBoxResult.Yes)
+        {
+            status.Text = "Ajout annulé.";
+            return;
+        }
+
+        var library = new GameLibraryService(LumizDatabase.Shared);
+        library.Load();
+        var outcome = ManualGameAddService.AddConfirmed(library, enriched);
+        status.Text = outcome switch
+        {
+            ManualAddOutcome.Added =>
+                $"« {enriched.Name} » ajouté à ta bibliothèque (Gaming Hub).",
+            ManualAddOutcome.AlreadyInLibrary =>
+                $"« {enriched.Name} » était déjà dans ta bibliothèque : " +
+                "doublon évité, entrée existante protégée.",
+            _ => "Ajout impossible : chemin non lançable."
+        };
+    }
+
+    /// <summary>Nom prérempli, modifiable, avant confirmation.</summary>
+    private string? PromptGameName(string suggested, string chosenPath)
+    {
+        var box = new TextBox
+        {
+            Text = suggested,
+            Margin = new Thickness(0, 8, 0, 12),
+            FontSize = 13
+        };
+        var stack = new StackPanel { Margin = new Thickness(18) };
+        stack.Children.Add(CreateText(
+            "Nom du jeu", 13, (Brush)FindResource("LumizText"),
+            FontWeights.SemiBold));
+        stack.Children.Add(CreateText(
+            chosenPath, 10, (Brush)FindResource("LumizSecondaryText"),
+            FontWeights.Normal));
+        stack.Children.Add(box);
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        var window = new Window
+        {
+            Title = "Ajouter un jeu",
+            Owner = Window.GetWindow(this),
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            ResizeMode = ResizeMode.NoResize,
+            Background = (Brush)FindResource("LumizCard"),
+            Content = stack
+        };
+        var ok = new Button
+        {
+            Content = "Continuer",
+            Style = (Style)FindResource("LumizPrimaryButtonStyle"),
+            Margin = new Thickness(0, 0, 8, 0),
+            IsDefault = true
+        };
+        ok.Click += (_, _) => { window.DialogResult = true; window.Close(); };
+        var cancel = new Button
+        {
+            Content = "Annuler",
+            Style = (Style)FindResource("LumizButtonStyle"),
+            IsCancel = true
+        };
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
+        stack.Children.Add(buttons);
+        box.SelectAll();
+        box.Focus();
+        return window.ShowDialog() == true && !string.IsNullOrWhiteSpace(box.Text)
+            ? box.Text.Trim()
+            : null;
+    }
+
+    /// <summary>Cible d'un raccourci .lnk (COM) ou .url choisi à la main.</summary>
+    private static string? ResolveManualShortcut(string shortcutPath)
+    {
+        try
+        {
+            if (shortcutPath.EndsWith(".url", StringComparison.OrdinalIgnoreCase))
+            {
+                var parsed = GameLibraryDiscoveryRules.ParseUrlShortcut(
+                    ManualGameAddService.SuggestName(shortcutPath),
+                    File.ReadAllText(shortcutPath));
+                return parsed?.TargetPath;
+            }
+            var shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType is null) return null;
+            object? shell = Activator.CreateInstance(shellType);
+            if (shell is null) return null;
+            object? shortcut = shellType.InvokeMember(
+                "CreateShortcut",
+                System.Reflection.BindingFlags.InvokeMethod,
+                null, shell, new object[] { shortcutPath });
+            return shortcut?.GetType().InvokeMember(
+                "TargetPath",
+                System.Reflection.BindingFlags.GetProperty,
+                null, shortcut, null) as string;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     /// <summary>

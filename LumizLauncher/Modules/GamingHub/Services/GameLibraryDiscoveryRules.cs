@@ -213,8 +213,13 @@ public static class GameLibraryDiscoveryRules
         foreach (var shortcut in shortcuts)
         {
             string target = (shortcut.TargetPath ?? string.Empty).Trim().Trim('"');
-            if (!target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
-                !fileExists(target))
+            // Cible exe réelle, ou protocole de jeu (steam://rungameid/…,
+            // roblox-player:, minecraft:, shell:AppsFolder\…) : aucun
+            // fichier à vérifier pour un protocole.
+            bool protocol = GameLaunchRules.IsProtocolLaunchPath(target);
+            if (!protocol &&
+                (!target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
+                 !fileExists(target)))
                 continue;
             string name = (shortcut.Name ?? string.Empty).Trim();
             if (name.Length == 0)
@@ -228,7 +233,7 @@ public static class GameLibraryDiscoveryRules
             {
                 Name = name,
                 ExecutablePath = target,
-                InstallPath = WinDirectoryName(target),
+                InstallPath = protocol ? string.Empty : WinDirectoryName(target),
                 ExecutableName = WinFileName(target),
                 IsInstalled = true,
                 DiscoverySource = "Raccourci"

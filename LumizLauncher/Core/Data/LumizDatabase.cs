@@ -17,7 +17,7 @@ namespace LumizLauncher.Core.Data;
 /// </summary>
 public sealed class LumizDatabase
 {
-    public const int CurrentSchemaVersion = 4;
+    public const int CurrentSchemaVersion = 5;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -88,6 +88,7 @@ public sealed class LumizDatabase
             if (version < 2) CreateSchemaV2(connection, tx);
             if (version < 3) CreateSchemaV3(connection, tx);
             if (version < 4) CreateSchemaV4(connection, tx);
+            if (version < 5) CreateSchemaV5(connection, tx);
             using (var cmd = connection.CreateCommand())
             {
                 cmd.Transaction = tx;
@@ -249,6 +250,35 @@ public sealed class LumizDatabase
             cmd.Parameters.AddWithValue("$now", now);
             cmd.ExecuteNonQuery();
         }
+    }
+
+    private static void CreateSchemaV5(SqliteConnection c, SqliteTransaction tx)
+    {
+        // v0.8.4 — ajout manuel : un jeu ajouté par Liam depuis les
+        // Paramètres est marqué et n'est jamais retiré par un scan ou
+        // un nettoyage. Colonne ajoutée sans perte pour les bases v4.
+        bool hasColumn = false;
+        using (var check = c.CreateCommand())
+        {
+            check.Transaction = tx;
+            // Base partielle ancienne sans table games : rien à migrer,
+            // le schéma v1 la crée sur une base neuve.
+            check.CommandText =
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='games';";
+            if (Convert.ToInt64(check.ExecuteScalar() ?? 0L,
+                    CultureInfo.InvariantCulture) == 0)
+                return;
+            check.CommandText = "PRAGMA table_info(games);";
+            using var reader = check.ExecuteReader();
+            while (reader.Read())
+                if (reader.GetString(1) == "is_manually_added") hasColumn = true;
+        }
+        if (hasColumn) return;
+        using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText =
+            "ALTER TABLE games ADD COLUMN is_manually_added INTEGER NOT NULL DEFAULT 0;";
+        cmd.ExecuteNonQuery();
     }
 
     /// <summary>
@@ -737,10 +767,10 @@ public sealed class LumizDatabase
               installed_publisher,installed_display_version,description,developer,publisher,genres,
               release_date,release_year,community_rating,community_rating_count,max_players,release_type,
               esrb,video_url,website_url,cover_image_path,cover_image_url,platform,platform_game_id,
-              verification_source,metadata_last_updated,last_played,play_time_ticks,sort_order)
+              verification_source,metadata_last_updated,last_played,play_time_ticks,sort_order,is_manually_added)
             VALUES($id,$name,$exe,$install,$exename,$installed,$ipub,$iver,$desc,$dev,$pub,$genres,
               $rdate,$ryear,$rating,$rcount,$players,$rtype,$esrb,$video,$web,$coverp,$coveru,$platform,
-              $pgid,$vsrc,$meta,$last,$play,$order);
+              $pgid,$vsrc,$meta,$last,$play,$order,$manual);
             """;
         if (string.IsNullOrWhiteSpace(g.Id)) g.Id = Guid.NewGuid().ToString();
         void P(string n, object? v) => cmd.Parameters.AddWithValue(n, v ?? DBNull.Value);
@@ -758,6 +788,7 @@ public sealed class LumizDatabase
         P("$platform", g.Platform); P("$pgid", g.PlatformGameId);
         P("$vsrc", g.VerificationSource); P("$meta", Format(g.MetadataLastUpdated));
         P("$last", Format(g.LastPlayed)); P("$play", g.PlayTime.Ticks); P("$order", order);
+        P("$manual", g.IsManuallyAdded ? 1 : 0);
         cmd.ExecuteNonQuery();
     }
 
@@ -787,7 +818,9 @@ public sealed class LumizDatabase
             VerificationSource = S("verification_source"),
             MetadataLastUpdated = Parse(S("metadata_last_updated")),
             LastPlayed = Parse(S("last_played")),
-            PlayTime = TimeSpan.FromTicks(Convert.ToInt64(r["play_time_ticks"], CultureInfo.InvariantCulture))
+            PlayTime = TimeSpan.FromTicks(Convert.ToInt64(r["play_time_ticks"], CultureInfo.InvariantCulture)),
+            IsManuallyAdded = r["is_manually_added"] is not DBNull &&
+                Convert.ToInt64(r["is_manually_added"], CultureInfo.InvariantCulture) != 0
         };
     }
 

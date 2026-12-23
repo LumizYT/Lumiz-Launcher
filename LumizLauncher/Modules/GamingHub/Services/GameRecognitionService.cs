@@ -73,6 +73,55 @@ public class GameRecognitionService : IGameRecognizer
         return repaired;
     }
 
+    /// <summary>
+    /// Enrichissement d'un ajout manuel (v0.8.4) : cherche le nom
+    /// dans IGDB et fusionne jaquette/métadonnées dans le candidat
+    /// de Liam, sans jamais changer son chemin lançable ni son nom
+    /// choisi. Aucun résultat ou IGDB injoignable : candidat inchangé,
+    /// l'ajout manuel reste possible (placeholder propre).
+    /// </summary>
+    public async Task<GameEntry> EnrichManualCandidateAsync(
+        GameEntry candidate,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+        if (!_igdb.IsConfigured)
+            return candidate;
+        IReadOnlyList<GameEntry> candidates;
+        try
+        {
+            candidates = await _igdb
+                .SearchGamesAsync(CleanSearchName(candidate.Name), cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (HttpRequestException)
+        {
+            return candidate;
+        }
+        var best = candidates
+            .Where(c => !string.IsNullOrWhiteSpace(c.Name))
+            .OrderByDescending(c => NameSimilarity(
+                CleanSearchName(candidate.Name), c.Name))
+            .FirstOrDefault();
+        if (best is null ||
+            NameSimilarity(CleanSearchName(candidate.Name), best.Name) <
+                DoubtSimilarityThreshold)
+            return candidate;
+
+        string chosenName = candidate.Name;
+        var merged = MergeApplicationData(best, candidate);
+        merged.Name = chosenName;
+        merged.IsManuallyAdded = true;
+        if (_covers is not null)
+        {
+            string? coverPath = await _covers
+                .EnsureCoverAsync(merged, cancellationToken)
+                .ConfigureAwait(false);
+            if (coverPath is not null) merged.CoverImagePath = coverPath;
+        }
+        return merged;
+    }
+
     /// <summary>Similarité minimale pour qu'un doute soit réel (en dessous : IGDB n'a rien trouvé, skip).</summary>
     internal const double DoubtSimilarityThreshold = 0.70;
 
@@ -155,17 +204,37 @@ public class GameRecognitionService : IGameRecognizer
                 .ToList();
 
             var best = ranked.FirstOrDefault();
-            // IGDB ne trouve rien de ressemblant : skip silencieux.
-            // C'est le cas des outils (7-Zip, Android Studio, 3uTools…) :
-            // aucune question ne doit être posée pour eux.
+            // IGDB ne trouve rien de ressemblant : skip silencieux,
+            // sauf bibliothèque de boutique établie (Steam/Epic/GOG/
+            // Riot/EA/Ubisoft/Battle.net/Rockstar/Amazon/itch/HoYoPlay/
+            // Xbox) : y être installé suffit, le jeu peut être absent
+            // du catalogue IGDB. Microsoft Store et dossiers exclus.
             if (best is null || best.NameSimilarity < DoubtSimilarityThreshold)
             {
-                results.Add((application, new GameRecognitionResult
+                if (NonGameSignalRules.IsEstablishedStoreSource(
+                        application.DiscoverySource))
                 {
-                    Decision = GameRecognitionDecision.NotGame,
-                    Confidence = 0.9,
-                    Reason = "Aucun jeu correspondant dans IGDB : ignoré sans question."
-                }));
+                    var storeGame = MergeApplicationData(
+                        new GameEntry { Name = application.Name }, application);
+                    storeGame.Platform = application.DiscoverySource;
+                    results.Add((application, new GameRecognitionResult
+                    {
+                        Decision = GameRecognitionDecision.Game,
+                        Confidence = 0.96,
+                        Reason = $"Bibliothèque {application.DiscoverySource} établie : " +
+                                 "ajouté même sans correspondance IGDB.",
+                        MatchedGame = storeGame
+                    }));
+                }
+                else
+                {
+                    results.Add((application, new GameRecognitionResult
+                    {
+                        Decision = GameRecognitionDecision.NotGame,
+                        Confidence = 0.9,
+                        Reason = "Aucun jeu correspondant dans IGDB : ignoré sans question."
+                    }));
+                }
                 continue;
             }
 
@@ -194,8 +263,12 @@ public class GameRecognitionService : IGameRecognizer
             bool distinctiveName = IsDistinctiveName(searchName);
             bool convergingSignal = publisherCompatible || trustedSource ||
                 gameFolder || (pcPlatform && distinctiveName);
+            // Éditeur contradictoire : jamais certain depuis le
+            // registre seul, mais une bibliothèque de boutique/Store
+            // établie tranche (éditeur Store « Microsoft Studios »
+            // vs développeur IGDB « Mojang » pour Minecraft Bedrock).
             bool confirmed = best.IsExactMatch &&
-                !publisherContradictory && convergingSignal;
+                (!publisherContradictory || trustedSource) && convergingSignal;
 
             // Homonyme IGDB sans version PC connue (jeu navigateur/mobile
             // du même nom qu'un outil Windows) et aucun signal contraire :
@@ -282,6 +355,11 @@ public class GameRecognitionService : IGameRecognizer
             @"\s+v?\d+(\.\d+){1,3}\s*$",
             string.Empty,
             System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        // « Minecraft Launcher » / « Roblox Player » : le suffixe
+        // d'accès n'est pas le titre IGDB (« Minecraft », « Roblox »).
+        // Sans lui, la similarité restait sous le seuil de doute et
+        // ces jeux étaient skippés silencieusement (bug du 23/12).
+        cleaned = ExtendedDiscoveryRules.CleanCandidateName(cleaned);
         return string.IsNullOrWhiteSpace(cleaned) ? name.Trim() : cleaned.Trim();
     }
 
@@ -295,6 +373,12 @@ public class GameRecognitionService : IGameRecognizer
         if (path.Contains("\\gog games\\") || path.Contains("\\gog galaxy\\")) return "GOG";
         if (path.Contains("\\hoyoplay\\")) return "HoYoPlay";
         if (path.Contains("\\xboxgames\\")) return "Xbox";
+        if (path.Contains("\\riot games\\")) return "Riot";
+        if (path.Contains("\\ea games\\") || path.Contains("\\origin games\\")) return "EA";
+        if (path.Contains("\\ubisoft game launcher\\games\\")) return "Ubisoft";
+        if (path.Contains("\\amazon games\\")) return "Amazon Games";
+        if (path.Contains("\\itch\\apps\\")) return "itch.io";
+        if (path.Contains("\\windowsapps\\")) return "Microsoft Store";
         return null;
     }
 
@@ -326,6 +410,7 @@ public class GameRecognitionService : IGameRecognizer
         metadata.InstalledPublisher = application.InstalledPublisher;
         metadata.InstalledDisplayVersion = application.InstalledDisplayVersion;
         metadata.DiscoverySource = application.DiscoverySource;
+        metadata.IsManuallyAdded = application.IsManuallyAdded;
         if (!string.IsNullOrWhiteSpace(application.PlatformGameId))
             metadata.PlatformGameId = application.PlatformGameId;
         return metadata;

@@ -37,6 +37,8 @@ public class ApplicationDiscoveryService : IGameDiscovery
             applications.AddRange(DiscoverEpic(cancellationToken));
             applications.AddRange(DiscoverGog(cancellationToken));
             applications.AddRange(DiscoverKnownGameFolders(cancellationToken));
+            applications.AddRange(DiscoverStorePackages(cancellationToken));
+            applications.AddRange(DiscoverPortableFolders(cancellationToken));
             applications.AddRange(DiscoverShortcuts(cancellationToken));
             return GameLibraryDiscoveryRules.MergeSources(applications);
         }, cancellationToken);
@@ -263,7 +265,23 @@ public class ApplicationDiscoveryService : IGameDiscovery
             roots.Add((Path.Combine(root, "GOG Games"), "GOG"));
             roots.Add((Path.Combine(root, "Games"), "Dossier jeux"));
             roots.Add((Path.Combine(root, "Jeux"), "Dossier jeux"));
+            // Bibliothèques des autres lanceurs (v0.8.4).
+            roots.Add((Path.Combine(root, "Riot Games"), "Riot"));
+            roots.Add((Path.Combine(root, "Program Files", "Riot Games"), "Riot"));
+            roots.Add((Path.Combine(root, "EA Games"), "EA"));
+            roots.Add((Path.Combine(root, "Program Files", "EA Games"), "EA"));
+            roots.Add((Path.Combine(root, "Origin Games"), "EA"));
+            roots.Add((Path.Combine(root, "Program Files (x86)", "Ubisoft",
+                "Ubisoft Game Launcher", "games"), "Ubisoft"));
+            roots.Add((Path.Combine(root, "Amazon Games", "Library"), "Amazon Games"));
+            roots.Add((Path.Combine(root, "Program Files", "Epic Games"), "Epic Games"));
+            roots.Add((Path.Combine(root, "Program Files", "GOG Galaxy", "Games"), "GOG"));
         }
+
+        // itch.io : %AppData%\itch\apps\<jeu>
+        roots.Add((Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "itch", "apps"), "itch.io"));
 
         foreach (var (folder, source) in roots)
         {
@@ -276,6 +294,131 @@ public class ApplicationDiscoveryService : IGameDiscovery
                     folder, source, subFolders, ListGameExecutables));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        return games;
+    }
+
+    // ---------- Microsoft Store / UWP (v0.8.4) ----------
+
+    /// <summary>
+    /// Packages Store de l'utilisateur via le registre AppModel
+    /// (lecture seule) : Minecraft Bedrock et Roblox Store n'ont pas
+    /// d'entrée Uninstall exploitable et vivent dans WindowsApps.
+    /// Lancement par shell:AppsFolder, aucun exe inventé.
+    /// </summary>
+    private static List<GameEntry> DiscoverStorePackages(
+        CancellationToken cancellationToken)
+    {
+        var packages = new List<StorePackageEntry>();
+        const string repositoryPath =
+            @"Software\Classes\Local Settings\Software\Microsoft\Windows" +
+            @"\CurrentVersion\AppModel\Repository\Packages";
+        try
+        {
+            using var repository = Registry.CurrentUser.OpenSubKey(repositoryPath);
+            if (repository is null)
+                return new List<GameEntry>();
+            foreach (string fullName in repository.GetSubKeyNames())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                using var packageKey = repository.OpenSubKey(fullName);
+                if (packageKey is null) continue;
+                string? displayName = packageKey.GetValue("DisplayName") as string;
+                // DisplayName peut être une ressource ms-resource: :
+                // repli sur le nom de package nettoyé.
+                if (string.IsNullOrWhiteSpace(displayName) ||
+                    displayName.StartsWith("ms-resource:",
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    string family = ExtendedDiscoveryRules
+                        .PackageFamilyNameFromFullName(fullName);
+                    displayName = family.Split('_')[0].Split('.').LastOrDefault();
+                }
+                packages.Add(new StorePackageEntry(
+                    DisplayName: displayName,
+                    PackageFamilyName: ExtendedDiscoveryRules
+                        .PackageFamilyNameFromFullName(fullName),
+                    InstallLocation: packageKey.GetValue("PackageRootFolder") as string,
+                    Publisher: packageKey.GetValue("PublisherDisplayName") as string,
+                    IsFramework: packageKey.GetValue("IsFramework") is int fw && fw == 1,
+                    IsResourcePackage: packageKey.GetValue("IsResourcePackage") is int rp && rp == 1));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                   or System.Security.SecurityException) { }
+        return ExtendedDiscoveryRules.BuildStoreGames(packages);
+    }
+
+    // ---------- Dossiers portables / hors store (v0.8.4) ----------
+
+    /// <summary>
+    /// Jeux hors vrais stores : sous-dossiers de Program Files,
+    /// Program Files (x86), %LocalAppData%, %LocalAppData%\Programs
+    /// et %AppData% avec exe réel + structure de jeu, plus les
+    /// installations à versions (Roblox\Versions\version-xxx).
+    /// Lecture seule, un niveau seulement : aucun scan récursif du
+    /// disque, IGDB tranche ensuite sur chaque candidat.
+    /// </summary>
+    private static List<GameEntry> DiscoverPortableFolders(
+        CancellationToken cancellationToken)
+    {
+        var games = new List<GameEntry>();
+        var roots = new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Programs"),
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
+        };
+        foreach (string root in roots.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
+                continue;
+            List<string> folders;
+            try
+            {
+                folders = Directory.EnumerateDirectories(root).Take(400).ToList();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+            foreach (string folder in folders)
+            {
+                try
+                {
+                    // Installation à versions : Versions\version-xxx\*.exe
+                    string versions = Path.Combine(folder, "Versions");
+                    if (Directory.Exists(versions))
+                    {
+                        var versionExes = Directory
+                            .EnumerateDirectories(versions)
+                            .SelectMany(ListTopExecutables)
+                            .ToList();
+                        var versioned = ExtendedDiscoveryRules
+                            .BuildVersionedInstallGame(folder, versionExes);
+                        if (versioned is not null)
+                        {
+                            games.Add(versioned);
+                            continue;
+                        }
+                    }
+                    var subNames = Directory.EnumerateDirectories(folder)
+                        .Select(Path.GetFileName)
+                        .Where(n => n is not null)
+                        .Cast<string>()
+                        .ToList();
+                    var portable = ExtendedDiscoveryRules.BuildPortableFolderGame(
+                        folder, ListGameExecutables(folder), subNames);
+                    if (portable is not null)
+                        games.Add(portable);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
         }
         return games;
     }

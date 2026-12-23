@@ -71,10 +71,10 @@ public sealed class IgdbApiService
         string name, CancellationToken cancellationToken = default)
     {
         EnsureConfigured();
-        // Clé re-versionnée en v0.8.3 : le cache négatif v0.8.2 est
+        // Clé re-versionnée en v0.8.4 : le cache négatif v0.8.3 est
         // invalidé une fois, les nouvelles sources et les noms corrigés
         // sont re-cherchés ; ensuite positif et négatif restent en cache.
-        string key = "search:v083:" + NormalizeKey(name);
+        string key = "search:v084:" + NormalizeKey(name);
         string? cached = _cache.Get("igdb", key);
         if (cached is not null) return ParseGames(cached);
 

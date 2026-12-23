@@ -177,7 +177,9 @@ public partial class GamingHubView : UserControl
         // comme chemin de lancement). Un chemin icône hérité est
         // réparé et persisté au passage.
         string launchPath = GameLaunchRules.ResolveLaunchPath(game);
-        if (!GameLaunchRules.IsLaunchablePath(launchPath) || !File.Exists(launchPath))
+        bool protocolLaunch = GameLaunchRules.IsProtocolLaunchPath(launchPath);
+        if (!GameLaunchRules.IsLaunchablePath(launchPath) ||
+            (!protocolLaunch && !File.Exists(launchPath)))
         {
             MessageBox.Show(
                 $"L'exécutable de « {game.Name} » est introuvable.\n\nChemin enregistré : {game.ExecutablePath}",
@@ -199,13 +201,23 @@ public partial class GamingHubView : UserControl
 
         try
         {
-            var process = Process.Start(new ProcessStartInfo(launchPath)
-            {
-                UseShellExecute = true,
-                WorkingDirectory = !string.IsNullOrWhiteSpace(game.InstallPath) && Directory.Exists(game.InstallPath)
-                    ? game.InstallPath
-                    : Path.GetDirectoryName(launchPath) ?? Environment.CurrentDirectory
-            });
+            // Application Store : explorer.exe ouvre shell:AppsFolder\AUMID.
+            // Protocole (roblox-player:, minecraft:…) : le shell Windows
+            // le transmet à l'application enregistrée.
+            var startInfo = launchPath.StartsWith(
+                    "shell:AppsFolder\\", StringComparison.OrdinalIgnoreCase)
+                ? new ProcessStartInfo("explorer.exe", launchPath)
+                    { UseShellExecute = true }
+                : new ProcessStartInfo(launchPath)
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = !string.IsNullOrWhiteSpace(game.InstallPath) && Directory.Exists(game.InstallPath)
+                        ? game.InstallPath
+                        : protocolLaunch
+                            ? Environment.CurrentDirectory
+                            : Path.GetDirectoryName(launchPath) ?? Environment.CurrentDirectory
+                };
+            var process = Process.Start(startInfo);
 
             game.LastPlayed = DateTime.Now;
             _libraryService.UpdateGame(game);

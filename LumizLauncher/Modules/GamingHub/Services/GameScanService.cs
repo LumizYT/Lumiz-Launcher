@@ -52,6 +52,8 @@ public static class GameScanService
         int removed = 0;
         foreach (var game in library.Data.Games.ToList())
         {
+            if (game.IsManuallyAdded)
+                continue; // choix explicite de Liam : jamais retiré
             if (!PlatformLauncherRules.IsPlatformLauncher(game))
                 continue;
             if (library.RemoveGame(game.Id))
@@ -77,6 +79,8 @@ public static class GameScanService
         int removed = 0;
         foreach (var game in library.Data.Games.ToList())
         {
+            if (game.IsManuallyAdded)
+                continue; // ajouté manuellement par Liam : intouchable
             if (game.LastPlayed is not null || game.PlayTime > TimeSpan.Zero)
                 continue; // joué/confirmé par Liam : intouchable
             if (!NonGameSignalRules.IsEstablishedNonGame(game))

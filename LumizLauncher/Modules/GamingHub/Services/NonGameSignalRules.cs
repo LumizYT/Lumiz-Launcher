@@ -39,7 +39,7 @@ public static class NonGameSignalRules
     /// Windhawk (2010, Armor Games) que le nom seul avait fait ajouter.
     /// </summary>
     private static readonly HashSet<string> EstablishedToolExecutables =
-        new(StringComparer.OrdinalIgnoreCase) { "windhawk.exe" };
+        new(StringComparer.OrdinalIgnoreCase) { "windhawk.exe", "robloxstudiobeta.exe" };
 
     /// <summary>Vrai si les signaux d'installation établissent « pas un jeu ».</summary>
     public static bool IsEstablishedNonGame(
@@ -49,11 +49,18 @@ public static class NonGameSignalRules
         string path = ((installPath ?? string.Empty) + " " +
                        (executablePath ?? string.Empty))
             .Replace('/', '\\').ToLowerInvariant();
-        // Applications système Windows : jamais des jeux installés par Liam.
-        if (path.Contains("\\windowsapps\\") ||
-            path.Contains("\\systemapps\\") ||
+        // Applications système Windows : jamais des jeux installés par
+        // Liam. Exception v0.8.4 : un jeu Microsoft Store vit aussi
+        // dans WindowsApps (Minecraft Bedrock) — le chemin seul ne le
+        // condamne plus si le nom n'est pas celui d'une application
+        // Microsoft intégrée ; IGDB + source Store trancheront.
+        string normalizedEarly = GameRecognitionService.NormalizeName(name ?? string.Empty);
+        if (path.Contains("\\systemapps\\") ||
             path.Contains("\\windows\\system32\\") ||
             path.Contains("\\windows\\syswow64\\"))
+            return true;
+        if (path.Contains("\\windowsapps\\") &&
+            MicrosoftInboxNames.Contains(normalizedEarly))
             return true;
 
         string exe = string.IsNullOrWhiteSpace(executablePath)
@@ -63,9 +70,14 @@ public static class NonGameSignalRules
         if (EstablishedToolExecutables.Contains(exe))
             return true;
 
+        // Roblox Studio est un outil de création, pas le jeu Roblox :
+        // jamais ajouté automatiquement (ajout manuel toujours possible).
+        if (normalizedEarly is "roblox studio")
+            return true;
+
         // Application Microsoft intégrée au nom générique (Photos…) :
         // le nom identique d'un jeu IGDB homonyme ne doit rien déclencher.
-        string normalized = GameRecognitionService.NormalizeName(name ?? string.Empty);
+        string normalized = normalizedEarly;
         string publisher = GameRecognitionService.NormalizeName(installedPublisher ?? string.Empty);
         if (MicrosoftInboxNames.Contains(normalized) &&
             (publisher.Contains("microsoft") || path.Contains("\\microsoft")))
@@ -86,7 +98,21 @@ public static class NonGameSignalRules
     /// </summary>
     public static bool IsTrustedGameSource(string? discoverySource) =>
         discoverySource is "Steam" or "Epic Games" or "GOG" or "Xbox" or
-            "HoYoPlay" or "Dossier jeux";
+            "HoYoPlay" or "Dossier jeux" or "Microsoft Store" or "Riot" or
+            "EA" or "Ubisoft" or "Battle.net" or "Rockstar" or
+            "Amazon Games" or "itch.io" or "Dossier portable";
+
+    /// <summary>
+    /// Bibliothèque de boutique établie (v0.8.4) : y être installé
+    /// suffit, même si IGDB ne connaît pas le jeu (jeu retiré,
+    /// régional, hors catalogue). Microsoft Store exclu : il contient
+    /// surtout des applications, IGDB doit y trancher. Les dossiers
+    /// jeux/portables exclus aussi : structure seule insuffisante.
+    /// </summary>
+    public static bool IsEstablishedStoreSource(string? discoverySource) =>
+        discoverySource is "Steam" or "Epic Games" or "GOG" or "Xbox" or
+            "HoYoPlay" or "Riot" or "EA" or "Ubisoft" or "Battle.net" or
+            "Rockstar" or "Amazon Games" or "itch.io";
 
     /// <summary>
     /// Dossier d'installation typique d'un jeu (bibliothèque boutique ou
@@ -104,6 +130,15 @@ public static class NonGameSignalRules
                path.Contains("\\xboxgames\\") ||
                path.Contains("\\hoyoplay\\") ||
                path.Contains("\\games\\") ||
-               path.Contains("\\jeux\\");
+               path.Contains("\\jeux\\") ||
+               path.Contains("\\riot games\\") ||
+               path.Contains("\\ea games\\") ||
+               path.Contains("\\origin games\\") ||
+               path.Contains("\\ubisoft game launcher\\games\\") ||
+               path.Contains("\\amazon games\\") ||
+               path.Contains("\\itch\\apps\\") ||
+               path.Contains("\\windowsapps\\") ||
+               path.Contains("\\roblox\\versions\\") ||
+               path.Contains("\\minecraft");
     }
 }
