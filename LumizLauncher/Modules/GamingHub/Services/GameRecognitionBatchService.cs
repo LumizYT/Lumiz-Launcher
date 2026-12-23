@@ -24,7 +24,8 @@ public class GameRecognitionBatchService
 
         var results = await _recognitionService.RecognizeApplicationsAsync(
             applications,
-            cancellationToken);
+            cancellationToken,
+            progress);
 
         cancellationToken.ThrowIfCancellationRequested();
 

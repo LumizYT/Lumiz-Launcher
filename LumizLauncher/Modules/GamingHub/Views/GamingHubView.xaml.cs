@@ -172,24 +172,39 @@ public partial class GamingHubView : UserControl
         if (sender is not Button { Tag: GameEntry game })
             return;
 
-        if (string.IsNullOrWhiteSpace(game.ExecutablePath) || !File.Exists(game.ExecutablePath))
+        // « Lancer » exécute toujours l'exe réel du jeu, jamais une
+        // icône/image (bug Stumble Guys v0.8.1 : DisplayIcon stocké
+        // comme chemin de lancement). Un chemin icône hérité est
+        // réparé et persisté au passage.
+        string launchPath = GameLaunchRules.ResolveLaunchPath(game);
+        if (!GameLaunchRules.IsLaunchablePath(launchPath) || !File.Exists(launchPath))
         {
             MessageBox.Show(
-                $"Le fichier de lancement de « {game.Name} » est introuvable.\n\nChemin enregistré : {game.ExecutablePath}",
+                $"L'exécutable de « {game.Name} » est introuvable.\n\nChemin enregistré : {game.ExecutablePath}",
                 "Lumiz Gaming Hub",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
             return;
         }
+        if (!string.Equals(launchPath, game.ExecutablePath,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            string oldPath = game.ExecutablePath;
+            game.ExecutablePath = launchPath;
+            game.ExecutableName = Path.GetFileName(launchPath);
+            _libraryService.AddOrUpdateGame(game);
+            if (!string.IsNullOrWhiteSpace(oldPath))
+                _libraryService.IgnoreApplication(oldPath, game.Name);
+        }
 
         try
         {
-            var process = Process.Start(new ProcessStartInfo(game.ExecutablePath)
+            var process = Process.Start(new ProcessStartInfo(launchPath)
             {
                 UseShellExecute = true,
                 WorkingDirectory = !string.IsNullOrWhiteSpace(game.InstallPath) && Directory.Exists(game.InstallPath)
                     ? game.InstallPath
-                    : Path.GetDirectoryName(game.ExecutablePath) ?? Environment.CurrentDirectory
+                    : Path.GetDirectoryName(launchPath) ?? Environment.CurrentDirectory
             });
 
             game.LastPlayed = DateTime.Now;
@@ -298,20 +313,39 @@ public partial class GamingHubView : UserControl
         {
             LibraryStatusText.Text = "Recherche des applications installées...";
 
+            // Un lanceur entré par erreur avant la v0.8.2 (Steam) sort
+            // de la bibliothèque, sans question.
+            int launchersRemoved =
+                GameScanService.RemoveLaunchersFromLibrary(_libraryService);
+            // Chemins icône hérités de la v0.8.1 réparés vers l'exe réel.
+            GameScanService.RepairLaunchPaths(_libraryService);
+
             var applications =
                 await _discoveryService.DiscoverApplicationsAsync();
 
             // Disparitions et retours des jeux connus, sans question.
             GameScanPlanner.ApplyInstalledChanges(applications, _libraryService);
 
-            var candidates = GameScanPlanner.SelectCandidates(
-                applications, _libraryService, fullReindex);
+            // Reclassification unique v0.8.2 des anciens « À vérifier »
+            // (65 chez Liam) : skip si IGDB ne trouve rien, ajout si
+            // certain, doute réel seulement gardé.
+            bool reclassify = string.IsNullOrWhiteSpace(
+                LumizDatabase.Shared.GetSetting(
+                    LumizSettingKeys.IgdbReclassificationV082DoneAt));
+            var candidates = GameScanService.BuildCandidates(
+                applications, _libraryService, fullReindex,
+                reclassifyDeferred: reclassify);
 
             if (candidates.Count == 0)
             {
+                if (reclassify)
+                    LumizDatabase.Shared.SetSetting(
+                        LumizSettingKeys.IgdbReclassificationV082DoneAt,
+                        DateTime.UtcNow.ToString("o",
+                            System.Globalization.CultureInfo.InvariantCulture));
                 RefreshGamesAndReviews();
                 MessageBox.Show(
-                    "Toutes les applications détectées sont déjà traitées ou présentes dans ta bibliothèque. Rien à réindexer.",
+                    $"{applications.Count} application(s) inspectée(s) : toutes sont déjà traitées ou présentes dans ta bibliothèque. Rien à réindexer.",
                     "Lumiz Intelligence",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -321,7 +355,7 @@ public partial class GamingHubView : UserControl
             }
 
             LibraryStatusText.Text =
-                $"{candidates.Count} application(s) à analyser...";
+                $"{applications.Count} application(s) inspectée(s), {candidates.Count} à analyser dans IGDB...";
 
             var recognitionService = GameMetadataServices.CreateRecognitionService();
             var batchService =
@@ -336,69 +370,37 @@ public partial class GamingHubView : UserControl
                     candidates,
                     progress);
 
-            int added = 0;
-            int ignored = 0;
-            int uncertain = 0;
-
-            foreach (var result in results)
-            {
-                var application = result.Application;
-                var recognition = result.Recognition;
-                string path = application.ExecutablePath;
-                bool alreadyInLibrary = _libraryService.Data.Games.Any(game =>
-                    string.Equals(
-                        LumizDatabase.NormalizePath(game.ExecutablePath),
-                        LumizDatabase.NormalizePath(path),
-                        StringComparison.Ordinal));
-
-                if (recognition.Decision == GameRecognitionDecision.NotGame)
-                {
-                    // Un jeu déjà en bibliothèque n'est jamais retiré ni
-                    // ignoré automatiquement par une réindexation.
-                    if (!alreadyInLibrary)
-                    {
-                        _libraryService.IgnoreApplication(path, application.Name);
-                        ignored++;
-                    }
-                    continue;
-                }
-
-                // Les correspondances très fiables sont ajoutées (ou
-                // rafraîchies en réindexation) sans interrompre le scan.
-                if (recognition.Decision == GameRecognitionDecision.Game &&
-                    recognition.Confidence >= 0.95 &&
-                    recognition.MatchedGame is { } confirmedGame)
-                {
-                    if (_libraryService.AddOrUpdateGame(confirmedGame))
-                        added++;
-                    continue;
-                }
-
-                if (alreadyInLibrary)
-                    continue;
-
-                // Les cas ambigus sont reportés (jamais re-notifiés) et
-                // répondables dans « À vérifier », jamais une fenêtre bloquante.
-                bool wasDeferred = _libraryService.IsDeferred(path);
-                _libraryService.DeferApplication(path, application.Name);
-                uncertain++;
-
-                if (!wasDeferred)
+            var counters = GameScanService.ApplyResults(
+                _libraryService, results, applications.Count,
+                notifyReview: (application, recognition) =>
                     NotificationCenter.Publish(
                         LumizDatabase.Shared,
                         $"Vérification nécessaire : {application.Name}",
                         recognition.Reason,
-                        dedupeKey: "game-review:" + path.ToLowerInvariant());
-            }
+                        dedupeKey: "game-review:" + application.ExecutablePath.ToLowerInvariant()),
+                launchersRemoved: launchersRemoved);
+
+            if (reclassify && counters.Unavailable == 0)
+                LumizDatabase.Shared.SetSetting(
+                    LumizSettingKeys.IgdbReclassificationV082DoneAt,
+                    DateTime.UtcNow.ToString("o",
+                        System.Globalization.CultureInfo.InvariantCulture));
 
             RefreshGamesAndReviews();
             ((App)Application.Current).OnGameScanCompleted();
 
             MessageBox.Show(
                 $"Analyse terminée !\n\n" +
-                $"Jeux ajoutés : {added}\n" +
-                $"Applications ignorées : {ignored}\n" +
-                $"Correspondances à vérifier : {uncertain}",
+                $"Applications inspectées : {counters.Inspected}\n" +
+                $"Jeux ajoutés : {counters.Added}\n" +
+                $"Ignorées sans question (aucun jeu IGDB, lanceurs) : {counters.Skipped}\n" +
+                $"Doutes réels à vérifier : {counters.Uncertain}" +
+                (counters.Unavailable > 0
+                    ? $"\nIGDB injoignable, à retenter au prochain scan : {counters.Unavailable}"
+                    : string.Empty) +
+                (counters.LaunchersRemoved > 0
+                    ? $"\nLanceurs retirés de la bibliothèque : {counters.LaunchersRemoved}"
+                    : string.Empty),
                 "Lumiz Intelligence",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);

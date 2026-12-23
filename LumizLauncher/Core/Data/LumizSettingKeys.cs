@@ -24,6 +24,14 @@ public static class LumizSettingKeys
 
     /// <summary>Intervalle de vérification des nouveaux jeux, en minutes (15/30/60/120). Défaut : 30.</summary>
     public const string WatchIntervalMinutes = "background.watch_interval_minutes";
+
+    /// <summary>
+    /// Reclassification unique v0.8.2 des anciens « À vérifier » (65 chez
+    /// Liam le 23/12) selon la règle IGDB : skip si rien, ajout si certain,
+    /// doute réel seulement gardé. Posée après le premier scan v0.8.2
+    /// terminé sans IGDB injoignable.
+    /// </summary>
+    public const string IgdbReclassificationV082DoneAt = "gaming.igdb_reclassification_v082_done_at";
 }
 
 /// <summary>

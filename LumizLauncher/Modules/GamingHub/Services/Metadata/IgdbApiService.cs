@@ -31,6 +31,28 @@ public sealed class IgdbApiService
     private DateTimeOffset _tokenExpiresAt = DateTimeOffset.MinValue;
     private readonly SemaphoreSlim _tokenGate = new(1, 1);
 
+    // Limite IGDB : 4 requêtes/seconde. Toutes les requêtes réseau
+    // (jeton Twitch compris) passent par cette porte, espacées d'au
+    // moins 260 ms ; les réponses en cache ne comptent pas. Un scan
+    // complet de toutes les applications reste donc sous la limite
+    // sans jamais recevoir de 429 pour notre propre rythme.
+    internal static readonly TimeSpan MinRequestInterval = TimeSpan.FromMilliseconds(260);
+    private readonly SemaphoreSlim _rateGate = new(1, 1);
+    private DateTimeOffset _lastRequestAt = DateTimeOffset.MinValue;
+
+    private async Task ThrottleAsync(CancellationToken cancellationToken)
+    {
+        await _rateGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var wait = _lastRequestAt + MinRequestInterval - DateTimeOffset.UtcNow;
+            if (wait > TimeSpan.Zero)
+                await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
+            _lastRequestAt = DateTimeOffset.UtcNow;
+        }
+        finally { _rateGate.Release(); }
+    }
+
     public IgdbApiService(IgdbOptions options, HttpClient? http = null, IMetadataCache? cache = null)
     {
         _options = options;
@@ -60,6 +82,8 @@ public sealed class IgdbApiService
             "involved_companies.publisher,cover.url,websites.url,platforms.name,category; " +
             $"search \"{escaped}\"; limit 10;";
         string payload = await PostGamesAsync(body, cancellationToken).ConfigureAwait(false);
+        // Cache positif ET négatif : un « aucun résultat » (« [] ») est
+        // conservé aussi, l'outil correspondant n'est jamais re-interrogé.
         _cache.Set("igdb", key, payload, CacheTtl);
         return ParseGames(payload);
     }
@@ -89,6 +113,7 @@ public sealed class IgdbApiService
     private async Task<string> PostGamesAsync(string body, CancellationToken cancellationToken)
     {
         string token = await GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
+        await ThrottleAsync(cancellationToken).ConfigureAwait(false);
         using var request = new HttpRequestMessage(HttpMethod.Post, GamesUrl);
         request.Headers.Add("Client-ID", _options.ClientId);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -110,6 +135,7 @@ public sealed class IgdbApiService
         {
             if (_accessToken is not null && DateTimeOffset.UtcNow < _tokenExpiresAt.AddMinutes(-1))
                 return _accessToken;
+            await ThrottleAsync(cancellationToken).ConfigureAwait(false);
             using var content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["client_id"] = _options.ClientId!,

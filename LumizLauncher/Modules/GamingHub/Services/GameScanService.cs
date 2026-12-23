@@ -1,0 +1,223 @@
+using LumizLauncher.Core.Data;
+using LumizLauncher.Modules.GamingHub.Models;
+
+namespace LumizLauncher.Modules.GamingHub.Services;
+
+/// <summary>Compteurs honnêtes d'un scan, affichés tels quels.</summary>
+public sealed record GameScanCounters(
+    int Inspected,
+    int Added,
+    int Skipped,
+    int Uncertain,
+    int Unavailable,
+    int LaunchersRemoved = 0);
+
+/// <summary>
+/// Application des résultats de reconnaissance IGDB (v0.8.2), partagée
+/// entre le scan manuel et la surveillance d'arrière-plan pour que les
+/// deux suivent exactement la règle de Liam :
+/// - correspondance IGDB certaine : ajout automatique ;
+/// - IGDB ne trouve rien (ou lanceur/plateforme) : skip silencieux,
+///   enregistré pour ne jamais reposer la question ;
+/// - doute réel seulement : « À vérifier » + notification une seule fois ;
+/// - IGDB injoignable : rien n'est enregistré, ce n'est pas une réponse,
+///   le prochain scan retentera (jamais une question pour un outil).
+/// Les réponses oui/non/ignorer déjà données ne sont jamais écrasées,
+/// et un jeu déjà en bibliothèque n'est jamais retiré par un scan
+/// (sauf un lanceur entré par erreur avant la v0.8.2, ex. Steam).
+/// </summary>
+public static class GameScanService
+{
+    public const double AutoAddConfidenceThreshold = 0.95;
+
+    /// <summary>
+    /// Retire de la bibliothèque les lanceurs/plateformes entrés par
+    /// erreur (Steam ajouté comme jeu le 23/12) et les ignore
+    /// définitivement. Retourne le nombre retiré.
+    /// </summary>
+    public static int RemoveLaunchersFromLibrary(GameLibraryService library)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+        int removed = 0;
+        foreach (var game in library.Data.Games.ToList())
+        {
+            if (!PlatformLauncherRules.IsPlatformLauncher(game))
+                continue;
+            if (library.RemoveGame(game.Id))
+                removed++;
+            if (!string.IsNullOrWhiteSpace(game.ExecutablePath))
+                library.IgnoreApplication(game.ExecutablePath, game.Name);
+        }
+        return removed;
+    }
+
+    /// <summary>
+    /// Répare les jeux déjà en bibliothèque dont le chemin stocké pointe
+    /// vers une icône/image (bug « Lancer » Stumble Guys, v0.8.1) :
+    /// le chemin devient l'exe réel du dossier d'installation, la
+    /// décision confirmée suit le nouveau chemin et l'ancien chemin
+    /// icône est ignoré pour ne jamais revenir en « À vérifier ».
+    /// Retourne le nombre d'entrées réparées.
+    /// </summary>
+    public static int RepairLaunchPaths(
+        GameLibraryService library,
+        Func<string, bool>? fileExists = null,
+        Func<string, IEnumerable<string>>? listExecutables = null)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+        int repaired = 0;
+        foreach (var game in library.Data.Games.ToList())
+        {
+            if (GameLaunchRules.IsLaunchablePath(game.ExecutablePath))
+                continue;
+            string oldPath = game.ExecutablePath;
+            string resolved = GameLaunchRules.ResolveLaunchPath(
+                game, fileExists, listExecutables);
+            if (resolved.Length == 0 ||
+                string.Equals(resolved, oldPath, StringComparison.OrdinalIgnoreCase))
+                continue;
+            game.ExecutablePath = resolved;
+            game.ExecutableName = System.IO.Path.GetFileName(resolved);
+            if (string.IsNullOrWhiteSpace(game.InstallPath))
+                game.InstallPath = System.IO.Path.GetDirectoryName(resolved) ?? string.Empty;
+            library.AddOrUpdateGame(game); // persiste + décision confirmée sur l'exe
+            if (!string.IsNullOrWhiteSpace(oldPath))
+                library.IgnoreApplication(oldPath, game.Name);
+            repaired++;
+        }
+        return repaired;
+    }
+
+    /// <summary>
+    /// Candidats d'un scan : applications découvertes inconnues (ou
+    /// toutes en réindexation complète, sauf non/ignorer), plus — lors
+    /// de la reclassification unique v0.8.2 — les anciens « À vérifier »
+    /// reportés par les versions précédentes, même si la découverte ne
+    /// les retrouve plus au même chemin. Ils sont reclassés selon IGDB :
+    /// skip si rien, ajout si certain, gardés seulement si doute réel.
+    /// </summary>
+    public static List<GameEntry> BuildCandidates(
+        IReadOnlyList<GameEntry> applications,
+        GameLibraryService library,
+        bool fullReindex = false,
+        bool reclassifyDeferred = false)
+    {
+        var candidates = GameScanPlanner.SelectCandidates(
+            applications, library, fullReindex, includeDeferred: reclassifyDeferred);
+        if (!reclassifyDeferred)
+            return candidates;
+
+        var known = new HashSet<string>(
+            candidates.Select(c => LumizDatabase.NormalizePath(c.ExecutablePath)));
+        foreach (var review in library.DeferredReviews)
+        {
+            if (!known.Add(LumizDatabase.NormalizePath(review.ExecutablePath)))
+                continue;
+            candidates.Add(new GameEntry
+            {
+                Name = review.DisplayLabel,
+                ExecutablePath = review.ExecutablePath,
+                InstallPath = System.IO.Path.GetDirectoryName(review.ExecutablePath)
+                    ?? string.Empty,
+                ExecutableName = System.IO.Path.GetFileName(review.ExecutablePath),
+                IsInstalled = true
+            });
+        }
+        return candidates;
+    }
+
+    /// <summary>
+    /// Applique les résultats. <paramref name="notifyReview"/> est appelé
+    /// uniquement pour un nouveau doute jamais signalé ;
+    /// <paramref name="notifyAdded"/> pour chaque jeu ajouté.
+    /// </summary>
+    public static GameScanCounters ApplyResults(
+        GameLibraryService library,
+        IReadOnlyList<(GameEntry Application, GameRecognitionResult Recognition)> results,
+        int inspected,
+        Action<GameEntry, GameRecognitionResult>? notifyReview = null,
+        Action<GameEntry>? notifyAdded = null,
+        int launchersRemoved = 0,
+        Func<string, bool>? fileExists = null,
+        Func<string, IEnumerable<string>>? listExecutables = null)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+        ArgumentNullException.ThrowIfNull(results);
+        int added = 0, skipped = 0, uncertain = 0, unavailable = 0;
+
+        foreach (var (application, recognition) in results)
+        {
+            string path = application.ExecutablePath;
+            if (string.IsNullOrWhiteSpace(path))
+                continue;
+            // Une réponse déjà donnée (oui/non/ignorer) n'est jamais écrasée.
+            var existing = library.GetDecision(path);
+            if (existing is GameDecisionKind.Rejected or GameDecisionKind.Ignored)
+            {
+                skipped++;
+                continue;
+            }
+            bool inLibrary = library.Data.Games.Any(g =>
+                string.Equals(
+                    LumizDatabase.NormalizePath(g.ExecutablePath),
+                    LumizDatabase.NormalizePath(path),
+                    StringComparison.Ordinal));
+
+            switch (recognition.Decision)
+            {
+                case GameRecognitionDecision.NotGame:
+                    // Skip silencieux : IGDB n'a rien trouvé (ou lanceur).
+                    // Un jeu déjà en bibliothèque n'est jamais retiré ici.
+                    if (!inLibrary)
+                        library.IgnoreApplication(path, application.Name);
+                    skipped++;
+                    break;
+
+                case GameRecognitionDecision.Game
+                    when recognition.Confidence >= AutoAddConfidenceThreshold &&
+                         recognition.MatchedGame is { } confirmed:
+                    // Jamais une icône comme chemin de lancement : un
+                    // ancien « À vérifier » keyé sur un .ico est réparé
+                    // vers l'exe réel, et l'ancien chemin est ignoré.
+                    if (!GameLaunchRules.IsLaunchablePath(confirmed.ExecutablePath))
+                    {
+                        string resolved = GameLaunchRules.ResolveLaunchPath(
+                            confirmed, fileExists, listExecutables);
+                        if (resolved.Length > 0)
+                        {
+                            confirmed.ExecutablePath = resolved;
+                            confirmed.ExecutableName =
+                                System.IO.Path.GetFileName(resolved);
+                            if (!string.Equals(resolved, path,
+                                    StringComparison.OrdinalIgnoreCase))
+                                library.IgnoreApplication(path, application.Name);
+                        }
+                    }
+                    if (library.AddOrUpdateGame(confirmed))
+                    {
+                        added++;
+                        notifyAdded?.Invoke(confirmed);
+                    }
+                    break;
+
+                case GameRecognitionDecision.Unavailable:
+                    // IGDB injoignable : aucune décision enregistrée,
+                    // aucune question. Le prochain scan retentera.
+                    unavailable++;
+                    break;
+
+                default: // NeedsReview, ou Game pas assez certain : doute réel.
+                    if (inLibrary)
+                        break;
+                    bool wasDeferred = existing == GameDecisionKind.Deferred;
+                    library.DeferApplication(path, application.Name);
+                    uncertain++;
+                    if (!wasDeferred)
+                        notifyReview?.Invoke(application, recognition);
+                    break;
+            }
+        }
+        return new GameScanCounters(
+            inspected, added, skipped, uncertain, unavailable, launchersRemoved);
+    }
+}

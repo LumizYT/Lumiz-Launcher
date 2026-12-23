@@ -8,7 +8,7 @@ using Xunit;
 namespace LumizLauncher.Tests;
 
 /// <summary>
-/// v0.8.1, bugs de notifications signalés par Liam le 21/12 au soir
+/// v0.8.2, bugs de notifications signalés par Liam le 21/12 au soir
 /// après le test réel de la v0.8.0 : « marquer comme lu » doit faire
 /// disparaître la carte immédiatement comme sur WhatsApp, les
 /// notifications supprimées ou lues reviennent car la réponse n'est
@@ -152,7 +152,7 @@ public sealed class V081Tests
         Assert.Single(vm.Notifications);
         Assert.True(vm.HasUnread);
 
-        // Même abonnement que MainView (v0.8.1).
+        // Même abonnement que MainView (v0.8.2).
         void OnCleared() => vm.Clear();
         NotificationCenter.HistoryCleared += OnCleared;
         try
@@ -268,17 +268,17 @@ public sealed class V081Tests
     }
 
     [Fact]
-    public void Version_081_partout()
+    public void Version_082_partout()
     {
         string csproj = File.ReadAllText(
             Path.Combine(SourceRoot(), "LumizLauncher.csproj"));
-        Assert.Contains("<Version>0.8.1</Version>", csproj);
-        Assert.Contains("<AssemblyVersion>0.8.1.0</AssemblyVersion>", csproj);
-        Assert.Contains("<FileVersion>0.8.1.0</FileVersion>", csproj);
+        Assert.Contains("<Version>0.8.2</Version>", csproj);
+        Assert.Contains("<AssemblyVersion>0.8.2.0</AssemblyVersion>", csproj);
+        Assert.Contains("<FileVersion>0.8.2.0</FileVersion>", csproj);
 
         string uninstallCsproj = File.ReadAllText(Path.Combine(
             Directory.GetParent(SourceRoot())!.FullName,
             "LumizLauncher.Uninstall", "LumizLauncher.Uninstall.csproj"));
-        Assert.Contains("<Version>0.8.1</Version>", uninstallCsproj);
+        Assert.Contains("<Version>0.8.2</Version>", uninstallCsproj);
     }
 }

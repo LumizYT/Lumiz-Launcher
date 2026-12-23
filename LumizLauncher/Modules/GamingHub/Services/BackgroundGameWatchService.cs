@@ -38,7 +38,9 @@ public sealed record BackgroundWatchResult(
     int Added,
     int Uncertain,
     int Ignored,
-    int Missing = 0)
+    int Missing = 0,
+    int Inspected = 0,
+    int Unavailable = 0)
 {
     public static BackgroundWatchResult Skip(string reason) =>
         new(true, reason, 0, 0, 0, 0);
@@ -59,7 +61,8 @@ public static class GameScanPlanner
     public static List<GameEntry> SelectCandidates(
         IEnumerable<GameEntry> applications,
         GameLibraryService library,
-        bool fullReindex = false)
+        bool fullReindex = false,
+        bool includeDeferred = false)
     {
         ArgumentNullException.ThrowIfNull(applications);
         ArgumentNullException.ThrowIfNull(library);
@@ -68,7 +71,11 @@ public static class GameScanPlanner
             .Where(app => fullReindex
                 ? !library.IsRejected(app.ExecutablePath) &&
                   !library.IsIgnored(app.ExecutablePath)
-                : !library.IsKnown(app.ExecutablePath))
+                // Incrémental : inconnus seulement, plus — une seule fois,
+                // reclassification v0.8.2 — les anciens reportés, qui ne
+                // sont pas une réponse de l'utilisateur.
+                : !library.IsKnown(app.ExecutablePath) ||
+                  (includeDeferred && library.IsDeferred(app.ExecutablePath)))
             .GroupBy(app => LumizDatabase.NormalizePath(app.ExecutablePath))
             .Select(group => group.First())
             .ToList();
@@ -296,6 +303,11 @@ public sealed class BackgroundGameWatchService : IDisposable
     }
 #endif
 
+    private void MarkReclassificationDone() =>
+        _database.SetSetting(
+            LumizSettingKeys.IgdbReclassificationV082DoneAt,
+            DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
+
     /// <summary>
     /// Intervalle du prochain cycle : celui des Paramètres (relu en base
     /// à chaque cycle et à chaque changement de réglage, effet immédiat
@@ -389,63 +401,56 @@ public sealed class BackgroundGameWatchService : IDisposable
             var library = new GameLibraryService(_database);
             library.Load();
 
+            // Un lanceur entré par erreur avant la v0.8.2 (Steam) sort
+            // de la bibliothèque, sans question.
+            GameScanService.RemoveLaunchersFromLibrary(library);
+            // Chemins icône hérités de la v0.8.1 réparés vers l'exe réel.
+            GameScanService.RepairLaunchPaths(library);
+
             var applications = await _discovery.DiscoverAsync(cancellationToken)
                 .ConfigureAwait(false);
 
-            // Incrémental uniquement : nouveautés + disparitions/retours.
-            // Aucun jeu connu n'est réindexé, aucune question reposée.
+            // Incrémental uniquement : nouveautés + disparitions/retours,
+            // plus la reclassification unique v0.8.2 des anciens
+            // « À vérifier ». Aucune réponse donnée n'est reposée.
             int missing = GameScanPlanner.ApplyInstalledChanges(applications, library);
-            var candidates = GameScanPlanner.SelectCandidates(applications, library);
+            bool reclassify = string.IsNullOrWhiteSpace(
+                _database.GetSetting(LumizSettingKeys.IgdbReclassificationV082DoneAt));
+            var candidates = GameScanService.BuildCandidates(
+                applications, library, reclassifyDeferred: reclassify);
 
             if (candidates.Count == 0)
-                return new BackgroundWatchResult(false, null, 0, 0, 0, 0, missing);
+            {
+                if (reclassify) MarkReclassificationDone();
+                return new BackgroundWatchResult(
+                    false, null, 0, 0, 0, 0, missing, applications.Count, 0);
+            }
 
             var results = await _recognizer.RecognizeAsync(candidates, cancellationToken)
                 .ConfigureAwait(false);
 
-            int added = 0, uncertain = 0, ignored = 0;
-            foreach (var (application, recognition) in results)
-            {
-                string path = application.ExecutablePath;
-
-                if (recognition.Decision == GameRecognitionDecision.NotGame)
-                {
-                    library.IgnoreApplication(path, application.Name);
-                    ignored++;
-                    continue;
-                }
-
-                if (recognition.Decision == GameRecognitionDecision.Game &&
-                    recognition.Confidence >= AutoAddConfidenceThreshold &&
-                    recognition.MatchedGame is { } confirmedGame)
-                {
-                    if (library.AddGame(confirmedGame))
-                    {
-                        added++;
-                        _sink.Notify(
-                            $"Nouveau jeu ajouté : {confirmedGame.Name}",
-                            "Détecté et ajouté automatiquement à ta bibliothèque.",
-                            dedupeKey: "game-added:" + path.ToLowerInvariant(),
-                            showToast: false);
-                    }
-                    continue;
-                }
-
-                // Doute : reporté pour ne jamais re-signaler, notification
-                // persistée (zone notifications) + toast Windows. Répondable
-                // ensuite dans « À vérifier » du Gaming Hub.
-                library.DeferApplication(path, application.Name);
-                uncertain++;
-                _sink.Notify(
+            var counters = GameScanService.ApplyResults(
+                library, results, applications.Count,
+                notifyReview: (application, recognition) => _sink.Notify(
                     $"Vérification nécessaire : {application.Name}",
                     recognition.Reason +
                     " Ouvre le Gaming Hub pour confirmer ou ignorer cette application.",
-                    dedupeKey: "game-review:" + path.ToLowerInvariant(),
-                    showToast: true);
-            }
+                    dedupeKey: "game-review:" + application.ExecutablePath.ToLowerInvariant(),
+                    showToast: true),
+                notifyAdded: confirmedGame => _sink.Notify(
+                    $"Nouveau jeu ajouté : {confirmedGame.Name}",
+                    "Détecté et ajouté automatiquement à ta bibliothèque.",
+                    dedupeKey: "game-added:" + confirmedGame.ExecutablePath.ToLowerInvariant(),
+                    showToast: false));
+
+            // Reclassification terminée seulement si IGDB a répondu
+            // pour tout le monde ; sinon on retentera au prochain cycle.
+            if (reclassify && counters.Unavailable == 0)
+                MarkReclassificationDone();
 
             return new BackgroundWatchResult(
-                false, null, candidates.Count, added, uncertain, ignored, missing);
+                false, null, candidates.Count, counters.Added, counters.Uncertain,
+                counters.Skipped, missing, counters.Inspected, counters.Unavailable);
         }
         catch (OperationCanceledException)
         {

@@ -126,6 +126,17 @@ public class GameLibraryService
             InstallPath = Path.GetDirectoryName(review.ExecutablePath) ?? string.Empty,
             IsInstalled = true
         };
+        // Un ancien « À vérifier » keyé sur une icône (v0.8.1) donne un
+        // jeu lançable : chemin réparé vers l'exe réel, jamais l'icône.
+        if (!GameLaunchRules.IsLaunchablePath(game.ExecutablePath))
+        {
+            string resolved = GameLaunchRules.ResolveLaunchPath(game);
+            if (resolved.Length > 0)
+            {
+                game.ExecutablePath = resolved;
+                game.ExecutableName = Path.GetFileName(resolved);
+            }
+        }
         if (AddGame(game))
             return true;
         // Déjà en bibliothèque : la décision passe quand même à confirmed.

@@ -6,6 +6,19 @@ Lumiz Launcher est une application Windows de bureau développée en C# / WPF av
 
 La version complète est développée sur la branche `lumiz/final-version`. La branche `main` reste inchangée pendant cette phase de construction.
 
+## Scan IGDB à la racine : skip si rien, doute réel seulement (v0.8.2)
+
+Correctif du premier test IGDB réel de Liam le 23/12 au soir : 65 applications en « À vérifier » (7-Zip, Android Studio, 3uTools…), Steam ajouté comme un jeu, et un scan qui n'inspectait pas toutes les applications. Animations et design violet/cyan inchangés, toujours aucune intégration « Programmes et fonctionnalités » (app non validée par Liam) :
+
+- **Chaque application installée est inspectée** : registre Uninstall en lecture seule, HKLM + HKCU, vues 64 et 32 bits explicites. L'exécutable réel est résolu même sans DisplayIcon exploitable (icône .ico/.dll, désinstallateur, chemin absent) via le dossier d'installation ; doublons entre vues dédupliqués ; seuls composants système et mises à jour enfants sont écartés.
+- **Règle IGDB de Liam** : chaque nom (nettoyé de la version/architecture, ex. « 7-Zip 26.06 (x64) » → « 7-Zip ») est cherché dans IGDB. Correspondance certaine = ajout automatique ; IGDB ne trouve rien = **skip silencieux, aucune question** (les outils ne sont jamais exclus par une liste arbitraire qui pourrait masquer un jeu) ; doute réel seulement (nom approchant, ou nom identique mais éditeur différent) = « À vérifier », notifié une seule fois, réponse enregistrée définitivement et jamais reposée.
+- **Lanceurs/plateformes exclus** avant toute requête IGDB (Steam, Epic Games Launcher, GOG Galaxy, EA app, Ubisoft Connect, Battle.net, Riot Client, Rockstar…) ; un lanceur entré en bibliothèque avant la v0.8.2 (Steam chez Liam) en est retiré au premier scan, sans question.
+- **Reclassification unique des anciens « À vérifier »** au premier scan v0.8.2 (manuel ou arrière-plan) : skip si IGDB ne trouve rien, ajout si certain, seuls les doutes réels restent. Les réponses oui/non/ignorer déjà données sont intactes.
+- **IGDB injoignable n'est pas une réponse** : aucune décision enregistrée, aucune question, le prochain scan retente. Limite IGDB respectée (4 requêtes/seconde, espacement 260 ms) et cache base des résultats positifs **et négatifs** : un outil déjà skippé n'est jamais re-interrogé.
+- **Bouton « Lancer » réparé** (bug signalé par Liam le 23/12 au soir : Stumble Guys ouvrait la visionneuse d'images sur un .ico) : le lancement exécute toujours l'exe réel du jeu, jamais une icône/image ; les entrées existantes dont le chemin stocké pointe vers une icône (ancien DisplayIcon) sont réparées vers l'exe du dossier d'installation au premier scan et au clic « Lancer ».
+- **Compteurs honnêtes affichés** en fin de scan : applications inspectées, jeux ajoutés, ignorées sans question, doutes réels, IGDB injoignable à retenter, lanceurs retirés. Progression « Analyse IGDB i/N » pendant le scan.
+- Seul le test réel de Liam tranche : l'exe n'est pas lancé sous Windows côté développement.
+
 ## Notifications qui disparaissent pour de bon (v0.8.1)
 
 Correctif des bugs signalés par Liam le 21/12 au soir après le test réel de la v0.8.0, sans toucher aux animations ni au design violet/cyan, et sans intégration « Programmes et fonctionnalités » (toujours en attente de sa validation de l'app terminée à 100 %, les jeux n'ayant pas pu être testés faute de clés IGDB) :

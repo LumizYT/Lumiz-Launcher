@@ -46,9 +46,17 @@ public sealed class GameDecisionRecord
 
 public enum GameRecognitionDecision
 {
+    /// <summary>Correspondance IGDB certaine : ajout automatique.</summary>
     Game,
+    /// <summary>IGDB ne trouve rien, ou lanceur/plateforme : skip silencieux.</summary>
     NotGame,
-    NeedsReview
+    /// <summary>Doute réel seulement : question « À vérifier », une seule fois.</summary>
+    NeedsReview,
+    /// <summary>
+    /// IGDB injoignable (v0.8.2) : ce n'est pas une réponse, rien n'est
+    /// enregistré et aucune question n'est posée ; le prochain scan retente.
+    /// </summary>
+    Unavailable
 }
 
 public class GameRecognitionResult

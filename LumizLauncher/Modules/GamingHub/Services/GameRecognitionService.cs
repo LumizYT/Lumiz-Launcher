@@ -7,10 +7,16 @@ using LumizLauncher.Modules.GamingHub.Services.Metadata;
 namespace LumizLauncher.Modules.GamingHub.Services;
 
 /// <summary>
-/// Reconnaissance des applications installées : détection locale (registre,
-/// chemins Steam/Epic/GOG) puis correspondance IGDB par similarité de nom
-/// et d'éditeur. Les cas incertains demandent confirmation à l'utilisateur ;
-/// les décisions sont stockées dans lumiz.db (game_decisions).
+/// Reconnaissance des applications installées (règle de Liam, v0.8.2,
+/// premier test IGDB réel le 23/12 : 65 « À vérifier » dont 7-Zip,
+/// Android Studio, 3uTools, et Steam ajouté comme jeu) :
+/// chaque application installée est cherchée dans IGDB par son nom ;
+/// correspondance certaine = ajout automatique ; IGDB ne trouve rien
+/// = skip silencieux, aucune question ; doute réel seulement =
+/// « À vérifier » ; lanceurs/plateformes (Steam, Epic…) exclus avant
+/// toute requête ; IGDB injoignable = aucune décision, on retentera.
+/// Les décisions sont stockées dans lumiz.db (game_decisions) et les
+/// réponses IGDB, positives comme négatives, en cache (metadata_cache).
 /// </summary>
 public class GameRecognitionService : IGameRecognizer
 {
@@ -32,30 +38,54 @@ public class GameRecognitionService : IGameRecognizer
         _steamGridDb = steamGridDb;
     }
 
+    /// <summary>Similarité minimale pour qu'un doute soit réel (en dessous : IGDB n'a rien trouvé, skip).</summary>
+    internal const double DoubtSimilarityThreshold = 0.70;
+
     public async Task<IReadOnlyList<(GameEntry Application, GameRecognitionResult Recognition)>>
         RecognizeApplicationsAsync(
             IReadOnlyList<GameEntry> applications,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            IProgress<string>? progress = null)
     {
         if (!_igdb.IsConfigured)
             throw new InvalidOperationException(IgdbApiService.MissingKeysMessage);
 
         var results = new List<(GameEntry, GameRecognitionResult)>();
+        int inspected = 0;
         foreach (var application in applications)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            inspected++;
+            progress?.Report(
+                $"Analyse IGDB {inspected}/{applications.Count} : {application.Name}");
+
+            // Lanceur/plateforme : jamais un jeu, aucune requête IGDB.
+            if (PlatformLauncherRules.IsPlatformLauncher(application))
+            {
+                results.Add((application, new GameRecognitionResult
+                {
+                    Decision = GameRecognitionDecision.NotGame,
+                    Confidence = 0.99,
+                    Reason = "Lanceur/plateforme de jeux : pas un jeu, ignoré sans question."
+                }));
+                continue;
+            }
+
             string? store = DetectStore(application);
+            string searchName = CleanSearchName(application.Name);
             IReadOnlyList<GameEntry> candidates;
             try
             {
-                candidates = await _igdb.SearchGamesAsync(application.Name, cancellationToken)
+                candidates = await _igdb.SearchGamesAsync(searchName, cancellationToken)
                     .ConfigureAwait(false);
             }
             catch (HttpRequestException ex)
             {
+                // IGDB injoignable n'est pas une réponse : rien n'est
+                // enregistré, aucune question, prochain scan retentera.
                 results.Add((application, new GameRecognitionResult
                 {
-                    Decision = GameRecognitionDecision.NeedsReview,
+                    Decision = GameRecognitionDecision.Unavailable,
                     Confidence = 0,
                     Reason = $"IGDB injoignable pour « {application.Name} » : {ex.Message}"
                 }));
@@ -68,21 +98,24 @@ public class GameRecognitionService : IGameRecognizer
                 {
                     ApplicationId = application.Id,
                     Game = c,
-                    NameSimilarity = NameSimilarity(application.Name, c.Name),
-                    IsExactMatch = NormalizeName(application.Name) == NormalizeName(c.Name)
+                    NameSimilarity = NameSimilarity(searchName, c.Name),
+                    IsExactMatch = NormalizeName(searchName) == NormalizeName(c.Name)
                 })
                 .OrderByDescending(m => m.NameSimilarity)
                 .ThenByDescending(m => PublisherSimilarity(application.InstalledPublisher, m.Game.Publisher))
                 .ToList();
 
             var best = ranked.FirstOrDefault();
-            if (best is null || best.NameSimilarity < 0.45)
+            // IGDB ne trouve rien de ressemblant : skip silencieux.
+            // C'est le cas des outils (7-Zip, Android Studio, 3uTools…) :
+            // aucune question ne doit être posée pour eux.
+            if (best is null || best.NameSimilarity < DoubtSimilarityThreshold)
             {
                 results.Add((application, new GameRecognitionResult
                 {
-                    Decision = GameRecognitionDecision.NeedsReview,
-                    Confidence = 0,
-                    Reason = "Aucune correspondance suffisamment fiable trouvée dans IGDB."
+                    Decision = GameRecognitionDecision.NotGame,
+                    Confidence = 0.9,
+                    Reason = "Aucun jeu correspondant dans IGDB : ignoré sans question."
                 }));
                 continue;
             }
@@ -90,12 +123,20 @@ public class GameRecognitionService : IGameRecognizer
             double publisherSimilarity = PublisherSimilarity(
                 application.InstalledPublisher, best.Game.Publisher);
             bool publisherCompatible = publisherSimilarity > 0;
-            bool confirmed = best.IsExactMatch && (publisherCompatible || store is not null);
+            bool publisherUnknown =
+                MeaningfulTokens(application.InstalledPublisher ?? string.Empty).Count == 0 ||
+                MeaningfulTokens(best.Game.Publisher ?? string.Empty).Count == 0;
+            // Certain : nom identique et rien ne contredit (éditeur
+            // compatible ou inconnu, ou installation boutique détectée).
+            // Doute réel : nom identique mais éditeurs connus et
+            // différents, ou nom seulement approchant.
+            bool confirmed = best.IsExactMatch &&
+                (publisherCompatible || publisherUnknown || store is not null);
             var matched = MergeApplicationData(best.Game, application);
             if (store is not null && string.IsNullOrWhiteSpace(matched.Platform))
                 matched.Platform = store;
 
-            if (_steamGridDb is { IsConfigured: true })
+            if (confirmed && _steamGridDb is { IsConfigured: true })
             {
                 try
                 {
@@ -118,14 +159,35 @@ public class GameRecognitionService : IGameRecognizer
                 Reason = confirmed
                     ? store is not null
                         ? $"Nom identique dans IGDB et installation {store} détectée."
-                        : "Nom identique et éditeur compatible avec IGDB."
+                        : "Nom identique dans IGDB, éditeur compatible ou inconnu."
                     : best.IsExactMatch
-                        ? "Nom identique, mais éditeur insuffisant ou différent. Confirmation nécessaire."
+                        ? "Nom identique dans IGDB, mais éditeur différent. Confirmation nécessaire."
                         : $"Correspondance approximative avec {best.Game.Name} ({best.NameSimilarity:P0}). Confirmation nécessaire.",
                 MatchedGame = matched
             }));
         }
         return results;
+    }
+
+    /// <summary>
+    /// Nom cherché dans IGDB : le DisplayName registre porte souvent une
+    /// version ou une architecture (« 7-Zip 26.06 (x64) », « Jeu 1.2.3 »)
+    /// qui empêche la correspondance exacte. On retire ces suffixes,
+    /// jamais un mot du titre.
+    /// </summary>
+    internal static string CleanSearchName(string name)
+    {
+        string cleaned = System.Text.RegularExpressions.Regex.Replace(
+            name.Trim(),
+            @"\s*\((x64|x86|64-bit|32-bit|win64|win32)\)\s*$",
+            string.Empty,
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        cleaned = System.Text.RegularExpressions.Regex.Replace(
+            cleaned,
+            @"\s+v?\d+(\.\d+){1,3}\s*$",
+            string.Empty,
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return string.IsNullOrWhiteSpace(cleaned) ? name.Trim() : cleaned.Trim();
     }
 
     /// <summary>Boutique déduite du chemin d'installation, ou null.</summary>
@@ -162,7 +224,14 @@ public class GameRecognitionService : IGameRecognizer
         var tokensB = b.Split(' ').ToHashSet();
         double jaccard = (double)tokensA.Intersect(tokensB).Count() /
             Math.Max(1, tokensA.Union(tokensB).Count());
-        return Math.Max(ratio, jaccard);
+        double similarity = Math.Max(ratio, jaccard);
+        // Titre complet contenu dans l'autre (« Jeu Mystere » dans
+        // « Jeu Mystere Deluxe ») : doute réel, pas un skip. Exige au
+        // moins deux mots pour ne pas douter sur un mot générique.
+        if (Math.Min(tokensA.Count, tokensB.Count) >= 2 &&
+            (tokensA.IsSubsetOf(tokensB) || tokensB.IsSubsetOf(tokensA)))
+            similarity = Math.Max(similarity, 0.85);
+        return similarity;
     }
 
     private static int Levenshtein(string a, string b)
