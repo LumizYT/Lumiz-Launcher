@@ -191,10 +191,26 @@
                                 BorderThickness="1" CornerRadius="16"
                                 Margin="7" Padding="12">
                             <StackPanel>
-                                <Border Height="175" Background="{StaticResource LumizInset}"
-                                        CornerRadius="11" ClipToBounds="True">
-                                    <Image Source="{Binding CoverImagePath, Mode=OneWay}"
-                                           Stretch="UniformToFill"/>
+                                <Border Height="175" CornerRadius="11" ClipToBounds="True">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#2A2350" Offset="0"/>
+                                            <GradientStop Color="#14263A" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Grid>
+                                        <!-- Placeholder propre si aucune jaquette :
+                                             dégradé violet-cyan + initiale, jamais
+                                             de carte noire vide (Genshin v0.8.2). -->
+                                        <TextBlock Text="{Binding CoverInitial, Mode=OneWay}"
+                                                   FontSize="64" FontWeight="Bold"
+                                                   Foreground="{StaticResource LumizAccentLight}"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   Opacity="0.85"/>
+                                        <Image Source="{Binding DisplayCoverSource, Mode=OneWay}"
+                                               Stretch="UniformToFill"/>
+                                    </Grid>
                                 </Border>
                                 <TextBlock Text="{Binding Name, Mode=OneWay}"
                                            Foreground="{StaticResource LumizText}"

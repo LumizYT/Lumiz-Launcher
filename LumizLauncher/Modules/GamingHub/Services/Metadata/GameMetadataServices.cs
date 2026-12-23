@@ -23,6 +23,8 @@ public static class GameMetadataServices
         var steamGridDb = new SteamGridDbApiService(
             new SteamGridDbOptions(configuration["SteamGridDb:ApiKey"]),
             covers, cache: cache);
-        return new GameRecognitionService(igdb, steamGridDb);
+        // Jaquette IGDB d'abord, repli SteamGridDB (v0.8.3).
+        var coverCache = new CoverCacheService(covers, steamGridDb);
+        return new GameRecognitionService(igdb, steamGridDb, coverCache);
     }
 }

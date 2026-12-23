@@ -50,7 +50,7 @@ public sealed class V080UninstallLegerTests
         Assert.DoesNotContain("PackageReference", csproj);
         Assert.DoesNotContain("ProjectReference", csproj);
         Assert.Contains("<AssemblyName>LumizLauncher.Uninstall</AssemblyName>", csproj);
-        Assert.Contains("<Version>0.8.2</Version>", csproj);
+        Assert.Contains("<Version>0.8.3</Version>", csproj);
         // Logique pure existante réutilisée en lien, pas recopiée.
         Assert.Contains(@"..\LumizLauncher\Core\Services\UninstallPlan.cs", csproj);
         Assert.Contains(@"..\LumizLauncher\Core\Services\AutostartCommand.cs", csproj);

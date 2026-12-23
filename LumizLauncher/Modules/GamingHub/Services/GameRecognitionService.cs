@@ -31,11 +31,46 @@ public class GameRecognitionService : IGameRecognizer
 
     private readonly IgdbApiService _igdb;
     private readonly SteamGridDbApiService? _steamGridDb;
+    private readonly CoverCacheService? _covers;
 
-    public GameRecognitionService(IgdbApiService igdb, SteamGridDbApiService? steamGridDb = null)
+    public GameRecognitionService(
+        IgdbApiService igdb,
+        SteamGridDbApiService? steamGridDb = null,
+        CoverCacheService? covers = null)
     {
         _igdb = igdb;
         _steamGridDb = steamGridDb;
+        _covers = covers;
+    }
+
+    /// <summary>
+    /// Répare les jaquettes manquantes des jeux déjà en bibliothèque
+    /// (Genshin Impact carte noire en v0.8.2) : IGDB d'abord, repli
+    /// SteamGridDB, placeholder propre si aucune source. Retourne le
+    /// nombre de jaquettes récupérées.
+    /// </summary>
+    public async Task<int> RepairMissingCoversAsync(
+        GameLibraryService library,
+        CancellationToken cancellationToken = default)
+    {
+        if (_covers is null)
+            return 0;
+        int repaired = 0;
+        foreach (var game in library.Data.Games.ToList())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!string.IsNullOrWhiteSpace(game.CoverImagePath) &&
+                System.IO.File.Exists(game.CoverImagePath))
+                continue;
+            string? path = await _covers.EnsureCoverAsync(game, cancellationToken)
+                .ConfigureAwait(false);
+            if (path is null)
+                continue;
+            game.CoverImagePath = path;
+            library.UpdateGame(game);
+            repaired++;
+        }
+        return repaired;
     }
 
     /// <summary>Similarité minimale pour qu'un doute soit réel (en dessous : IGDB n'a rien trouvé, skip).</summary>
@@ -67,6 +102,20 @@ public class GameRecognitionService : IGameRecognizer
                     Decision = GameRecognitionDecision.NotGame,
                     Confidence = 0.99,
                     Reason = "Lanceur/plateforme de jeux : pas un jeu, ignoré sans question."
+                }));
+                continue;
+            }
+
+            // Signal « pas un jeu » établi (v0.8.3 : Photos application
+            // Windows, Windhawk outil barre des tâches ajoutés sur le
+            // seul nom identique) : skip silencieux, aucune requête.
+            if (NonGameSignalRules.IsEstablishedNonGame(application))
+            {
+                results.Add((application, new GameRecognitionResult
+                {
+                    Decision = GameRecognitionDecision.NotGame,
+                    Confidence = 0.99,
+                    Reason = "Application système ou outil établi : pas un jeu, ignoré sans question."
                 }));
                 continue;
             }
@@ -123,20 +172,62 @@ public class GameRecognitionService : IGameRecognizer
             double publisherSimilarity = PublisherSimilarity(
                 application.InstalledPublisher, best.Game.Publisher);
             bool publisherCompatible = publisherSimilarity > 0;
-            bool publisherUnknown =
-                MeaningfulTokens(application.InstalledPublisher ?? string.Empty).Count == 0 ||
-                MeaningfulTokens(best.Game.Publisher ?? string.Empty).Count == 0;
-            // Certain : nom identique et rien ne contredit (éditeur
-            // compatible ou inconnu, ou installation boutique détectée).
-            // Doute réel : nom identique mais éditeurs connus et
-            // différents, ou nom seulement approchant.
-            bool confirmed = best.IsExactMatch &&
-                (publisherCompatible || publisherUnknown || store is not null);
-            var matched = MergeApplicationData(best.Game, application);
-            if (store is not null && string.IsNullOrWhiteSpace(matched.Platform))
-                matched.Platform = store;
+            bool publisherContradictory =
+                MeaningfulTokens(application.InstalledPublisher ?? string.Empty).Count > 0 &&
+                MeaningfulTokens(best.Game.Publisher ?? string.Empty).Count > 0 &&
+                !publisherCompatible;
 
-            if (confirmed && _steamGridDb is { IsConfigured: true })
+            // Signaux convergents (v0.8.3) : le nom identique seul ne
+            // suffit plus quand l'éditeur est inconnu — c'est exactement
+            // ce qui a ajouté Photos et Windhawk en v0.8.2. Certain =
+            // nom identique + au moins un signal : éditeur compatible,
+            // bibliothèque boutique / dossier de jeux, ou jeu IGDB
+            // existant sur PC au nom distinctif. Éditeur contradictoire
+            // = jamais certain.
+            bool trustedSource = store is not null ||
+                NonGameSignalRules.IsTrustedGameSource(application.DiscoverySource);
+            bool gameFolder = NonGameSignalRules.HasGameFolderSignal(application);
+            bool pcPlatform = best.Game.IgdbPlatforms.Any(p =>
+                p.Contains("PC", StringComparison.OrdinalIgnoreCase) ||
+                p.Contains("Windows", StringComparison.OrdinalIgnoreCase));
+            bool platformsKnown = best.Game.IgdbPlatforms.Count > 0;
+            bool distinctiveName = IsDistinctiveName(searchName);
+            bool convergingSignal = publisherCompatible || trustedSource ||
+                gameFolder || (pcPlatform && distinctiveName);
+            bool confirmed = best.IsExactMatch &&
+                !publisherContradictory && convergingSignal;
+
+            // Homonyme IGDB sans version PC connue (jeu navigateur/mobile
+            // du même nom qu'un outil Windows) et aucun signal contraire :
+            // ce n'est pas cette application, skip sans question.
+            if (best.IsExactMatch && platformsKnown && !pcPlatform &&
+                !publisherCompatible && !trustedSource && !gameFolder)
+            {
+                results.Add((application, new GameRecognitionResult
+                {
+                    Decision = GameRecognitionDecision.NotGame,
+                    Confidence = 0.9,
+                    Reason = "Jeu IGDB homonyme sans version PC : pas cette application, ignoré sans question."
+                }));
+                continue;
+            }
+
+            var matched = MergeApplicationData(best.Game, application);
+            if (store is not null)
+                matched.Platform = store;
+            else if (trustedSource && application.DiscoverySource is not null)
+                matched.Platform = application.DiscoverySource;
+
+            if (confirmed && _covers is not null)
+            {
+                // Jaquette IGDB d'abord, repli SteamGridDB, retry intégré.
+                string? coverPath = await _covers
+                    .EnsureCoverAsync(matched, cancellationToken)
+                    .ConfigureAwait(false);
+                if (coverPath is not null) matched.CoverImagePath = coverPath;
+            }
+            else if (confirmed && _steamGridDb is { IsConfigured: true } &&
+                     string.IsNullOrWhiteSpace(matched.CoverImageUrl))
             {
                 try
                 {
@@ -145,7 +236,7 @@ public class GameRecognitionService : IGameRecognizer
                         .ConfigureAwait(false);
                     if (coverPath is not null) matched.CoverImagePath = coverPath;
                 }
-                catch (HttpRequestException) { /* jaquette IGDB conservée en repli */ }
+                catch (HttpRequestException) { /* placeholder propre à l'écran */ }
             }
 
             results.Add((application, new GameRecognitionResult
@@ -157,11 +248,15 @@ public class GameRecognitionService : IGameRecognizer
                     ? confirmed ? 0.98 : 0.75
                     : best.NameSimilarity * 0.75,
                 Reason = confirmed
-                    ? store is not null
-                        ? $"Nom identique dans IGDB et installation {store} détectée."
-                        : "Nom identique dans IGDB, éditeur compatible ou inconnu."
+                    ? trustedSource
+                        ? $"Nom identique dans IGDB et bibliothèque {application.DiscoverySource ?? store} détectée."
+                        : publisherCompatible
+                            ? "Nom identique dans IGDB et éditeur compatible."
+                            : "Nom identique dans IGDB, jeu PC au nom distinctif."
                     : best.IsExactMatch
-                        ? "Nom identique dans IGDB, mais éditeur différent. Confirmation nécessaire."
+                        ? publisherContradictory
+                            ? "Nom identique dans IGDB, mais éditeur différent. Confirmation nécessaire."
+                            : "Nom identique dans IGDB, mais aucun signal convergent (éditeur inconnu, pas de bibliothèque). Confirmation nécessaire."
                         : $"Correspondance approximative avec {best.Game.Name} ({best.NameSimilarity:P0}). Confirmation nécessaire.",
                 MatchedGame = matched
             }));
@@ -198,7 +293,27 @@ public class GameRecognitionService : IGameRecognizer
         if (path.Contains("\\steamapps\\") || path.Contains("\\steam\\")) return "Steam";
         if (path.Contains("\\epic games\\") || path.Contains("\\epicgames\\")) return "Epic Games";
         if (path.Contains("\\gog games\\") || path.Contains("\\gog galaxy\\")) return "GOG";
+        if (path.Contains("\\hoyoplay\\")) return "HoYoPlay";
+        if (path.Contains("\\xboxgames\\")) return "Xbox";
         return null;
+    }
+
+    /// <summary>
+    /// Nom distinctif : plusieurs mots, ou un mot long non générique.
+    /// « Photos » ou « Paint » ne le sont pas ; « Aniimo », « Stumble
+    /// Guys », « Petit Planet » le sont.
+    /// </summary>
+    internal static bool IsDistinctiveName(string name)
+    {
+        string normalized = NormalizeName(name);
+        if (normalized.Length == 0)
+            return false;
+        var tokens = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (tokens.Length >= 2)
+            return true;
+        return tokens[0].Length >= 5 &&
+               tokens[0] is not ("photos" or "photo" or "paint" or "store"
+                   or "music" or "video" or "games" or "game" or "player");
     }
 
     private static GameEntry MergeApplicationData(GameEntry metadata, GameEntry application)
@@ -210,6 +325,9 @@ public class GameRecognitionService : IGameRecognizer
         metadata.IsInstalled = application.IsInstalled;
         metadata.InstalledPublisher = application.InstalledPublisher;
         metadata.InstalledDisplayVersion = application.InstalledDisplayVersion;
+        metadata.DiscoverySource = application.DiscoverySource;
+        if (!string.IsNullOrWhiteSpace(application.PlatformGameId))
+            metadata.PlatformGameId = application.PlatformGameId;
         return metadata;
     }
 

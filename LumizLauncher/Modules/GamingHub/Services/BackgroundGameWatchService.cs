@@ -308,6 +308,11 @@ public sealed class BackgroundGameWatchService : IDisposable
             LumizSettingKeys.IgdbReclassificationV082DoneAt,
             DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
 
+    private void MarkCleanupV083Done() =>
+        _database.SetSetting(
+            LumizSettingKeys.FalsePositiveCleanupV083DoneAt,
+            DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
+
     /// <summary>
     /// Intervalle du prochain cycle : celui des Paramètres (relu en base
     /// à chaque cycle et à chaque changement de réglage, effet immédiat
@@ -404,8 +409,18 @@ public sealed class BackgroundGameWatchService : IDisposable
             // Un lanceur entré par erreur avant la v0.8.2 (Steam) sort
             // de la bibliothèque, sans question.
             GameScanService.RemoveLaunchersFromLibrary(library);
+            // Nettoyage unique v0.8.3 des faux positifs nom-seul
+            // (Photos, Windhawk), jeux joués/confirmés intouchables.
+            bool cleanupV083 = string.IsNullOrWhiteSpace(
+                _database.GetSetting(LumizSettingKeys.FalsePositiveCleanupV083DoneAt));
+            if (cleanupV083)
+                GameScanService.RemoveEstablishedFalsePositives(library);
             // Chemins icône hérités de la v0.8.1 réparés vers l'exe réel.
             GameScanService.RepairLaunchPaths(library);
+            // Jaquettes manquantes (Genshin carte noire) réparées.
+            if (_recognizer is GameRecognitionService recognition)
+                await recognition.RepairMissingCoversAsync(library, cancellationToken)
+                    .ConfigureAwait(false);
 
             var applications = await _discovery.DiscoverAsync(cancellationToken)
                 .ConfigureAwait(false);
@@ -421,6 +436,7 @@ public sealed class BackgroundGameWatchService : IDisposable
 
             if (candidates.Count == 0)
             {
+                if (cleanupV083) MarkCleanupV083Done();
                 if (reclassify) MarkReclassificationDone();
                 return new BackgroundWatchResult(
                     false, null, 0, 0, 0, 0, missing, applications.Count, 0);
@@ -445,6 +461,8 @@ public sealed class BackgroundGameWatchService : IDisposable
 
             // Reclassification terminée seulement si IGDB a répondu
             // pour tout le monde ; sinon on retentera au prochain cycle.
+            if (cleanupV083 && counters.Unavailable == 0)
+                MarkCleanupV083Done();
             if (reclassify && counters.Unavailable == 0)
                 MarkReclassificationDone();
 

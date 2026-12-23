@@ -317,6 +317,14 @@ public partial class GamingHubView : UserControl
             // de la bibliothèque, sans question.
             int launchersRemoved =
                 GameScanService.RemoveLaunchersFromLibrary(_libraryService);
+            // Nettoyage unique v0.8.3 des faux positifs nom-seul
+            // (Photos, Windhawk), jeux joués/confirmés intouchables.
+            bool cleanupV083 = string.IsNullOrWhiteSpace(
+                LumizDatabase.Shared.GetSetting(
+                    LumizSettingKeys.FalsePositiveCleanupV083DoneAt));
+            int falsePositivesRemoved = cleanupV083
+                ? GameScanService.RemoveEstablishedFalsePositives(_libraryService)
+                : 0;
             // Chemins icône hérités de la v0.8.1 réparés vers l'exe réel.
             GameScanService.RepairLaunchPaths(_libraryService);
 
@@ -338,6 +346,11 @@ public partial class GamingHubView : UserControl
 
             if (candidates.Count == 0)
             {
+                if (cleanupV083)
+                    LumizDatabase.Shared.SetSetting(
+                        LumizSettingKeys.FalsePositiveCleanupV083DoneAt,
+                        DateTime.UtcNow.ToString("o",
+                            System.Globalization.CultureInfo.InvariantCulture));
                 if (reclassify)
                     LumizDatabase.Shared.SetSetting(
                         LumizSettingKeys.IgdbReclassificationV082DoneAt,
@@ -378,8 +391,18 @@ public partial class GamingHubView : UserControl
                         $"Vérification nécessaire : {application.Name}",
                         recognition.Reason,
                         dedupeKey: "game-review:" + application.ExecutablePath.ToLowerInvariant()),
-                launchersRemoved: launchersRemoved);
+                launchersRemoved: launchersRemoved,
+                falsePositivesRemoved: falsePositivesRemoved,
+                inspectedBySource: GameScanService.CountBySource(applications));
 
+            // Jaquettes manquantes des jeux déjà là (Genshin carte noire).
+            await recognitionService.RepairMissingCoversAsync(_libraryService);
+
+            if (cleanupV083 && counters.Unavailable == 0)
+                LumizDatabase.Shared.SetSetting(
+                    LumizSettingKeys.FalsePositiveCleanupV083DoneAt,
+                    DateTime.UtcNow.ToString("o",
+                        System.Globalization.CultureInfo.InvariantCulture));
             if (reclassify && counters.Unavailable == 0)
                 LumizDatabase.Shared.SetSetting(
                     LumizSettingKeys.IgdbReclassificationV082DoneAt,
@@ -392,14 +415,20 @@ public partial class GamingHubView : UserControl
             MessageBox.Show(
                 $"Analyse terminée !\n\n" +
                 $"Applications inspectées : {counters.Inspected}\n" +
+                (counters.SourcesSummary.Length > 0
+                    ? $"Sources : {counters.SourcesSummary}\n"
+                    : string.Empty) +
                 $"Jeux ajoutés : {counters.Added}\n" +
-                $"Ignorées sans question (aucun jeu IGDB, lanceurs) : {counters.Skipped}\n" +
+                $"Ignorées sans question (aucun jeu IGDB, lanceurs, système/outils) : {counters.Skipped}\n" +
                 $"Doutes réels à vérifier : {counters.Uncertain}" +
                 (counters.Unavailable > 0
                     ? $"\nIGDB injoignable, à retenter au prochain scan : {counters.Unavailable}"
                     : string.Empty) +
                 (counters.LaunchersRemoved > 0
                     ? $"\nLanceurs retirés de la bibliothèque : {counters.LaunchersRemoved}"
+                    : string.Empty) +
+                (counters.FalsePositivesRemoved > 0
+                    ? $"\nFaux positifs retirés (Photos/Windhawk…) : {counters.FalsePositivesRemoved}"
                     : string.Empty),
                 "Lumiz Intelligence",
                 MessageBoxButton.OK,

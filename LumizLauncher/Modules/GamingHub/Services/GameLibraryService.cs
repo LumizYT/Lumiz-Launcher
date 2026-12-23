@@ -78,6 +78,11 @@ public class GameLibraryService
         game.Id = existing.Id;
         game.PlayTime = existing.PlayTime;
         game.LastPlayed = existing.LastPlayed;
+        // Une réindexation ne doit jamais effacer une jaquette déjà là.
+        if (string.IsNullOrWhiteSpace(game.CoverImagePath))
+            game.CoverImagePath = existing.CoverImagePath;
+        if (string.IsNullOrWhiteSpace(game.CoverImageUrl))
+            game.CoverImageUrl = existing.CoverImageUrl;
         int index = Data.Games.IndexOf(existing);
         Data.Games[index] = game;
         _database.UpsertGame(game);

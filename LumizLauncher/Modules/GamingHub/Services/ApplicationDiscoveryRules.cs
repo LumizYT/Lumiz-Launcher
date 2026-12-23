@@ -149,9 +149,18 @@ public static class ApplicationDiscoveryRules
         return string.Empty;
     }
 
-    private static bool IsNonGameExecutable(string path)
+    private static bool IsNonGameExecutable(string path) =>
+        IsNonGameExecutableName(path);
+
+    /// <summary>Vrai pour un désinstallateur/updater/helper, jamais l'exe d'un jeu.</summary>
+    public static bool IsNonGameExecutableName(string path)
     {
-        string file = Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
+        // Chemin Windows en texte (tests hors Windows aussi).
+        string file = path.Trim().Trim('"').Split('\\', '/').LastOrDefault()
+            ?? string.Empty;
+        int dot = file.LastIndexOf('.');
+        if (dot > 0) file = file[..dot];
+        file = file.ToLowerInvariant();
         return NonGameExecutableHints.Any(hint => file.Contains(hint));
     }
 
@@ -187,7 +196,8 @@ public static class ApplicationDiscoveryRules
                 ExecutableName = Path.GetFileName(exe),
                 InstalledPublisher = entry.Publisher?.Trim(),
                 InstalledDisplayVersion = entry.DisplayVersion?.Trim(),
-                IsInstalled = true
+                IsInstalled = true,
+                DiscoverySource = "Registre"
             });
         }
         return applications;

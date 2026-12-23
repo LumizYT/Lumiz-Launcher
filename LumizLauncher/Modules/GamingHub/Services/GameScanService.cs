@@ -10,7 +10,18 @@ public sealed record GameScanCounters(
     int Skipped,
     int Uncertain,
     int Unavailable,
-    int LaunchersRemoved = 0);
+    int LaunchersRemoved = 0,
+    int FalsePositivesRemoved = 0,
+    IReadOnlyDictionary<string, int>? InspectedBySource = null)
+{
+    /// <summary>« Registre 59 · Steam 12 · Epic Games 3 » pour l'écran.</summary>
+    public string SourcesSummary =>
+        InspectedBySource is null || InspectedBySource.Count == 0
+            ? string.Empty
+            : string.Join(" · ", InspectedBySource
+                .OrderByDescending(pair => pair.Value)
+                .Select(pair => $"{pair.Key} {pair.Value}"));
+}
 
 /// <summary>
 /// Application des résultats de reconnaissance IGDB (v0.8.2), partagée
@@ -50,6 +61,41 @@ public static class GameScanService
         }
         return removed;
     }
+
+    /// <summary>
+    /// Nettoyage unique v0.8.3 des faux positifs entrés en bibliothèque
+    /// sur le seul nom identique (Photos application Windows, Windhawk
+    /// outil barre des tâches, retour réel du 23/12) : retirés sans
+    /// question et ignorés définitivement, seulement si les signaux
+    /// non-jeu sont établis et que Liam n'y a jamais joué (un jeu
+    /// confirmé/utilisé par lui n'est jamais touché). Retourne le
+    /// nombre retiré.
+    /// </summary>
+    public static int RemoveEstablishedFalsePositives(GameLibraryService library)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+        int removed = 0;
+        foreach (var game in library.Data.Games.ToList())
+        {
+            if (game.LastPlayed is not null || game.PlayTime > TimeSpan.Zero)
+                continue; // joué/confirmé par Liam : intouchable
+            if (!NonGameSignalRules.IsEstablishedNonGame(game))
+                continue;
+            if (library.RemoveGame(game.Id))
+                removed++;
+            if (!string.IsNullOrWhiteSpace(game.ExecutablePath))
+                library.IgnoreApplication(game.ExecutablePath, game.Name);
+        }
+        return removed;
+    }
+
+    /// <summary>Applications inspectées par source de découverte.</summary>
+    public static IReadOnlyDictionary<string, int> CountBySource(
+        IEnumerable<GameEntry> applications) =>
+        applications
+            .GroupBy(a => string.IsNullOrWhiteSpace(a.DiscoverySource)
+                ? "Registre" : a.DiscoverySource!)
+            .ToDictionary(g => g.Key, g => g.Count());
 
     /// <summary>
     /// Répare les jeux déjà en bibliothèque dont le chemin stocké pointe
@@ -139,7 +185,9 @@ public static class GameScanService
         Action<GameEntry>? notifyAdded = null,
         int launchersRemoved = 0,
         Func<string, bool>? fileExists = null,
-        Func<string, IEnumerable<string>>? listExecutables = null)
+        Func<string, IEnumerable<string>>? listExecutables = null,
+        int falsePositivesRemoved = 0,
+        IReadOnlyDictionary<string, int>? inspectedBySource = null)
     {
         ArgumentNullException.ThrowIfNull(library);
         ArgumentNullException.ThrowIfNull(results);
@@ -218,6 +266,7 @@ public static class GameScanService
             }
         }
         return new GameScanCounters(
-            inspected, added, skipped, uncertain, unavailable, launchersRemoved);
+            inspected, added, skipped, uncertain, unavailable, launchersRemoved,
+            falsePositivesRemoved, inspectedBySource);
     }
 }

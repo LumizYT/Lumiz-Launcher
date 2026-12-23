@@ -32,6 +32,14 @@ public static class LumizSettingKeys
     /// terminé sans IGDB injoignable.
     /// </summary>
     public const string IgdbReclassificationV082DoneAt = "gaming.igdb_reclassification_v082_done_at";
+
+    /// <summary>
+    /// Nettoyage unique v0.8.3 des faux positifs entrés sur le seul nom
+    /// identique (Photos, Windhawk chez Liam le 23/12). Posée après le
+    /// premier scan v0.8.3 terminé : ensuite, un jeu que Liam ajoute
+    /// lui-même n'est plus jamais retiré par ce nettoyage.
+    /// </summary>
+    public const string FalsePositiveCleanupV083DoneAt = "gaming.false_positive_cleanup_v083_done_at";
 }
 
 /// <summary>

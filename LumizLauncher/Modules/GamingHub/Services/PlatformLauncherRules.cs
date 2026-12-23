@@ -63,7 +63,8 @@ public static class PlatformLauncherRules
 
         string exe = string.IsNullOrWhiteSpace(executablePath)
             ? string.Empty
-            : Path.GetFileName(executablePath.Trim().Trim('"'));
+            : executablePath.Trim().Trim('"').Split('\\', '/').LastOrDefault()
+              ?? string.Empty;
         if (exe.Length == 0 || !LauncherExecutables.Contains(exe))
             return false;
 

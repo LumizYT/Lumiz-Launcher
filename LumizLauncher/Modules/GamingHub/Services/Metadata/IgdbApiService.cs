@@ -71,7 +71,10 @@ public sealed class IgdbApiService
         string name, CancellationToken cancellationToken = default)
     {
         EnsureConfigured();
-        string key = "search:" + NormalizeKey(name);
+        // Clé re-versionnée en v0.8.3 : le cache négatif v0.8.2 est
+        // invalidé une fois, les nouvelles sources et les noms corrigés
+        // sont re-cherchés ; ensuite positif et négatif restent en cache.
+        string key = "search:v083:" + NormalizeKey(name);
         string? cached = _cache.Get("igdb", key);
         if (cached is not null) return ParseGames(cached);
 
@@ -200,6 +203,11 @@ public sealed class IgdbApiService
                 CommunityRating = GetDouble(item, "rating") is { } r ? r / 20.0 : null,
                 CommunityRatingCount = GetInt(item, "rating_count"),
                 CoverImageUrl = cover,
+                // Signaux convergents v0.8.3 : un jeu IGDB sans version PC
+                // (Windhawk navigateur 2010) ne doit pas faire ajouter un
+                // outil Windows homonyme sur le seul nom identique.
+                IgdbPlatforms = GetNames(item, "platforms"),
+                IgdbCategory = GetInt(item, "category"),
                 WebsiteUrl = FirstWebsite(item),
                 Platform = "IGDB",
                 PlatformGameId = item.TryGetProperty("id", out var id)

@@ -42,6 +42,35 @@ public class GameEntry
     public string? VerificationSource { get; set; }
     public DateTime? MetadataLastUpdated { get; set; }
 
+    /// <summary>
+    /// Source de découverte (v0.8.3) : Registre, Steam, Epic Games, GOG,
+    /// HoYoPlay, Dossier jeux, Raccourci… Signal de reconnaissance : un
+    /// jeu trouvé dans une bibliothèque de boutique est un signal
+    /// convergent, un nom identique seul ne suffit plus. Non persisté.
+    /// </summary>
+    public string? DiscoverySource { get; set; }
+
+    /// <summary>Plateformes IGDB du jeu correspondant (non persisté).</summary>
+    public List<string> IgdbPlatforms { get; set; } = new();
+
+    /// <summary>Catégorie IGDB (0 = jeu principal, non persisté).</summary>
+    public int? IgdbCategory { get; set; }
+
+    /// <summary>
+    /// Jaquette affichée : fichier local téléchargé d'abord, sinon URL
+    /// IGDB directe. Avant la v0.8.3, seule la jaquette locale était
+    /// liée à l'écran : Genshin Impact (URL IGDB présente, aucun fichier
+    /// local) affichait une carte noire.
+    /// </summary>
+    public string? DisplayCoverSource =>
+        !string.IsNullOrWhiteSpace(CoverImagePath) ? CoverImagePath : CoverImageUrl;
+
+    public bool HasCover => !string.IsNullOrWhiteSpace(DisplayCoverSource);
+
+    /// <summary>Initiale du placeholder jaquette (jamais de carte noire vide).</summary>
+    public string CoverInitial =>
+        string.IsNullOrWhiteSpace(Name) ? "?" : Name.Trim()[..1].ToUpperInvariant();
+
     // Statistiques
     public DateTime? LastPlayed { get; set; }
     public TimeSpan PlayTime { get; set; }

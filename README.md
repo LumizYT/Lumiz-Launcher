@@ -6,6 +6,16 @@ Lumiz Launcher est une application Windows de bureau développée en C# / WPF av
 
 La version complète est développée sur la branche `lumiz/final-version`. La branche `main` reste inchangée pendant cette phase de construction.
 
+## Faux positifs, jeux manquants et jaquettes (v0.8.3)
+
+Correctif du retour réel de Liam le 23/12 à 21 h 50 sur la v0.8.2 (59 inspectées, 5 ajoutés, 53 ignorées, 1 doute) : Photos (application Windows) et Windhawk (outil de barre des tâches, pris pour le jeu Windhawk 2010) ajoutés comme jeux, miniatures Photos/Genshin Impact noires, jeux manquants dont Petit Planet. Animations/design inchangés, toujours aucune intégration « Programmes et fonctionnalités » :
+
+- **Signaux convergents exigés** : le nom identique seul ne suffit plus quand l'éditeur est inconnu (cause exacte des faux positifs v0.8.2). Certain = nom identique + éditeur compatible, ou bibliothèque boutique/dossier de jeux, ou jeu IGDB existant sur PC au nom distinctif ; éditeur contradictoire = jamais certain ; homonyme IGDB sans version PC = skip sans question ; application système Windows (WindowsApps/SystemApps/System32, app Microsoft intégrée au nom générique) ou outil établi (windhawk.exe) = skip silencieux avant toute requête.
+- **Découverte multi-sources** en plus du registre : bibliothèques Steam (libraryfolders.vdf + appmanifest_*.acf, exe réel dans steamapps\common), manifests Epic Games (*.item), registre GOG en lecture seule, dossiers de jeux connus sur disques fixes (HoYoPlay\games — la source qui trouve Petit Planet —, XboxGames, Epic Games, GOG Games, Games, Jeux), raccourcis menu Démarrer/Bureau résolus. Déduplication par exe réel, la source boutique gagne, compteurs inspectées par source affichés.
+- **Jaquettes** : cause de la carte noire Genshin = seule la jaquette SteamGridDB locale était affichée, l'URL IGDB stockée n'était ni téléchargée ni liée. Désormais couverture IGDB (t_cover_big) téléchargée en cache local d'abord, repli SteamGridDB, un retry sur échec temporaire, réparation des jaquettes manquantes des jeux déjà en bibliothèque au scan, URL IGDB affichée en repli et placeholder dégradé violet-cyan + initiale si aucune jaquette : jamais de carte noire vide.
+- **Nettoyage unique des faux positifs** au premier scan v0.8.3 : Photos/Windhawk entrés sur le seul nom sont retirés sans question et ignorés définitivement, seulement si les signaux non-jeu sont établis et que Liam n'y a jamais joué ; jeux joués/confirmés intouchables, et après ce nettoyage un ajout manuel n'est plus jamais retiré.
+- Cache IGDB re-versionné une fois (le négatif v0.8.2 est invalidé pour les nouvelles sources/noms corrigés), limite 4 requêtes/seconde et réponses durables intactes. Seul le test réel de Liam tranche : exe non lancé sous Windows côté développement.
+
 ## Scan IGDB à la racine : skip si rien, doute réel seulement (v0.8.2)
 
 Correctif du premier test IGDB réel de Liam le 23/12 au soir : 65 applications en « À vérifier » (7-Zip, Android Studio, 3uTools…), Steam ajouté comme un jeu, et un scan qui n'inspectait pas toutes les applications. Animations et design violet/cyan inchangés, toujours aucune intégration « Programmes et fonctionnalités » (app non validée par Liam) :

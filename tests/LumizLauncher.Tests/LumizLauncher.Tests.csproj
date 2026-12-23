@@ -27,6 +27,9 @@
     <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\Metadata\SteamGridDbApiService.cs" Link="SteamGridDbApiService.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\GameRecognitionService.cs" Link="GameRecognitionService.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\PlatformLauncherRules.cs" Link="PlatformLauncherRules.cs" />
+    <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\NonGameSignalRules.cs" Link="NonGameSignalRules.cs" />
+    <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\GameLibraryDiscoveryRules.cs" Link="GameLibraryDiscoveryRules.cs" />
+    <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\Metadata\CoverCacheService.cs" Link="CoverCacheService.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\ApplicationDiscoveryRules.cs" Link="ApplicationDiscoveryRules.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\GameScanService.cs" Link="GameScanService.cs" />
     <Compile Include="..\..\LumizLauncher\Modules\GamingHub\Services\GameLaunchRules.cs" Link="GameLaunchRules.cs" />

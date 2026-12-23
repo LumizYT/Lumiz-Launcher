@@ -272,13 +272,13 @@ public sealed class V081Tests
     {
         string csproj = File.ReadAllText(
             Path.Combine(SourceRoot(), "LumizLauncher.csproj"));
-        Assert.Contains("<Version>0.8.2</Version>", csproj);
-        Assert.Contains("<AssemblyVersion>0.8.2.0</AssemblyVersion>", csproj);
-        Assert.Contains("<FileVersion>0.8.2.0</FileVersion>", csproj);
+        Assert.Contains("<Version>0.8.3</Version>", csproj);
+        Assert.Contains("<AssemblyVersion>0.8.3.0</AssemblyVersion>", csproj);
+        Assert.Contains("<FileVersion>0.8.3.0</FileVersion>", csproj);
 
         string uninstallCsproj = File.ReadAllText(Path.Combine(
             Directory.GetParent(SourceRoot())!.FullName,
             "LumizLauncher.Uninstall", "LumizLauncher.Uninstall.csproj"));
-        Assert.Contains("<Version>0.8.2</Version>", uninstallCsproj);
+        Assert.Contains("<Version>0.8.3</Version>", uninstallCsproj);
     }
 }
