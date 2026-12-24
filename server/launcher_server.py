@@ -29,15 +29,23 @@ Configuration par variables d'environnement :
     LAUNCHER_BUG_RATE_WINDOW fenêtre en secondes (défaut 600)
     LAUNCHER_BUG_GLOBAL_LIMIT rapports max par fenêtre, toutes sources (défaut 100)
     LAUNCHER_MODE            all (défaut, tests privés), download
-                             (GET statique seul, aucun POST) ou
+                             (GET statique seul, aucun POST),
                              bugreport (POST rapports seul, aucun
-                             fichier statique) : séparation prévue
-                             pour l'exposition publique isolée
+                             fichier statique) ou admin (lecture
+                             authentifiée des rapports, v0.9.1) :
+                             séparation prévue pour l'exposition
+                             publique isolée. L'admin n'existe QUE
+                             en mode admin : les modes publics
+                             répondent 404 sur ses chemins.
+    LAUNCHER_ADMIN_TOKEN     token Bearer admin (mode admin
+                             seulement, jamais dans le code)
 """
 
 from __future__ import annotations
 
 import hashlib
+import hmac
+import ipaddress
 import json
 import os
 import re
@@ -47,7 +55,7 @@ import uuid
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 BASE_DIR = Path(__file__).resolve().parent
 PAYLOAD_DIR = Path(os.environ.get("LAUNCHER_PAYLOAD_DIR", BASE_DIR / "payload"))
@@ -58,7 +66,8 @@ RATE_LIMIT = int(os.environ.get("LAUNCHER_BUG_RATE_LIMIT", "5"))
 RATE_WINDOW = int(os.environ.get("LAUNCHER_BUG_RATE_WINDOW", "600"))
 GLOBAL_LIMIT = int(os.environ.get("LAUNCHER_BUG_GLOBAL_LIMIT", "100"))
 MODE = os.environ.get("LAUNCHER_MODE", "all")
-if MODE not in ("all", "download", "bugreport"):
+ADMIN_TOKEN = os.environ.get("LAUNCHER_ADMIN_TOKEN", "")
+if MODE not in ("all", "download", "bugreport", "admin"):
     raise SystemExit(f"LAUNCHER_MODE invalide : {MODE}")
 
 MAX_BUG_BODY = 16 * 1024
@@ -178,6 +187,83 @@ def validate_bug_payload(data: object) -> dict | None:
     }
 
 
+ADMIN_STATUSES = ("read", "resolved")
+
+
+def load_report_statuses() -> dict[str, str]:
+    path = DATA_DIR / "bug-report-status.json"
+    if path.is_file():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return {k: v for k, v in data.items()
+                        if isinstance(k, str) and v in ADMIN_STATUSES}
+        except ValueError:
+            pass
+    return {}
+
+
+def admin_reports(limit: int = 100) -> list[dict]:
+    """Rapports pour la vue admin Liam : texte + version +
+    horodatages + statut. Le hash source n'est jamais exposé,
+    aucun champ perso n'existe dans le stockage."""
+    statuses = load_report_statuses()
+    path = DATA_DIR / "bug-reports.jsonl"
+    reports = []
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                record = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(record, dict):
+                continue
+            report_id = record.get("reportId")
+            if not isinstance(report_id, str):
+                continue
+            reports.append({
+                "reportId": report_id,
+                "appVersion": record.get("appVersion", ""),
+                "message": record.get("message", ""),
+                "submittedAtUtc": record.get("submittedAtUtc", ""),
+                "receivedAtUtc": record.get("receivedAtUtc", ""),
+                "status": statuses.get(report_id, "new"),
+            })
+    reports.reverse()  # plus récents d'abord
+    return reports[:max(1, min(limit, 500))]
+
+
+def set_report_status(report_id: str, status: str) -> bool:
+    """Marquer lu/résolu : statut séparé, rapport jamais supprimé."""
+    if status not in ADMIN_STATUSES:
+        return False
+    try:
+        report_id = str(uuid.UUID(report_id))
+    except ValueError:
+        return False
+    with STORE_LOCK:
+        if report_id not in known_report_ids():
+            return False
+        statuses = load_report_statuses()
+        statuses[report_id] = status
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = DATA_DIR / "bug-report-status.json.tmp"
+        tmp.write_text(json.dumps(statuses, ensure_ascii=False),
+                       encoding="utf-8")
+        tmp.replace(DATA_DIR / "bug-report-status.json")
+    return True
+
+
+def is_private_admin_source(source_ip: str) -> bool:
+    """Admin boucle locale ou Tailscale (100.64.0.0/10) seulement."""
+    try:
+        ip = ipaddress.ip_address(source_ip)
+    except ValueError:
+        return False
+    return ip.is_loopback or ip in ipaddress.ip_network("100.64.0.0/10")
+
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "LauncherEndpoint/1.0"
     protocol_version = "HTTP/1.1"
@@ -204,8 +290,37 @@ class Handler(BaseHTTPRequestHandler):
     def do_HEAD(self) -> None:
         self._handle_get(head=True)
 
+    def _admin_authorized(self) -> bool:
+        # Admin uniquement en mode admin séparé : les services
+        # publics (download/bugreport/all) ne l'exposent jamais.
+        if MODE != "admin" or len(ADMIN_TOKEN) < 32:
+            return False
+        if not is_private_admin_source(self.client_address[0]):
+            return False
+        header = self.headers.get("Authorization", "")
+        if not header.startswith("Bearer "):
+            return False
+        return hmac.compare_digest(header[7:].strip(), ADMIN_TOKEN)
+
     def _handle_get(self, head: bool) -> None:
-        path = unquote(urlparse(self.path).path)
+        parsed = urlparse(self.path)
+        path = unquote(parsed.path)
+        if path == "/launcher/admin/bug-reports":
+            if MODE != "admin":
+                self._send_json(404, {"error": "not found"})
+                return
+            if not self._admin_authorized():
+                self._send_json(401, {"error": "unauthorized"})
+                return
+            try:
+                limit = int(parse_qs(parsed.query).get("limit", ["100"])[0])
+            except ValueError:
+                limit = 100
+            self._send_json(200, {"reports": admin_reports(limit)})
+            return
+        if MODE == "admin" and path not in ("/", "/health"):
+            self._send_json(404, {"error": "not found"})
+            return
         if path in ("/", "/health"):
             self._send_json(200, {"status": "ok", "service": "launcher-endpoint"})
             return
@@ -277,9 +392,40 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(chunk)
                 remaining -= len(chunk)
 
+    def do_PATCH(self) -> None:
+        path = unquote(urlparse(self.path).path)
+        prefix = "/launcher/admin/bug-reports/"
+        if MODE != "admin" or not path.startswith(prefix):
+            self._send_json(404, {"error": "not found"})
+            return
+        if not self._admin_authorized():
+            self._send_json(401, {"error": "unauthorized"})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+        if length <= 0 or length > 1024:
+            self._send_json(413, {"error": "body size invalid"})
+            return
+        try:
+            data = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            self._send_json(400, {"error": "invalid json"})
+            return
+        status = data.get("status") if isinstance(data, dict) else None
+        if status not in ADMIN_STATUSES:
+            self._send_json(400, {"error": "invalid status"})
+            return
+        if not set_report_status(path[len(prefix):], status):
+            self._send_json(404, {"error": "not found"})
+            return
+        self._send_json(200, {"reportId": path[len(prefix):],
+                              "status": status})
+
     def do_POST(self) -> None:
         path = unquote(urlparse(self.path).path)
-        if MODE == "download" or path not in ("/launcher/bug-reports", "/api/bug-report"):
+        if MODE in ("download", "admin") or path not in ("/launcher/bug-reports", "/api/bug-report"):
             self._send_json(404, {"error": "not found"})
             return
 

@@ -44,6 +44,7 @@
     <Compile Include="..\..\LumizLauncher\Core\Services\AppIdentity.cs" Link="AppIdentity.cs" />
     <Compile Include="..\..\LumizLauncher\Core\Services\DisplayNameService.cs" Link="DisplayNameService.cs" />
     <Compile Include="..\..\LumizLauncher\Core\Services\BugReportService.cs" Link="BugReportService.cs" />
+    <Compile Include="..\..\LumizLauncher\Core\Services\BugAdminService.cs" Link="BugAdminService.cs" />
     <Compile Include="..\..\LumizLauncher\Core\Services\SingleInstancePolicy.cs" Link="SingleInstancePolicy.cs" />
     <Compile Include="..\..\LumizLauncher\Core\Services\UninstallPlan.cs" Link="UninstallPlan.cs" />
     <Compile Include="..\..\LumizLauncher\Core\Services\WatchIntervalSelector.cs" Link="WatchIntervalSelector.cs" />

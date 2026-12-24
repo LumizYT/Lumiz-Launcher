@@ -44,6 +44,7 @@ public static class AppIdentity
     public const string UserSecretsId = "29da673b-0b05-46ca-896d-05aa1aa58d1a";
     public const string SingleInstancePrefix = @"Local\Launcher.SingleInstance";
     public const bool BugReportEnabled = true;
+    public const bool BugAdminEnabled = false;
     public const bool DisplayNameCustomizable = true;
 
     /// <summary>Segments du dossier de données sous %LocalAppData%.</summary>
@@ -73,6 +74,7 @@ public static class AppIdentity
     public const string UserSecretsId = "971992a4-7e6a-44c4-b568-7336591d5983";
     public const string SingleInstancePrefix = @"Local\LaboratoireLumiz.LumizLauncher.SingleInstance";
     public const bool BugReportEnabled = false;
+    public const bool BugAdminEnabled = true;
     public const bool DisplayNameCustomizable = false;
 
     /// <summary>Segments du dossier de données sous %LocalAppData%.</summary>

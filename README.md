@@ -7,7 +7,7 @@ bleu-noir, violet électrique vers cyan, pensée pour le confort : tout est
 automatique, rien à configurer pour démarrer, et l'application reste légère
 en arrière-plan.
 
-- **Version : 0.9.0**
+- **Version : 0.9.1**
 - **Plateforme : Windows 10/11, 64 bits**
 - **Dépôt :** [github.com/LumizYT/Lumiz-Launcher](https://github.com/LumizYT/Lumiz-Launcher)
   *(le nom du dépôt est historique ; l'application publique s'appelle
@@ -15,7 +15,7 @@ en arrière-plan.
 
 > **État de la distribution publique (important, en toute honnêteté)**
 >
-> La v0.9.0 est prête côté application, installateur et désinstallateur,
+> La v0.9.1 est prête côté application, installateur et désinstallateur,
 > mais **l'hébergement public du téléchargement n'est pas encore ouvert**.
 > L'installateur pointe pour l'instant sur une URL placeholder
 > (`https://example.invalid/launcher/manifest.json`, un domaine réservé

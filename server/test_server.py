@@ -160,6 +160,95 @@ class EndpointTest(unittest.TestCase):
         finally:
             launcher_server.MODE = original
 
+    # ---- Admin v0.9.1 : mode séparé, jamais public ----
+
+    def admin_request(self, method, path, token=None, payload=None):
+        body = json.dumps(payload).encode() if payload is not None else None
+        headers = {"Content-Type": "application/json"}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        request = urllib.request.Request(
+            self.url(path), data=body, method=method, headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return response.status, json.loads(response.read())
+        except urllib.error.HTTPError as error:
+            return error.code, json.loads(error.read())
+
+    def test_admin_absent_des_modes_publics(self) -> None:
+        original = launcher_server.MODE
+        try:
+            for mode in ("all", "download", "bugreport"):
+                launcher_server.MODE = mode
+                status, _ = self.admin_request(
+                    "GET", "/launcher/admin/bug-reports",
+                    token="x" * 40)
+                self.assertEqual(status, 404, mode)
+        finally:
+            launcher_server.MODE = original
+
+    def test_admin_auth_lecture_et_statut_sans_suppression(self) -> None:
+        original_mode = launcher_server.MODE
+        original_token = launcher_server.ADMIN_TOKEN
+        token = "t" * 40
+        try:
+            # Un rapport stocké directement (hors rate-limit HTTP).
+            payload = launcher_server.validate_bug_payload(
+                self.bug_payload(777))
+            launcher_server.store_bug_report("127.0.0.1", payload)
+            launcher_server.MODE = "admin"
+            launcher_server.ADMIN_TOKEN = token
+            # Sans token / mauvais token : refusé.
+            status, _ = self.admin_request(
+                "GET", "/launcher/admin/bug-reports")
+            self.assertEqual(status, 401)
+            status, _ = self.admin_request(
+                "GET", "/launcher/admin/bug-reports", token="mauvais")
+            self.assertEqual(status, 401)
+            # Avec token : lecture, aucun hash source exposé.
+            status, body = self.admin_request(
+                "GET", "/launcher/admin/bug-reports", token=token)
+            self.assertEqual(status, 200)
+            mine = [r for r in body["reports"]
+                    if r["reportId"] == payload["reportId"]]
+            self.assertEqual(len(mine), 1)
+            self.assertEqual(mine[0]["status"], "new")
+            self.assertNotIn("sourceHash", mine[0])
+            # Statique et POST public refusés en mode admin.
+            status, _, _ = self.get("/launcher/manifest.json")
+            self.assertEqual(status, 404)
+            # Marquer résolu : statut changé, rapport toujours là.
+            status, _ = self.admin_request(
+                "PATCH",
+                f"/launcher/admin/bug-reports/{payload['reportId']}",
+                token=token, payload={"status": "resolved"})
+            self.assertEqual(status, 200)
+            status, body = self.admin_request(
+                "GET", "/launcher/admin/bug-reports", token=token)
+            mine = [r for r in body["reports"]
+                    if r["reportId"] == payload["reportId"]]
+            self.assertEqual(mine[0]["status"], "resolved")
+            # Suppression impossible via l'API admin.
+            status, _ = self.admin_request(
+                "PATCH",
+                f"/launcher/admin/bug-reports/{payload['reportId']}",
+                token=token, payload={"status": "deleted"})
+            self.assertEqual(status, 400)
+        finally:
+            launcher_server.MODE = original_mode
+            launcher_server.ADMIN_TOKEN = original_token
+            # Nettoyage du rapport de test admin (dossier temporaire
+            # des tests uniquement) pour ne pas fausser les comptes.
+            store = launcher_server.DATA_DIR / "bug-reports.jsonl"
+            if store.is_file():
+                kept = [line for line in store.read_text(
+                    encoding="utf-8").splitlines()
+                    if "000000000777" not in line]
+                store.write_text(
+                    "\n".join(kept) + ("\n" if kept else ""),
+                    encoding="utf-8")
+
+
 
 if __name__ == "__main__":
     unittest.main()

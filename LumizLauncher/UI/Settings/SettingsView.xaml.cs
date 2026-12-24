@@ -344,6 +344,8 @@ public partial class SettingsView : UserControl
                 panel.Children.Add(openFolder);
 #if PUBLIC_LAUNCHER
                 AddBugReportSection(panel);
+#else
+                AddBugAdminSection(panel);
 #endif
                 AddResetSection(panel);
                 AddUninstallSection(panel);
@@ -554,6 +556,41 @@ public partial class SettingsView : UserControl
         };
         button.Click += async (_, _) =>
             await BugReportWindow.ShowAsync(Window.GetWindow(this));
+        stack.Children.Add(button);
+        panel.Children.Add(CreateCard(stack));
+    }
+#endif
+
+#if !PUBLIC_LAUNCHER
+    /// <summary>
+    /// Vue admin des bugs signalés (saveur Liam uniquement,
+    /// v0.9.1) : voir les rapports de tout le monde en lecture
+    /// seule, aucun bouton signaler ici. Code admin exclu du
+    /// binaire public à la compilation.
+    /// </summary>
+    private void AddBugAdminSection(StackPanel panel)
+    {
+        var stack = new StackPanel();
+        stack.Children.Add(CreateText(
+            "Bugs signalés — vue admin", 12,
+            (Brush)FindResource("LumizText"), FontWeights.SemiBold));
+        var description = CreateText(
+            "Rapports envoyés depuis la version publique (texte + " +
+            "version, aucune information personnelle), en lecture " +
+            "seule. Accès authentifié par token user secrets, " +
+            "boucle locale ou Tailscale seulement.",
+            10, (Brush)FindResource("LumizSecondaryText"),
+            FontWeights.Normal);
+        description.Margin = new Thickness(0, 6, 0, 12);
+        stack.Children.Add(description);
+        var button = new Button
+        {
+            Content = "Voir les bugs signalés",
+            Style = (Style)FindResource("LumizButtonStyle"),
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        button.Click += (_, _) =>
+            BugAdminWindow.Show(Window.GetWindow(this));
         stack.Children.Add(button);
         panel.Children.Add(CreateCard(stack));
     }

@@ -31,9 +31,9 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon Condition="Exists('Assets\Icône.ico')">Assets\Icône.ico</ApplicationIcon>
-    <Version>0.9.0</Version>
-    <AssemblyVersion>0.9.0.0</AssemblyVersion>
-    <FileVersion>0.9.0.0</FileVersion>
+    <Version>0.9.1</Version>
+    <AssemblyVersion>0.9.1.0</AssemblyVersion>
+    <FileVersion>0.9.1.0</FileVersion>
   </PropertyGroup>
 
   <!-- Saveur Liam (défaut) -->
@@ -72,9 +72,14 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
   </ItemGroup>
 
-  <!-- Bug report : code absent du binaire Liam, pas seulement masqué. -->
+  <!-- Bug report : code absent du binaire Liam, pas seulement masqué.
+       Vue admin bugs : code absent du binaire public (v0.9.1). -->
   <ItemGroup Condition="'$(LauncherFlavor)'=='Liam'">
     <Compile Remove="Core\Services\BugReportService.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(LauncherFlavor)'=='Public'">
+    <Compile Remove="Core\Services\BugAdminService.cs" />
+    <Compile Remove="UI\Dialogs\BugAdminWindow.cs" />
   </ItemGroup>
 
   <!-- Endpoint bug report embarqué au build (saveur publique). -->

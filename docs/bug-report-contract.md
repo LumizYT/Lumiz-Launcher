@@ -94,3 +94,29 @@ envois réussis). Un fichier n'est supprimé qu'après une réponse 2xx.
 La réinitialisation de l'app renomme tout le dossier de données en
 sauvegarde datée : les rapports non envoyés y sont conservés avec le
 reste, jamais envoyés depuis la sauvegarde.
+
+## Vue admin (v0.9.1, saveur Liam seulement)
+
+La saveur Liam ne signale pas : Paramètres → « Bugs signalés —
+vue admin » lit les rapports en lecture seule. La saveur
+publique ne contient ni le code admin ni aucun accès admin.
+
+- Serveur : mode séparé `LAUNCHER_MODE=admin`, absent des modes
+  publics `download`/`bugreport` (qui répondent 404 sur les
+  chemins admin). À lancer en boucle locale ou interface
+  Tailscale seulement, jamais exposé publiquement.
+- `GET /launcher/admin/bug-reports?limit=100` avec
+  `Authorization: Bearer <token>` : rapports récents d'abord
+  (`reportId`, `appVersion`, `message`, horodatages, `status`),
+  jamais le hash source ni aucune info perso.
+- `PATCH /launcher/admin/bug-reports/<reportId>` avec
+  `{"status":"read"|"resolved"}` : statut séparé, aucune
+  suppression définitive possible.
+- Token serveur : variable d'environnement
+  `LAUNCHER_ADMIN_TOKEN` (32 caractères minimum), jamais dans
+  le code/GitHub. Token client : user secrets `BugAdmin:Token`,
+  endpoint user secrets `BugAdmin:Endpoint` ou fichier local
+  `bug-admin.json` (endpoint seulement). Le client refuse tout
+  endpoint admin hors boucle locale/Tailscale.
+- Non configuré ou serveur injoignable : la vue admin affiche
+  un état honnête « non connectée », aucun rapport inventé.
