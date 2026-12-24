@@ -348,6 +348,9 @@ public partial class GamingHubView : UserControl
             // de la bibliothèque, sans question.
             int launchersRemoved =
                 GameScanService.RemoveLaunchersFromLibrary(_libraryService);
+            // Doublons d'accès déjà présents (v0.9.9 : Minecraft
+            // Store + Minecraft Launcher) fusionnés en un seul jeu.
+            _libraryService.MergeDuplicateGames();
             // Nettoyage unique v0.8.3 des faux positifs nom-seul
             // (Photos, Windhawk), jeux joués/confirmés intouchables.
             bool cleanupV083 = string.IsNullOrWhiteSpace(

@@ -150,6 +150,19 @@ public class GameRecognitionService : IGameRecognizer
             progress?.Report(
                 $"Analyse IGDB {inspected}/{applications.Count} : {application.Name}");
 
+            // L'application elle-même (v0.9.9) : jamais un jeu,
+            // aucune requête IGDB, skip silencieux.
+            if (SelfApplicationRules.IsSelfApplication(application))
+            {
+                results.Add((application, new GameRecognitionResult
+                {
+                    Decision = GameRecognitionDecision.NotGame,
+                    Confidence = 0.99,
+                    Reason = "C'est cette application elle-même : pas un jeu, ignorée sans question."
+                }));
+                continue;
+            }
+
             // Lanceur/plateforme : jamais un jeu, aucune requête IGDB.
             if (PlatformLauncherRules.IsPlatformLauncher(application))
             {

@@ -19,9 +19,9 @@
     <Product>Install Launcher</Product>
     <Description>Installateur en ligne de Launcher : téléchargement vérifié par SHA-256, extraction dans le dossier choisi, raccourcis et désinstallateur.</Description>
     <Company>Launcher</Company>
-    <Version>0.9.8</Version>
-    <AssemblyVersion>0.9.8.0</AssemblyVersion>
-    <FileVersion>0.9.8.0</FileVersion>
+    <Version>0.9.9</Version>
+    <AssemblyVersion>0.9.9.0</AssemblyVersion>
+    <FileVersion>0.9.9.0</FileVersion>
     <ApplicationIcon>Assets\installer.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>true</InvariantGlobalization>

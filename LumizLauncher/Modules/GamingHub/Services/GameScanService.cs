@@ -64,7 +64,10 @@ public static class GameScanService
         {
             if (game.IsManuallyAdded)
                 continue; // choix explicite de Liam : jamais retiré
-            if (!PlatformLauncherRules.IsPlatformLauncher(game))
+            // Lanceur/plateforme, ou l'application elle-même entrée
+            // par erreur avant la v0.9.9 : retirée sans question.
+            if (!PlatformLauncherRules.IsPlatformLauncher(game) &&
+                !SelfApplicationRules.IsSelfApplication(game))
                 continue;
             if (library.RemoveGame(game.Id))
                 removed++;

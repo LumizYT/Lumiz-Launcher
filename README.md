@@ -7,16 +7,16 @@ bleu-noir, violet électrique vers cyan, pensée pour le confort : tout est
 automatique, rien à configurer pour démarrer, et l'application reste légère
 en arrière-plan.
 
-- **Version : 0.9.8** (installateur et application)
+- **Version : 0.9.9** (installateur et application)
 - **Plateforme : Windows 10/11, 64 bits**
 - **Dépôt :** [github.com/LumizYT/Lumiz-Launcher](https://github.com/LumizYT/Lumiz-Launcher)
   *(le nom du dépôt est historique ; l'application publique s'appelle
   simplement « Launcher »)*
 
-> **Téléchargement officiel — v0.9.8**
+> **Téléchargement officiel — v0.9.9**
 >
-> Télécharge uniquement **[Install Launcher.exe](https://github.com/LumizYT/Lumiz-Launcher/releases/download/v0.9.8/Install%20Launcher.exe)**
-> depuis la [release v0.9.8](https://github.com/LumizYT/Lumiz-Launcher/releases/tag/v0.9.8),
+> Télécharge uniquement **[Install Launcher.exe](https://github.com/LumizYT/Lumiz-Launcher/releases/download/v0.9.9/Install%20Launcher.exe)**
+> depuis la [release v0.9.9](https://github.com/LumizYT/Lumiz-Launcher/releases/tag/v0.9.9),
 > puis lance-le : c'est une installation Windows classique. Il
 > télécharge l'application depuis GitHub Releases, vérifie son
 > empreinte SHA-256 et l'installe dans le dossier que tu choisis
@@ -30,8 +30,8 @@ en arrière-plan.
 > SmartScreen peut afficher « éditeur inconnu » — choisis
 > « Informations complémentaires » puis « Exécuter quand même » si tu
 > fais confiance à cette source.
-> SHA-256 de `Install Launcher.exe` v0.9.8 : voir `SHA256SUMS.txt`
-> de la release v0.9.8.
+> SHA-256 de `Install Launcher.exe` v0.9.9 : voir `SHA256SUMS.txt`
+> de la release v0.9.9.
 
 ---
 
@@ -72,6 +72,13 @@ en arrière-plan.
 - **Ajout manuel** possible depuis Paramètres → Général, pour un jeu que
   la détection aurait manqué : un jeu ajouté à la main n'est jamais retiré
   par un scan.
+- **Jaquette manuelle** : bouton **Ajouter une jaquette…** à côté de
+  « Ajouter un jeu… » pour les jeux sans jaquette — image sur ton
+  ordinateur, URL https, ou recherche automatique IGDB / SteamGridDB.
+- **Pas de doublons ni d'auto-détection** : Launcher ne s'ajoute jamais
+  lui-même comme jeu, et Minecraft (Microsoft Store + Minecraft
+  Launcher) ne compte qu'une seule fois, avec le lancement le plus
+  fiable et sa jaquette.
 - Compteurs honnêtes affichés en fin de scan : applications inspectées,
   jeux ajoutés, ignorées, doutes réels.
 
@@ -321,7 +328,25 @@ l'entrée existante et marque le jeu comme manuel : aucun scan ultérieur
 ne le retirera. L'ajout manuel complète la détection automatique, il ne
 la remplace pas.
 
-### 5. Vérifier que tout est configuré
+### 5. Ajouter une jaquette manuellement
+
+Si un jeu reste sans jaquette après les scans :
+
+1. Ouvre **Paramètres → Général → Bibliothèque et reconnaissance**.
+2. Clique sur **Ajouter une jaquette…**, à côté de **Ajouter un jeu…**.
+3. Choisis le jeu sans jaquette dans la liste.
+4. Choisis la source de l'image :
+   - **Image sur cet ordinateur…** : un fichier PNG, JPG, WebP, GIF ou
+     BMP déjà sur ton PC ;
+   - **Depuis une URL (https)…** : l'adresse https directe de l'image ;
+   - **Rechercher automatiquement (IGDB / SteamGridDB)** : Launcher
+     retente la recherche de jaquette pour ce jeu précis.
+
+L'image est vérifiée (vraie image, taille raisonnable), copiée dans le
+dossier local des jaquettes et appliquée immédiatement. Si l'image est
+invalide ou introuvable, rien n'est écrasé : réessaie avec une autre.
+
+### 6. Vérifier que tout est configuré
 
 Après avoir enregistré les clés et rouvert Launcher :
 
@@ -331,8 +356,9 @@ Après avoir enregistré les clés et rouvert Launcher :
    ajoutés, ignorées et doutes réels.
 3. Ouvre un jeu ajouté et clique sur **Lancer** : le vrai exécutable du
    jeu doit démarrer, jamais son icône ou sa jaquette.
-4. Si une jaquette manque, relance un scan plus tard : la récupération
-   est retentée et un échec d'image n'est jamais bloquant.
+4. Si une jaquette manque, relance un scan plus tard, ou ajoute-la à la
+   main via **Ajouter une jaquette…** (image locale, URL https ou
+   recherche IGDB / SteamGridDB).
 
 ---
 
@@ -352,6 +378,7 @@ Copie-colle cette commandes dans PowerShell :
 ```powershell
 cd "$env:LocalAppData\Programs\Launcher"
 .\Launcher.exe --set-display-name "Mon Nom"
+.\Launcher.exe --get-display-name
 ```
 
 Pour annuler :
@@ -521,6 +548,13 @@ archives ZIP. Une mise à jour ne supprime jamais tes données.
   les scans.
 - **Une jaquette est absente** : un placeholder propre s'affiche et la
   récupération est retentée au scan suivant ; ce n'est jamais bloquant.
+  Tu peux aussi l'ajouter toi-même : Paramètres → Général →
+  **Ajouter une jaquette…** (image locale, URL https ou recherche
+  automatique IGDB / SteamGridDB).
+- **Minecraft apparaît en double** (Microsoft Store + Minecraft
+  Launcher) : depuis la v0.9.9, un scan fusionne les deux accès en un
+  seul jeu « Minecraft », lancé par le Minecraft Launcher, jaquette et
+  temps de jeu conservés. Launcher ne s'ajoute pas non plus lui-même.
 - **Launcher semble déjà ouvert** : c'est l'instance unique — la fenêtre
   existante revient au premier plan, y compris depuis la zone de
   notification.

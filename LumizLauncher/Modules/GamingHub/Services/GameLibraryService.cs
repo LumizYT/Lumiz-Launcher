@@ -53,6 +53,41 @@ public class GameLibraryService
         if (exists)
             return false;
 
+        // Doublon d'accès (v0.9.9 : Minecraft Store + Minecraft
+        // Launcher) : un seul jeu reste, l'entrée au lancement le
+        // plus fiable est gardée, jaquette/temps de jeu fusionnés,
+        // et le chemin écarté est ignoré pour ne jamais revenir.
+        var duplicate = Data.Games.FirstOrDefault(existing =>
+            DuplicateGameRules.AreDuplicates(existing, game));
+        if (duplicate is not null)
+        {
+            var kept = DuplicateGameRules.Preferred(duplicate, game);
+            var dropped = ReferenceEquals(kept, duplicate) ? game : duplicate;
+            DuplicateGameRules.MergeInto(kept, dropped);
+            if (ReferenceEquals(kept, game))
+            {
+                // Le nouvel accès lance mieux : il remplace l'ancien
+                // en gardant son Id (temps de jeu déjà fusionné).
+                game.Id = duplicate.Id;
+                int index = Data.Games.IndexOf(duplicate);
+                Data.Games[index] = game;
+                _database.UpsertGame(game);
+                if (!string.IsNullOrWhiteSpace(duplicate.ExecutablePath) &&
+                    !SamePath(duplicate.ExecutablePath, game.ExecutablePath))
+                    IgnoreApplication(duplicate.ExecutablePath, duplicate.Name);
+            }
+            else
+            {
+                _database.UpsertGame(duplicate);
+                if (!string.IsNullOrWhiteSpace(game.ExecutablePath))
+                    IgnoreApplication(game.ExecutablePath, game.Name);
+            }
+            if (!string.IsNullOrWhiteSpace(kept.ExecutablePath))
+                RecordDecision(kept.ExecutablePath, GameDecisionKind.Confirmed, kept.Name);
+            Data.LastSaved = DateTime.Now;
+            return false;
+        }
+
         Data.Games.Add(game);
         _database.UpsertGame(game);
         if (!string.IsNullOrWhiteSpace(game.ExecutablePath))
@@ -153,6 +188,46 @@ public class GameLibraryService
         Data.LastSaved = DateTime.Now;
 
         return true;
+    }
+
+    /// <summary>
+    /// Nettoyage des doublons déjà en bibliothèque (v0.9.9 :
+    /// Minecraft Microsoft Store + Minecraft Launcher comptés deux
+    /// fois chez Liam). Pour chaque famille doublon, l'entrée au
+    /// lancement le plus fiable est gardée, l'autre est fusionnée
+    /// (jaquette, temps de jeu) puis retirée et ignorée pour ne
+    /// jamais revenir au scan. Un doublon ajouté manuellement n'est
+    /// fusionné que dans l'entrée gardée (son statut manuel suit),
+    /// jamais perdu silencieusement. Retourne le nombre retiré.
+    /// </summary>
+    public int MergeDuplicateGames()
+    {
+        int removed = 0;
+        foreach (var group in Data.Games
+                     .GroupBy(g => DuplicateGameRules.DuplicateFamilyKey(g))
+                     .Where(g => g.Key is not null && g.Count() > 1)
+                     .ToList())
+        {
+            var ordered = group
+                .OrderByDescending(DuplicateGameRules.LaunchPreferenceScore)
+                .ToList();
+            var kept = ordered[0];
+            foreach (var duplicate in ordered.Skip(1))
+            {
+                DuplicateGameRules.MergeInto(kept, duplicate);
+                if (RemoveGame(duplicate.Id))
+                    removed++;
+                if (!string.IsNullOrWhiteSpace(duplicate.ExecutablePath) &&
+                    !SamePath(duplicate.ExecutablePath, kept.ExecutablePath))
+                    IgnoreApplication(duplicate.ExecutablePath, duplicate.Name);
+            }
+            _database.UpsertGame(kept);
+            if (!string.IsNullOrWhiteSpace(kept.ExecutablePath))
+                RecordDecision(kept.ExecutablePath, GameDecisionKind.Confirmed, kept.Name);
+        }
+        if (removed > 0)
+            Data.LastSaved = DateTime.Now;
+        return removed;
     }
 
     public void UpdateGame(GameEntry updatedGame)

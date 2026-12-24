@@ -72,6 +72,14 @@ public static class GameMetadataServices
             cache: new DatabaseMetadataCache(LumizDatabase.Shared));
     }
 
+    /// <summary>Dossier des jaquettes locales (Covers).</summary>
+    public static string CoversDirectory => Path.Combine(
+        LumizDatabase.DefaultRootDirectory, "GamingHub", "Covers");
+
+    /// <summary>Cache jaquettes IGDB → SteamGridDB (recherche auto v0.9.9).</summary>
+    public static CoverCacheService CreateCoverCacheService() =>
+        new(CoversDirectory, CreateSteamGridDbService());
+
     public static GameRecognitionService CreateRecognitionService()
     {
         var igdb = CreateIgdbService();

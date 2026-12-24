@@ -66,8 +66,10 @@ public static class GameScanPlanner
     {
         ArgumentNullException.ThrowIfNull(applications);
         ArgumentNullException.ThrowIfNull(library);
-        return applications
+        var selected = applications
             .Where(app => !string.IsNullOrWhiteSpace(app.ExecutablePath))
+            // L'application elle-même n'est jamais un candidat (v0.9.9).
+            .Where(app => !SelfApplicationRules.IsSelfApplication(app))
             .Where(app => fullReindex
                 ? !library.IsRejected(app.ExecutablePath) &&
                   !library.IsIgnored(app.ExecutablePath)
@@ -78,6 +80,16 @@ public static class GameScanPlanner
                   (includeDeferred && library.IsDeferred(app.ExecutablePath)))
             .GroupBy(app => LumizDatabase.NormalizePath(app.ExecutablePath))
             .Select(group => group.First())
+            .ToList();
+        // Doublons d'accès (v0.9.9 : Minecraft Store + Minecraft
+        // Launcher découverts ensemble) : un seul candidat analysé,
+        // celui au lancement le plus fiable.
+        return selected
+            .GroupBy(app => DuplicateGameRules.DuplicateFamilyKey(app)
+                            ?? LumizDatabase.NormalizePath(app.ExecutablePath))
+            .Select(group => group
+                .OrderByDescending(DuplicateGameRules.LaunchPreferenceScore)
+                .First())
             .ToList();
     }
 
@@ -409,6 +421,9 @@ public sealed class BackgroundGameWatchService : IDisposable
             // Un lanceur entré par erreur avant la v0.8.2 (Steam) sort
             // de la bibliothèque, sans question.
             GameScanService.RemoveLaunchersFromLibrary(library);
+            // Doublons d'accès déjà présents (v0.9.9 : Minecraft
+            // Store + Minecraft Launcher) fusionnés en un seul jeu.
+            library.MergeDuplicateGames();
             // Nettoyage unique v0.8.3 des faux positifs nom-seul
             // (Photos, Windhawk), jeux joués/confirmés intouchables.
             bool cleanupV083 = string.IsNullOrWhiteSpace(

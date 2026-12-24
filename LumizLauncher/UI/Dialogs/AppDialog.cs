@@ -129,6 +129,58 @@ public static class AppDialog
         return result;
     }
 
+    /// <summary>
+    /// Choix dans une liste (v0.9.9, jaquette manuelle : jeu sans
+    /// jaquette, puis source de l'image). Même fenêtre/thème/
+    /// animation que les autres dialogues, liste défilante si
+    /// longue, Échap/Annuler = aucun choix (null).
+    /// </summary>
+    public static int? Choose(
+        Window? owner, string title, string message,
+        IReadOnlyList<string> options)
+    {
+        if (options.Count == 0)
+            return null;
+        var window = Build(owner, title, message,
+            AppDialogKind.Confirmation, out StackPanel buttons,
+            out StackPanel body);
+        int? result = null;
+        var list = new StackPanel();
+        for (int i = 0; i < options.Count; i++)
+        {
+            int index = i;
+            var option = new Button
+            {
+                Content = options[i],
+                Style = Resource<Style>(window, "LumizButtonStyle"),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+            option.Click += (_, _) =>
+            {
+                result = index;
+                window.DialogResult = true;
+                window.Close();
+            };
+            list.Children.Add(option);
+        }
+        body.Children.Add(new ScrollViewer
+        {
+            Content = list,
+            MaxHeight = 360,
+            Margin = new Thickness(0, 14, 0, 0),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        });
+        var cancel = MakeButton(window, "Annuler", primary: false, danger: false);
+        cancel.IsCancel = true;
+        cancel.Click += (_, _) => window.Close();
+        buttons.Children.Add(cancel);
+        window.Loaded += (_, _) => cancel.Focus();
+        window.ShowDialog();
+        return result;
+    }
+
     private static Window Build(
         Window? owner, string title, string message, AppDialogKind kind,
         out StackPanel buttons) =>

@@ -8,7 +8,8 @@ public enum ManualAddOutcome
 {
     Added,
     AlreadyInLibrary,
-    InvalidPath
+    InvalidPath,
+    SelfApplication
 }
 
 /// <summary>
@@ -132,6 +133,10 @@ public static class ManualGameAddService
         ArgumentNullException.ThrowIfNull(candidate);
         if (!GameLaunchRules.IsLaunchablePath(candidate.ExecutablePath))
             return ManualAddOutcome.InvalidPath;
+        // L'application elle-même n'est jamais un jeu (v0.9.9),
+        // même ajoutée à la main par erreur.
+        if (SelfApplicationRules.IsSelfApplication(candidate))
+            return ManualAddOutcome.SelfApplication;
 
         candidate.IsManuallyAdded = true;
         candidate.DiscoverySource ??= "Ajout manuel";

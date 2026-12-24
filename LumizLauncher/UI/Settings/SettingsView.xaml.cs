@@ -423,6 +423,18 @@ public partial class SettingsView : UserControl
                 await AddManualGameAsync(dialog.FolderName, status);
         };
         buttons.Children.Add(addFolder);
+
+        // Jaquette manuelle (v0.9.9, demande de Liam : à côté de
+        // « Ajouter un jeu », pour les jeux sans jaquette) : image
+        // locale, URL https, ou recherche IGDB/SteamGridDB.
+        var addCover = new Button
+        {
+            Content = "Ajouter une jaquette…",
+            Style = (Style)FindResource("LumizButtonStyle"),
+            Margin = new Thickness(8, 0, 0, 0)
+        };
+        addCover.Click += async (_, _) => await AddManualCoverAsync(status);
+        buttons.Children.Add(addCover);
         stack.Children.Add(buttons);
         stack.Children.Add(status);
         panel.Children.Add(CreateCard(stack));
@@ -687,8 +699,121 @@ public partial class SettingsView : UserControl
             ManualAddOutcome.AlreadyInLibrary =>
                 $"« {enriched.Name} » était déjà dans ta bibliothèque : " +
                 "doublon évité, entrée existante protégée.",
+            ManualAddOutcome.SelfApplication =>
+                "C'est cette application elle-même : elle n'est jamais " +
+                "ajoutée comme jeu.",
             _ => "Ajout impossible : chemin non lançable."
         };
+    }
+
+
+    /// <summary>
+    /// Jaquette manuelle (v0.9.9) : choix d'un jeu sans jaquette,
+    /// puis source — image locale choisie, URL https, ou recherche
+    /// automatique IGDB puis SteamGridDB. Contenu validé par
+    /// signature d'image, copié dans Covers, appliqué immédiatement
+    /// et persisté ; un échec ne touche pas la jaquette actuelle.
+    /// </summary>
+    private async Task AddManualCoverAsync(TextBlock status)
+    {
+        var library = new GameLibraryService(LumizDatabase.Shared);
+        library.Load();
+        library.MergeDuplicateGames();
+        var withoutCover = ManualCoverService.GamesWithoutCover(library.Data.Games);
+        if (withoutCover.Count == 0)
+        {
+            AppDialog.ShowInformation(Window.GetWindow(this),
+                "Ajouter une jaquette",
+                "Tous les jeux de ta bibliothèque ont déjà une jaquette.");
+            return;
+        }
+
+        int? gameIndex = AppDialog.Choose(Window.GetWindow(this),
+            "Ajouter une jaquette",
+            "Choisis le jeu sans jaquette :",
+            withoutCover.Select(g => g.Name).ToList());
+        if (gameIndex is null)
+            return;
+        var game = withoutCover[gameIndex.Value];
+
+        int? source = AppDialog.Choose(Window.GetWindow(this),
+            "Ajouter une jaquette",
+            $"Jaquette pour « {game.Name} » : d'où vient l'image ?",
+            new[]
+            {
+                "Image sur cet ordinateur…",
+                "Depuis une URL (https)…",
+                "Rechercher automatiquement (IGDB / SteamGridDB)"
+            });
+        if (source is null)
+            return;
+
+        var covers = new ManualCoverService(GameMetadataServices.CoversDirectory);
+        string? coverPath = null;
+        try
+        {
+            switch (source.Value)
+            {
+                case 0:
+                {
+                    var dialog = new OpenFileDialog
+                    {
+                        Title = $"Image de jaquette pour {game.Name}",
+                        Filter = "Images (*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp)" +
+                                 "|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp" +
+                                 "|Tous les fichiers (*.*)|*.*",
+                        CheckFileExists = true
+                    };
+                    if (dialog.ShowDialog(Window.GetWindow(this)) != true)
+                        return;
+                    coverPath = covers.SetCoverFromLocalFile(game, dialog.FileName);
+                    break;
+                }
+                case 1:
+                {
+                    string? url = AppDialog.Prompt(Window.GetWindow(this),
+                        "Ajouter une jaquette",
+                        "URL https de l'image de jaquette", string.Empty,
+                        confirmLabel: "Télécharger");
+                    if (url is null)
+                        return;
+                    status.Text = $"Téléchargement de la jaquette de « {game.Name} »…";
+                    coverPath = await covers.SetCoverFromUrlAsync(game, url);
+                    break;
+                }
+                default:
+                {
+                    status.Text =
+                        $"Recherche de jaquette pour « {game.Name} » (IGDB / SteamGridDB)…";
+                    // IGDB d'abord (métadonnées + URL de couverture),
+                    // puis cache IGDB → SteamGridDB par le nom.
+                    var enriched = await GameMetadataServices
+                        .CreateRecognitionService()
+                        .EnrichManualCandidateAsync(game);
+                    if (!string.IsNullOrWhiteSpace(enriched.CoverImageUrl))
+                        game.CoverImageUrl = enriched.CoverImageUrl;
+                    coverPath = await GameMetadataServices
+                        .CreateCoverCacheService().EnsureCoverAsync(game);
+                    if (coverPath is not null)
+                        game.CoverImagePath = coverPath;
+                    break;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            coverPath = null;
+        }
+
+        if (coverPath is null)
+        {
+            status.Text =
+                $"Aucune jaquette valide trouvée pour « {game.Name} » : " +
+                "essaie une autre image ou une autre URL.";
+            return;
+        }
+        library.UpdateGame(game);
+        status.Text = $"Jaquette ajoutée pour « {game.Name} » (Gaming Hub).";
     }
 
     /// <summary>Nom prérempli, modifiable, avant confirmation (dialogue propre v0.9.0).</summary>
