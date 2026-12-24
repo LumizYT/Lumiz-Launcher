@@ -70,27 +70,51 @@ public sealed class SteamGridDbApiService
         return artwork;
     }
 
-    /// <summary>Télécharge la jaquette dans le cache local et renvoie son chemin, ou null.</summary>
+    /// <summary>
+    /// Télécharge la jaquette dans le cache local et renvoie son
+    /// chemin, ou null. Ne lève jamais (hors annulation) : un échec
+    /// de jaquette donne le placeholder, pas une popup (v0.8.5,
+    /// what-the-golf? : le « ? » du titre rendait le chemin invalide
+    /// sous Windows et l'IOException remontait jusqu'au scan).
+    /// </summary>
     public async Task<string?> DownloadCoverAsync(
         string gameName, CancellationToken cancellationToken = default)
     {
-        SteamGridArtwork? artwork = await FindCoverAsync(gameName, cancellationToken)
-            .ConfigureAwait(false);
-        if (artwork is null) return null;
-        string extension = Path.GetExtension(new Uri(artwork.Url).AbsolutePath);
-        if (string.IsNullOrWhiteSpace(extension) || extension.Length > 5) extension = ".png";
-        string safeName = string.Join('-', IgdbApiService.NormalizeKey(gameName)
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries));
-        Directory.CreateDirectory(_imageDirectory);
-        string path = Path.Combine(_imageDirectory, safeName + extension);
-        if (File.Exists(path)) return path;
-        using var response = await _http.GetAsync(artwork.Url, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode) return null;
-        byte[] bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-        string temp = path + ".tmp";
-        await File.WriteAllBytesAsync(temp, bytes, cancellationToken).ConfigureAwait(false);
-        File.Move(temp, path, overwrite: true);
-        return path;
+        try
+        {
+            SteamGridArtwork? artwork = await FindCoverAsync(gameName, cancellationToken)
+                .ConfigureAwait(false);
+            if (artwork is null) return null;
+            string extension = Path.GetExtension(new Uri(artwork.Url).AbsolutePath);
+            Directory.CreateDirectory(_imageDirectory);
+            string path = Path.Combine(_imageDirectory,
+                SafeCacheFileName.ForTitle(gameName,
+                    string.IsNullOrWhiteSpace(extension) ? ".png" : extension));
+            if (File.Exists(path)) return path;
+            using var response = await _http.GetAsync(artwork.Url, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) return null;
+            byte[] bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            if (bytes.Length == 0) return null;
+            string temp = SafeCacheFileName.TempPathFor(path);
+            try
+            {
+                await File.WriteAllBytesAsync(temp, bytes, cancellationToken).ConfigureAwait(false);
+                File.Move(temp, path, overwrite: true);
+            }
+            finally
+            {
+                if (File.Exists(temp)) File.Delete(temp);
+            }
+            return path;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private async Task<string> GetAsync(string url, CancellationToken cancellationToken)

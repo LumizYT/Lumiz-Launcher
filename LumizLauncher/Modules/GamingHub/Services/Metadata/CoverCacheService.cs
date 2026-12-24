@@ -38,35 +38,42 @@ public sealed class CoverCacheService
     public async Task<string?> EnsureCoverAsync(
         GameEntry game, CancellationToken cancellationToken = default)
     {
-        if (!string.IsNullOrWhiteSpace(game.CoverImagePath) &&
-            File.Exists(game.CoverImagePath))
-            return game.CoverImagePath;
-
-        // 1. Couverture IGDB d'abord.
-        if (!string.IsNullOrWhiteSpace(game.CoverImageUrl))
+        // Un échec de jaquette n'est jamais une erreur bloquante
+        // (v0.8.5 : la popup what-the-golf? venait d'ici) : placeholder
+        // propre à l'écran, retry silencieux au prochain scan.
+        try
         {
-            string? path = await DownloadWithRetryAsync(
-                game.Name, NormalizeIgdbCoverUrl(game.CoverImageUrl),
-                cancellationToken).ConfigureAwait(false);
-            if (path is not null)
-                return path;
-        }
+            if (!string.IsNullOrWhiteSpace(game.CoverImagePath) &&
+                File.Exists(game.CoverImagePath))
+                return game.CoverImagePath;
 
-        // 2. Repli SteamGridDB.
-        if (_steamGridDb is { IsConfigured: true })
-        {
-            try
+            // 1. Couverture IGDB d'abord.
+            if (!string.IsNullOrWhiteSpace(game.CoverImageUrl))
+            {
+                string? path = await DownloadWithRetryAsync(
+                    game.Name, NormalizeIgdbCoverUrl(game.CoverImageUrl),
+                    cancellationToken).ConfigureAwait(false);
+                if (path is not null)
+                    return path;
+            }
+
+            // 2. Repli SteamGridDB.
+            if (_steamGridDb is { IsConfigured: true })
             {
                 return await _steamGridDb
                     .DownloadCoverAsync(game.Name, cancellationToken)
                     .ConfigureAwait(false);
             }
-            catch (HttpRequestException)
-            {
-                return null; // placeholder propre, retry au prochain scan
-            }
+            return null;
         }
-        return null;
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     /// <summary>URL IGDB en t_cover_big, https, jamais t_thumb.</summary>
@@ -86,13 +93,11 @@ public sealed class CoverCacheService
             try
             {
                 string extension = Path.GetExtension(new Uri(url).AbsolutePath);
-                if (string.IsNullOrWhiteSpace(extension) || extension.Length > 5)
-                    extension = ".jpg";
-                string safeName = string.Join('-',
-                    IgdbApiService.NormalizeKey(gameName)
-                        .Split(' ', StringSplitOptions.RemoveEmptyEntries));
                 Directory.CreateDirectory(_imageDirectory);
-                string path = Path.Combine(_imageDirectory, safeName + extension);
+                // Nom sûr v0.8.5 : « what the golf? » ne met plus de
+                // « ? » interdit dans le chemin cache.
+                string path = Path.Combine(_imageDirectory,
+                    SafeCacheFileName.ForTitle(gameName, extension));
                 if (File.Exists(path))
                     return path;
                 using var response = await _http.GetAsync(url, cancellationToken)
@@ -110,20 +115,30 @@ public sealed class CoverCacheService
                     .ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
                 if (bytes.Length == 0)
                     return null;
-                string temp = path + ".tmp";
-                await File.WriteAllBytesAsync(temp, bytes, cancellationToken)
-                    .ConfigureAwait(false);
-                File.Move(temp, path, overwrite: true);
+                string temp = SafeCacheFileName.TempPathFor(path);
+                try
+                {
+                    await File.WriteAllBytesAsync(temp, bytes, cancellationToken)
+                        .ConfigureAwait(false);
+                    File.Move(temp, path, overwrite: true);
+                }
+                finally
+                {
+                    if (File.Exists(temp)) File.Delete(temp);
+                }
                 return path;
             }
             catch (HttpRequestException) when (attempt == 0)
             {
                 await Task.Delay(250, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is HttpRequestException or IOException
-                                       or UriFormatException)
+            catch (OperationCanceledException)
             {
-                return null;
+                throw;
+            }
+            catch (Exception)
+            {
+                return null; // placeholder, jamais de popup jaquette
             }
         }
         return null;

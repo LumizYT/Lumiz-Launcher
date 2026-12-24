@@ -6,6 +6,14 @@ Lumiz Launcher est une application Windows de bureau développée en C# / WPF av
 
 La version complète est développée sur la branche `lumiz/final-version`. La branche `main` reste inchangée pendant cette phase de construction.
 
+## Jaquette what-the-golf? : nom cache sûr, échec silencieux (v0.8.5)
+
+Retour réel de Liam le 23/12 à 23 h 36 sur la v0.8.4 : popup d'erreur « La syntaxe du nom de fichier, de répertoire ou de volume est incorrecte » sur `Covers\what-the-golf?.jpg.tmp`. Cause : le nom du fichier cache jaquette venait de la normalisation IGDB (minuscules seulement), le « ? » du titre « what the golf? » passait tel quel dans le chemin, interdit sous Windows, et l'erreur d'écriture SteamGridDB remontait jusqu'à la popup du scan. Animations/design inchangés, toujours aucune intégration « Programmes et fonctionnalités » :
+
+- **Assainissement partagé des noms cache** (IGDB et SteamGridDB, seuls noms de fichiers dérivés d'un titre de jeu dans l'app ; les sauvegardes sont datées, aucun export ne porte un nom de jeu) : caractères interdits Windows `< > : " / \ | ? *` et contrôles remplacés, points/espaces de fin retirés, noms réservés CON/PRN/AUX/NUL/COM1-9/LPT1-9 neutralisés, longueur bornée, extension image validée. Quand l'assainissement modifie le titre, un suffixe hash du titre d'origine distingue les collisions (« Golf? » et « Golf! » ne partagent pas un fichier) ; un titre propre garde son nom historique (« genshin-impact.jpg »), aucun re-téléchargement forcé. Temporaire atomique unique dans le même dossier, nettoyé en cas d'échec.
+- **Échec de jaquette jamais bloquant** : téléchargement ou écriture en échec = placeholder propre à l'écran et retry silencieux au prochain scan, plus aucune popup pour une jaquette. L'entrée « what the golf? » déjà en bibliothèque est réparée au premier scan v0.8.5 (jaquette récupérée sous nom sûr).
+- Seul le test réel de Liam tranche : exe non lancé sous Windows côté développement.
+
 ## Ajout manuel et vraie détection élargie (v0.8.4)
 
 Retour réel de Liam le 23/12 à 22 h 47 sur la v0.8.3 (« Sa marche dans l'ensemble ») : des jeux manquaient encore, dont Minecraft et Roblox, et les jeux hors vrais stores. Pas de nom codé en dur : causes racines corrigées et sources élargies, animations/design inchangés, toujours aucune intégration « Programmes et fonctionnalités » :

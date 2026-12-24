@@ -354,8 +354,8 @@ public sealed class V080Tests
     {
         string csproj = File.ReadAllText(
             Path.Combine(SourceRoot(), "LumizLauncher.csproj"));
-        Assert.Contains("<Version>0.8.4</Version>", csproj);
-        Assert.Contains("<AssemblyVersion>0.8.4.0</AssemblyVersion>", csproj);
-        Assert.Contains("<FileVersion>0.8.4.0</FileVersion>", csproj);
+        Assert.Contains("<Version>0.8.5</Version>", csproj);
+        Assert.Contains("<AssemblyVersion>0.8.5.0</AssemblyVersion>", csproj);
+        Assert.Contains("<FileVersion>0.8.5.0</FileVersion>", csproj);
     }
 }

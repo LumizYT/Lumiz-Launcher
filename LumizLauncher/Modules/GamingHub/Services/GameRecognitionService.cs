@@ -309,7 +309,11 @@ public class GameRecognitionService : IGameRecognizer
                         .ConfigureAwait(false);
                     if (coverPath is not null) matched.CoverImagePath = coverPath;
                 }
-                catch (HttpRequestException) { /* placeholder propre à l'écran */ }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // Placeholder propre à l'écran, jamais de popup
+                    // pour une jaquette (v0.8.5, what-the-golf?).
+                }
             }
 
             results.Add((application, new GameRecognitionResult
