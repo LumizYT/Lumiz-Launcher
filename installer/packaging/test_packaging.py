@@ -38,7 +38,7 @@ class PackagingTest(unittest.TestCase):
         (self.build / "Launcher.pdb").write_bytes(b"pdb-a-exclure")
         (self.build / "assets").mkdir()
         (self.build / "assets" / "logo.png").write_bytes(b"png")
-        self.uninstaller = self.root / "Uninstall Launcher.exe"
+        self.uninstaller = self.root / "Uninstaller.exe"
         self.uninstaller.write_bytes(b"MZ-faux-desinstallateur")
         self.out = self.root / "dist"
 
@@ -62,7 +62,8 @@ class PackagingTest(unittest.TestCase):
         with zipfile.ZipFile(payload) as archive:
             names = archive.namelist()
         self.assertIn("Launcher.exe", names)
-        self.assertIn("Uninstall Launcher.exe", names)
+        self.assertIn("Uninstaller.exe", names)
+        self.assertNotIn("Uninstall Launcher.exe", names)
         self.assertIn("assets/logo.png", names)
         self.assertNotIn("Launcher.pdb", names)
 
@@ -75,7 +76,9 @@ class PackagingTest(unittest.TestCase):
             manifest["sha256"],
             hashlib.sha256(payload.read_bytes()).hexdigest())
         self.assertEqual(manifest["sizeBytes"], payload.stat().st_size)
-        self.assertTrue((self.out / "Uninstall Launcher.exe").is_file())
+        self.assertTrue((self.out / "Uninstaller.exe").is_file())
+        self.assertEqual(manifest["uninstallerFileName"], "Uninstaller.exe")
+        self.assertTrue(manifest["uninstallerUrl"].endswith("/Uninstaller.exe"))
         self.assertIn("uninstallerSha256", manifest)
 
     def test_deterministic_zip(self) -> None:

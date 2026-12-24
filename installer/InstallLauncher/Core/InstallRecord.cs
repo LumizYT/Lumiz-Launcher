@@ -19,7 +19,11 @@ public sealed record InstallRecord(
     string InstallDirectory,
     IReadOnlyList<string> Files,
     IReadOnlyList<string> Shortcuts,
-    DateTimeOffset InstalledAtUtc)
+    DateTimeOffset InstalledAtUtc,
+    // Portée v0.9.2 : "perUser" (HKCU) ou "machine" (HKLM). Les
+    // traces v0.9.0/v0.9.1 n'ont pas ce champ : défaut perUser, le
+    // désinstallateur reclasse aussi d'après le dossier.
+    string Scope = InstallScopeNames.PerUser)
 {
     public const string FileName = "install-record.json";
 
@@ -44,6 +48,7 @@ public sealed record InstallRecord(
                 writer.WriteStringValue(shortcut);
             writer.WriteEndArray();
             writer.WriteString("installedAtUtc", InstalledAtUtc.ToString("O"));
+            writer.WriteString("scope", Scope);
             writer.WriteEndObject();
         }
         return Encoding.UTF8.GetString(stream.ToArray());
@@ -94,7 +99,8 @@ public sealed record InstallRecord(
                 Get("installDirectory") ?? string.Empty,
                 GetList("files"),
                 GetList("shortcuts"),
-                installedAt);
+                installedAt,
+                Get("scope") ?? InstallScopeNames.PerUser);
         }
         catch (JsonException)
         {

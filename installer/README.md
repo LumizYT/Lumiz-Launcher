@@ -1,58 +1,115 @@
-# Install Launcher — installateur public en ligne (v0.9.0)
+# Install Launcher — installation Windows classique (v0.9.2)
 
-Installateur Windows super léger pour la version publique de
-Launcher. Il **ne contient pas l'application** : il télécharge un
-manifeste HTTPS, puis le payload zip, vérifie son SHA-256 (et la
-signature du manifeste si une clé publique est configurée), extrait
-dans le dossier choisi, crée les raccourcis et installe le
-désinstallateur.
+Installateur Windows léger pour la version publique de Launcher.
+L'utilisateur télécharge **un seul fichier, `Install Launcher.exe`**,
+mis en avant dans le README et les notes de release. L'installateur
+ne contient pas l'application : il télécharge un manifeste HTTPS,
+puis le payload zip, vérifie son SHA-256 (et la signature du
+manifeste si une clé publique est configurée), extrait dans le
+dossier choisi, crée les raccourcis, installe `Uninstaller.exe` et
+écrit l'entrée « Applications installées » de Windows.
+
+Les autres assets de release (`launcher-payload-<version>.zip`,
+`manifest.json`, `Uninstaller.exe`) sont des assets **techniques**,
+téléchargés et vérifiés automatiquement : ils ne sont pas à
+télécharger à la main.
 
 Aucune marque du laboratoire dans cette version publique : noms,
 icônes, textes et métadonnées sont débrandés. Version alignée sur
-l'application : installateur, désinstallateur public et
-application sont en 0.9.0. Dialogues propres bleu-noir
-violet-cyan partout, aucune boîte de dialogue système Windows
-(`Core/LauncherDialog.cs`, partagé avec le désinstallateur).
+l'application : installateur, désinstallateur public et application
+sont en 0.9.2. Dialogues propres bleu-noir violet-cyan partout,
+aucune boîte de dialogue système Windows (`Core/LauncherDialog.cs`,
+partagé avec le désinstallateur), animations de l'application
+intactes.
 
 ## Contenu
 
 - `InstallLauncher/` — l'installateur (WinForms minimal, violet-cyan,
   aucune dépendance NuGet). Icône propre : carré dégradé violet-cyan,
   flèche descendante.
-- `UninstallLauncher/` — le désinstallateur public
-  « Uninstall Launcher.exe », installé à côté de l'application.
-  Icône volontairement très différente : disque sombre, croix orange.
-  Il ne supprime que ce que la trace d'installation déclare, garde
-  les données par défaut, aucune écriture dans la clé registre
-  Uninstall pour l'instant.
+- `UninstallLauncher/` — le désinstallateur public, publié sous le
+  nom exact **`Uninstaller.exe`** et installé à côté de
+  l'application. Icône volontairement très différente : disque
+  sombre, croix orange.
+- `InstallLauncher/Core/WindowsIntegration.cs` — logique pure
+  testable hors Windows : portée (utilisateur/machine), entrée
+  registre Uninstall, plan de raccourcis, arguments d'élévation,
+  choix des données, noms historique/actuel du désinstallateur.
 - `packaging/package_payload.py` — transforme le dossier de build
   public de l'application en payload zip + manifeste (+ signature
   optionnelle). Refuse tout fichier portant la marque du laboratoire.
 - `packaging/make_icons.py` — régénère les deux icônes.
 - `tests/Installer.Tests/` — tests isolés de la logique pure
-  (destination, manifeste, hash, signature, zip slip), exécutables
-  sous Linux.
+  (destination, portée, registre, raccourcis, données, manifeste,
+  hash, signature, zip slip, anciennes traces), exécutables sous
+  Linux.
 
-## Comportement
+## Comportement (installation classique)
 
-- Destination par défaut : `%LocalAppData%\Programs\Launcher`
-  (dossiers utilisateur, aucun droit administrateur).
-- Destination au choix via « Parcourir… » ; le chemin final est
-  toujours affiché. Refusés : Téléchargements, Documents, Bureau,
-  racine de disque, profil, Program Files, dossier Windows, chemins
-  réseau. Les fichiers temporaires de téléchargement vont dans
-  `%TEMP%`, jamais dans Téléchargements ni Documents.
-- Raccourcis Bureau et menu Démarrer, décochables.
+- **Destination au choix** via « Parcourir… » ; le chemin final et la
+  portée sont toujours affichés. Défaut :
+  `%LocalAppData%\Programs\Launcher`.
+- **Portée utilisateur** (défaut et tout dossier hors zones machine) :
+  aucun droit administrateur, raccourcis de l'utilisateur courant,
+  entrée registre `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Launcher`.
+- **Portée machine** (`Program Files`, `Program Files (x86)`,
+  `ProgramData`) : installation pour tous les utilisateurs,
+  confirmation administrateur (UAC) demandée **avant tout
+  téléchargement** par relance élevée de l'installateur avec les
+  choix déjà faits ; refus = rien téléchargé ni installé. Raccourcis
+  communs, entrée registre sous `HKLM` (vue 64 bits).
+- Refusés : Téléchargements, Documents, Bureau, racine de disque,
+  profil lui-même, dossier Windows, chemins réseau, dossier système
+  lui-même sans sous-dossier. Temporaires dans `%TEMP%`.
+- **Dossier installé** : `Launcher.exe`, `Uninstaller.exe`,
+  bibliothèques/ressources du payload, `install-record.json` (trace :
+  version, portée, fichiers, raccourcis).
+- **Raccourcis** : menu Démarrer **toujours créé**, Bureau en option.
+- **Entrée « Applications installées »** : `DisplayName`,
+  `DisplayVersion`, `Publisher`, `InstallLocation`, `DisplayIcon`,
+  `UninstallString` = `"<dossier>\Uninstaller.exe"`,
+  `QuietUninstallString` (mode `--silencieux`, données gardées),
+  `EstimatedSize`, `InstallDate`, `NoModify`/`NoRepair`. Une ancienne
+  entrée de l'autre ruche pointant sur le même dossier est retirée
+  (changement de portée), jamais celle d'un autre dossier.
 - Progression réelle du téléchargement et de l'extraction,
-  annulation possible ; une installation interrompue ne laisse pas
-  de fichiers à moitié installés (nouvelle installation).
-- Mise à jour : réinstaller par-dessus une installation existante
-  (reconnue par sa trace `install-record.json`) est accepté ; un
-  dossier non vide étranger est refusé pour ne rien écraser.
+  annulation possible ; une installation fraîche interrompue retire
+  fichiers, raccourcis et entrée registre créés.
+- **Mise à jour** : réinstaller par-dessus une installation existante
+  (trace `install-record.json`) est accepté, données conservées ;
+  un dossier non vide étranger est refusé. Les anciennes
+  installations v0.9.0/v0.9.1 (`Uninstall Launcher.exe`, sans entrée
+  registre) sont reconnues : l'ancien désinstallateur et les fichiers
+  obsolètes de l'ancienne trace sont nettoyés, la nouvelle entrée
+  registre est créée.
 - HTTPS obligatoire pour le manifeste et le payload (boucle locale
   tolérée pour les tests). SHA-256 vérifié avant extraction.
-  Contenu du zip contrôlé avant écriture (exécutable présent,
-  aucun chemin d'extraction hors destination).
+  Contenu du zip contrôlé avant écriture (`Launcher.exe` et
+  désinstallateur présents, aucun chemin hors destination). Sans
+  désinstallateur garanti, l'installation est refusée plutôt que de
+  laisser une application indésinstallable proprement.
+
+## Désinstallation
+
+Windows lance `Uninstaller.exe` depuis Paramètres → Applications →
+Applications installées ; double-clic dans le dossier, bouton
+Paramètres de l'app et `Launcher.exe --uninstall` y mènent aussi.
+
+- Dialogue propre : dossier affiché, **« Garder mes données » coché
+  par défaut**. Les données personnelles (réglages, bibliothèque,
+  clés) sont préservées ; elles ne sont supprimées que si la case est
+  décochée explicitement (dossier de données, sauvegardes de
+  réinitialisation, clés API user secrets).
+- Retire : fichiers déclarés par la trace, `Uninstaller.exe` et
+  l'historique `Uninstall Launcher.exe` s'il traîne, raccourcis
+  pointant réellement sur `Launcher.exe`, entrée registre de cette
+  installation (HKCU et/ou HKLM si elle désigne ce dossier), valeur
+  de démarrage automatique si elle pointe sur nous. Dossier supprimé
+  seulement s'il devient vide ; jeux et fichiers personnels jamais
+  touchés.
+- Portée machine : copie temporaire élevée via UAC ; refus = rien
+  supprimé. Application ouverte : fermeture propre demandée, jamais
+  tuée de force.
 
 ## Configuration de l'URL du manifeste
 
@@ -64,7 +121,7 @@ Par ordre de priorité :
    `{ "manifestUrl": "https://…", "manifestPublicKeyPem": "-----BEGIN PUBLIC KEY-----…" }`
 4. URL par défaut embarquée —
    `https://github.com/LumizYT/Lumiz-Launcher/releases/latest/download/manifest.json`
-   (manifeste de la dernière release publique, v0.9.1).
+   (manifeste de la dernière release publique).
 
 L'URL utilisée est visible et modifiable dans l'interface.
 
@@ -75,9 +132,10 @@ dotnet publish InstallLauncher -c Release -r win-x64 --self-contained true -p:Pu
 dotnet publish UninstallLauncher -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PublishTrimmed=true -p:EnableCompressionInSingleFile=true
 ```
 
-Le désinstallateur publié est ensuite passé à
+Le désinstallateur publié (`Uninstaller.exe`) est ensuite passé à
 `packaging/package_payload.py --uninstaller-exe` pour être inclus
-dans le payload.
+dans le payload et copié en asset technique de la release, avec son
+SHA-256 dans le manifeste.
 
 ## Tests
 
@@ -87,5 +145,5 @@ python3 -m unittest discover -s packaging -p 'test_*.py' -v
 ```
 
 Ces tests isolés ne prouvent pas le fonctionnement réel sous
-Windows : interface, raccourcis COM, extraction et désinstallation
-restent à valider sur une machine Windows.
+Windows : interface, UAC, raccourcis COM, registre, extraction et
+désinstallation restent à valider sur une machine Windows.

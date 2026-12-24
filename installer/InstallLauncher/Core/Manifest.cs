@@ -18,8 +18,8 @@ namespace InstallLauncher.Core;
 ///   "payloadUrl": "https://…/launcher-payload-1.0.0.zip",
 ///   "sha256": "…64 caractères hexadécimaux…",
 ///   "sizeBytes": 12345678,
-///   "uninstallerFileName": "Uninstall Launcher.exe",
-///   "uninstallerUrl": "https://…/Uninstall%20Launcher.exe",
+///   "uninstallerFileName": "Uninstaller.exe",
+///   "uninstallerUrl": "https://…/Uninstaller.exe",
 ///   "uninstallerSha256": "…",
 ///   "dataDirectoryName": "Launcher"
 /// }
@@ -40,7 +40,12 @@ public sealed record DistributionManifest(
 
 public static class ManifestParser
 {
-    public const string DefaultUninstallerFileName = "Uninstall Launcher.exe";
+    /// <summary>
+    /// Nom exact du désinstallateur installé (v0.9.2). Un manifeste
+    /// plus ancien déclarant « Uninstall Launcher.exe » reste lu,
+    /// mais le fichier est toujours installé sous ce nom actuel.
+    /// </summary>
+    public const string DefaultUninstallerFileName = UninstallerNames.Current;
 
     public static DistributionManifest Parse(ReadOnlySpan<byte> utf8Json, Uri manifestUrl)
     {

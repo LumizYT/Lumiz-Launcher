@@ -21,8 +21,11 @@ d'hébergement public se fera sans changer son principe.
 
 - Un dépôt public (ou le dépôt actuel rendu public, décision à
   prendre) publie une release par version avec, en assets :
-  `Install Launcher.exe`, `manifest.json`, `manifest.json.sig`,
-  `launcher-payload-<version>.zip`, `Uninstall Launcher.exe`.
+  `Install Launcher.exe` (seul fichier mis en avant pour
+  l'utilisateur), puis les assets techniques téléchargés
+  automatiquement par l'installateur : `manifest.json`,
+  `manifest.json.sig`, `launcher-payload-<version>.zip`,
+  `Uninstaller.exe`.
 - URL stable du manifeste, toujours la dernière release :
   `https://github.com/<compte>/<depot>/releases/latest/download/manifest.json`
   C'est cette URL qu'on embarque dans l'installateur.

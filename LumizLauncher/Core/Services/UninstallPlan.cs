@@ -61,15 +61,17 @@ public sealed record UninstallPaths(
 /// <summary>
 /// Plan pur de la désinstallation autonome (v0.8.0, demande de Liam).
 ///
-/// Décision de Liam, à respecter strictement : PAS d'intégration
-/// registre « Programmes et fonctionnalités » pour l'instant.
-/// L'intégration comme vraie app Windows se fera seulement quand il
-/// validera l'app terminée à 100 %. Ce plan ne contient donc aucune
-/// écriture dans la clé registre Uninstall : le désinstallateur est
-/// autonome (LumizLauncher.Uninstall.exe, petit projet console séparé
-/// sans WPF réutilisant ce plan, ou LumizLauncher.exe
-/// --uninstall) et ne touche au registre que pour retirer notre
-/// valeur de démarrage automatique dans la clé Run.
+/// Saveur Liam : pas d'intégration registre « Programmes et
+/// fonctionnalités », désinstallateur autonome
+/// (LumizLauncher.Uninstall.exe, petit projet console séparé sans
+/// WPF réutilisant ce plan, ou LumizLauncher.exe --uninstall), qui
+/// ne touche au registre que pour retirer notre valeur de démarrage
+/// automatique dans la clé Run.
+/// Saveur publique (v0.9.2) : installation Windows classique,
+/// Uninstaller.exe installé à côté de Launcher.exe et entrée
+/// « Applications installées » (HKCU/HKLM) gérée par
+/// l'installateur/désinstallateur publics ; ce plan interne ne sert
+/// alors que de repli si Uninstaller.exe est absent.
 ///
 /// Garanties du plan :
 /// - les jeux et projets de Liam ne sont jamais touchés : seuls le
@@ -92,7 +94,7 @@ public static class UninstallPlan
     /// <summary>Nom de l'exécutable désinstallateur autonome livré dans le zip.</summary>
     public const string UninstallerFileName =
 #if PUBLIC_LAUNCHER
-        "Launcher.Uninstall.exe";
+        "Uninstaller.exe";
 #else
         "LumizLauncher.Uninstall.exe";
 #endif

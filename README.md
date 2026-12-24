@@ -7,26 +7,29 @@ bleu-noir, violet électrique vers cyan, pensée pour le confort : tout est
 automatique, rien à configurer pour démarrer, et l'application reste légère
 en arrière-plan.
 
-- **Version : 0.9.1**
+- **Version : 0.9.2**
 - **Plateforme : Windows 10/11, 64 bits**
 - **Dépôt :** [github.com/LumizYT/Lumiz-Launcher](https://github.com/LumizYT/Lumiz-Launcher)
   *(le nom du dépôt est historique ; l'application publique s'appelle
   simplement « Launcher »)*
 
-> **Téléchargement officiel — v0.9.1**
+> **Téléchargement officiel — v0.9.2**
 >
-> Télécharge **[Install Launcher.exe](https://github.com/LumizYT/Lumiz-Launcher/releases/download/v0.9.1/Install%20Launcher.exe)**
-> depuis la [release v0.9.1](https://github.com/LumizYT/Lumiz-Launcher/releases/tag/v0.9.1),
-> puis lance-le : il télécharge l'application depuis GitHub Releases,
-> vérifie son empreinte SHA-256 et l'installe dans le dossier choisi
-> (par défaut `%LocalAppData%\Programs\Launcher`). L'installateur
-> n'est pas signé : Windows SmartScreen peut afficher « éditeur
-> inconnu » — choisis « Informations complémentaires » puis
-> « Exécuter quand même » si tu fais confiance à cette source.
-> Le placeholder `example.invalid` des versions de préparation n'est
-> plus utilisé par l'installateur publié.
-> SHA-256 de `Install Launcher.exe` v0.9.1 :
-> `d0d85a6b13c73554cc001ba69d2d8ab16bd8d186c0a4ed26d4a45276f38428df`.
+> Télécharge uniquement **[Install Launcher.exe](https://github.com/LumizYT/Lumiz-Launcher/releases/download/v0.9.2/Install%20Launcher.exe)**
+> depuis la [release v0.9.2](https://github.com/LumizYT/Lumiz-Launcher/releases/tag/v0.9.2),
+> puis lance-le : c'est une installation Windows classique. Il
+> télécharge l'application depuis GitHub Releases, vérifie son
+> empreinte SHA-256 et l'installe dans le dossier que tu choisis
+> (par défaut `%LocalAppData%\Programs\Launcher`, pour ton compte,
+> sans droit administrateur). Les autres fichiers de la release
+> (payload, manifeste, `Uninstaller.exe`) sont des assets techniques
+> utilisés automatiquement par l'installateur : **ne les télécharge
+> pas à la main**. L'installateur n'est pas signé : Windows
+> SmartScreen peut afficher « éditeur inconnu » — choisis
+> « Informations complémentaires » puis « Exécuter quand même » si tu
+> fais confiance à cette source.
+> SHA-256 de `Install Launcher.exe` v0.9.2 :
+> `44199fc686de2f25274edabd548ab03f41a61b17356766309c8e44851ceefc55`.
 
 ---
 
@@ -105,47 +108,61 @@ en arrière-plan.
 
 ## Installation avec Install Launcher
 
-L'installation publique se fait avec **Install Launcher**, un petit
-installateur en ligne : il ne contient pas l'application, il la télécharge
-de façon vérifiée.
-
-> Rappel : tant que l'hébergement public n'est pas ouvert (voir l'état de
-> la distribution en haut de cette page), l'URL par défaut est un
-> placeholder et le téléchargement ne peut pas aboutir. Les étapes
-> ci-dessous décrivent le fonctionnement dès l'ouverture, ou avec une URL
-> de manifeste fournie par ailleurs.
+L'installation publique se fait avec **Install Launcher**, le seul
+fichier à télécharger : un petit installateur en ligne qui télécharge
+l'application de façon vérifiée et l'installe comme une application
+Windows classique.
 
 ### Étapes
 
-1. Télécharge **`Install Launcher.exe`** depuis le lien officiel
-   (à paraître ici à l'ouverture de la distribution).
+1. Télécharge **`Install Launcher.exe`** depuis le lien officiel en
+   haut de cette page.
 2. Double-clique dessus. Windows SmartScreen peut afficher
    « éditeur inconnu » pour un installateur récent : clique sur
    **Informations complémentaires → Exécuter quand même** seulement si le
    fichier vient bien du lien officiel et que son empreinte SHA-256
    correspond à celle publiée.
-3. Vérifie le **dossier d'installation**. Par défaut :
+3. Choisis le **dossier d'installation**. Par défaut :
    `%LocalAppData%\Programs\Launcher`
-   (dans ton profil utilisateur, **aucun droit administrateur requis**).
-   Tu peux choisir un autre dossier avec **Parcourir…** ; le chemin final
-   est toujours affiché avant l'installation.
-4. Laisse ou décoche les **raccourcis Bureau** et **menu Démarrer**.
+   (dans ton profil utilisateur, **aucun droit administrateur requis**,
+   installation pour ton compte uniquement). Tu peux choisir un autre
+   dossier avec **Parcourir…** ; le chemin final et la portée sont
+   toujours affichés avant l'installation.
+   - Si tu choisis **`Program Files`**, l'installation se fait pour
+     **tous les utilisateurs** : Windows demandera une confirmation
+     administrateur **avant** tout téléchargement. Si tu la refuses,
+     rien n'est téléchargé ni installé.
+4. Le **raccourci du menu Démarrer est toujours créé** ; coche ou
+   décoche celui du **Bureau**.
 5. Clique sur **Installer**. La progression réelle du téléchargement et
    de l'extraction est affichée, et tu peux annuler : une installation
    interrompue ne laisse pas de fichiers à moitié installés.
-6. À la fin, clique sur **Lancer Launcher**, ou utilise le raccourci créé.
+6. À la fin, clique sur **Lancer Launcher**, ou utilise le raccourci du
+   menu Démarrer.
+
+### Ce qui est installé
+
+Dans le dossier choisi : `Launcher.exe`, **`Uninstaller.exe`** (le
+désinstallateur, à côté de l'application), les bibliothèques et
+ressources nécessaires, et la trace d'installation
+`install-record.json`. Launcher apparaît aussi dans **Paramètres
+Windows → Applications → Applications installées**, comme n'importe
+quelle application classique : c'est de là que Windows lance
+`Uninstaller.exe` pour désinstaller.
+
+Réinstaller par-dessus une installation existante (reconnue par sa
+trace) est accepté : c'est le chemin de mise à jour, tes données sont
+conservées. Les anciennes installations (v0.9.0/v0.9.1, avec
+`Uninstall Launcher.exe`) sont reconnues et nettoyées à la mise à jour.
 
 ### Ce que l'installateur refuse, par sécurité
 
 Pour ne jamais écraser tes fichiers personnels, ces destinations sont
 refusées : **Téléchargements, Documents, Bureau**, racine d'un disque,
-ton profil utilisateur, `Program Files`, le dossier Windows et les
-chemins réseau. Les fichiers temporaires de téléchargement vont dans
-`%TEMP%`, jamais dans Téléchargements ni Documents.
-
-Un dossier non vide étranger est aussi refusé. En revanche, réinstaller
-par-dessus une installation Launcher existante (reconnue par sa trace
-`install-record.json`) est accepté : c'est le chemin de mise à jour.
+ton profil utilisateur lui-même, le dossier Windows et les chemins
+réseau. Un dossier non vide étranger est aussi refusé. Les fichiers
+temporaires de téléchargement vont dans `%TEMP%`, jamais dans
+Téléchargements ni Documents.
 
 ### Vérifications effectuées avant extraction
 
@@ -155,8 +172,9 @@ par-dessus une installation Launcher existante (reconnue par sa trace
   au manifeste, l'installation s'arrête avant toute extraction.
 - **Signature du manifeste** (ECDSA) vérifiée si une clé publique est
   configurée : un manifeste modifié ou non signé est refusé.
-- **Contenu contrôlé** : l'exécutable attendu doit être présent et aucun
-  fichier ne peut s'extraire hors du dossier choisi.
+- **Contenu contrôlé** : `Launcher.exe` et `Uninstaller.exe` doivent
+  être présents et aucun fichier ne peut s'extraire hors du dossier
+  choisi.
 
 ### Configuration avancée de la source
 
@@ -250,26 +268,32 @@ est toujours là.
 
 ## Désinstallation
 
-Trois chemins, au choix :
+Comme une application Windows classique, au choix :
 
-1. **Double-clique `Uninstall Launcher.exe`** dans le dossier
-   d'installation (icône disque sombre à croix orange, volontairement
-   très différente de celle de l'application et de l'installateur).
-2. Depuis un terminal : `.\Launcher.exe --uninstall`
-3. Depuis l'application : **Paramètres → Général → Désinstaller**.
+1. **Paramètres Windows → Applications → Applications installées →
+   Launcher → Désinstaller** (chemin normal).
+2. **Double-clique `Uninstaller.exe`** dans le dossier d'installation
+   (icône disque sombre à croix orange, volontairement très différente
+   de celle de l'application et de l'installateur).
+3. Depuis l'application : **Paramètres → Général → Désinstaller**, ou
+   depuis un terminal : `.\Launcher.exe --uninstall`.
 
 Le désinstallateur affiche le dossier concerné et te laisse le choix :
 
 - **Garder mes données** (par défaut) : réglages, bibliothèque et clés
   restent sur ta machine pour une future réinstallation.
-- **Supprimer aussi les données** : le dossier de données, ses
-  sauvegardes datées de réinitialisation et les clés API sont retirés.
+- **Supprimer aussi les données** (case décochée, choix explicite
+  uniquement) : le dossier de données, ses sauvegardes datées de
+  réinitialisation et les clés API sont retirés.
 
-Il ferme proprement l'application si elle tourne (jamais tuée de force),
-retire le démarrage automatique et les raccourcis seulement s'ils
-pointent réellement sur Launcher, et ne supprime que les fichiers que
-l'installation avait posés. **Tes jeux et tes fichiers personnels ne
-sont jamais touchés.** Aucun droit administrateur n'est requis.
+Il ferme proprement l'application si elle tourne (jamais tuée de
+force), retire les fichiers de l'application, les raccourcis, l'entrée
+« Applications installées » et le démarrage automatique seulement
+s'ils pointent réellement sur Launcher. **Tes jeux et tes fichiers
+personnels ne sont jamais touchés.** Aucun droit administrateur n'est
+requis pour une installation de ton compte ; pour une installation
+dans `Program Files` (tous les utilisateurs), Windows demandera une
+confirmation administrateur.
 
 ---
 

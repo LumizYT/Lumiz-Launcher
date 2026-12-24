@@ -55,8 +55,8 @@ internal static class LauncherDialog
             (string Confirm, string Cancel)? confirm)
         {
             Text = title;
-            ClientSize = new Size(480, 260);
-            MinimumSize = new Size(480, 260);
+            ClientSize = new Size(480, 292);
+            MinimumSize = new Size(480, 292);
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Background;
             ForeColor = TextMain;
@@ -80,7 +80,7 @@ internal static class LauncherDialog
             var text = new Label
             {
                 Location = new Point(24, 84),
-                Size = new Size(432, 96),
+                Size = new Size(432, 128),
                 Text = message,
                 ForeColor = error ? ErrorColor : TextMain,
             };
@@ -117,7 +117,7 @@ internal static class LauncherDialog
             var button = new Button
             {
                 Text = label,
-                Location = new Point(x, 196),
+                Location = new Point(x, 228),
                 Size = new Size(208, 42),
                 BackColor = back,
                 ForeColor = Color.White,

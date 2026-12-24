@@ -42,7 +42,11 @@ var folders = new KnownFolders(
     Downloads: @"C:\Users\test\Downloads",
     ProgramFiles: @"C:\Program Files",
     ProgramFilesX86: @"C:\Program Files (x86)",
-    WindowsDirectory: @"C:\Windows");
+    WindowsDirectory: @"C:\Windows",
+    Programs: @"C:\Users\test\AppData\Roaming\Microsoft\Windows\Start Menu\Programs",
+    CommonDesktop: @"C:\Users\Public\Desktop",
+    CommonPrograms: @"C:\ProgramData\Microsoft\Windows\Start Menu\Programs",
+    CommonApplicationData: @"C:\ProgramData");
 
 // Destination par défaut : dossiers utilisateur, pas Téléchargements/Documents.
 string defaultDest = DestinationPolicy.DefaultDestination(folders);
@@ -72,8 +76,10 @@ Check("profil refusé",
     DestinationPolicy.Validate(@"C:\Users\test", folders) is not null);
 Check("racine de disque refusée",
     DestinationPolicy.Validate(@"C:\", folders) is not null);
-Check("Program Files refusé",
-    DestinationPolicy.Validate(@"C:\Program Files\Launcher", folders) is not null);
+Check("Program Files accepté (zone machine v0.9.2)",
+    DestinationPolicy.Validate(@"C:\Program Files\Launcher", folders) is null);
+Check("Program Files lui-même refusé (sous-dossier requis)",
+    DestinationPolicy.Validate(@"C:\Program Files", folders) is not null);
 Check("Windows refusé",
     DestinationPolicy.Validate(@"C:\Windows\Launcher", folders) is not null);
 Check("chemin relatif refusé",
@@ -95,7 +101,7 @@ string manifestJson = $$"""
       "payloadUrl": "launcher-payload-1.2.3.zip",
       "sha256": "{{sha}}",
       "sizeBytes": 4242,
-      "uninstallerFileName": "Uninstall Launcher.exe",
+      "uninstallerFileName": "Uninstaller.exe",
       "dataDirectoryName": "Launcher"
     }
     """;
@@ -167,9 +173,9 @@ Check("lecteur zip refusé",
 
 // Trace d'installation : aller-retour.
 var record = new InstallRecord(
-    "Launcher", "1.2.3", "Launcher.exe", "Uninstall Launcher.exe",
+    "Launcher", "1.2.3", "Launcher.exe", "Uninstaller.exe",
     "Launcher", @"C:\Users\test\AppData\Local\Programs\Launcher",
-    ["Launcher.exe", "Uninstall Launcher.exe"],
+    ["Launcher.exe", "Uninstaller.exe"],
     [@"C:\Users\test\Desktop\Launcher.lnk"],
     DateTimeOffset.UtcNow);
 InstallRecord? roundTrip = InstallRecord.TryParse(record.ToJson());
@@ -179,6 +185,206 @@ Check("trace aller-retour",
     && roundTrip.Files.Count == 2
     && roundTrip.Shortcuts.Count == 1);
 Check("trace illisible -> null", InstallRecord.TryParse("{pas du json") is null);
+
+
+// ---- Installation classique v0.9.2 : portée, registre, raccourcis ----
+
+// Portée : utilisateur par défaut, machine dans les zones système.
+Check("portée utilisateur (défaut AppData)",
+    DestinationPolicy.ClassifyScope(defaultDest, folders) == InstallScope.PerUser);
+Check("portée utilisateur (autre disque)",
+    DestinationPolicy.ClassifyScope(@"D:\Jeux\Launcher", folders)
+        == InstallScope.PerUser);
+Check("portée machine (Program Files)",
+    DestinationPolicy.ClassifyScope(@"C:\Program Files\Launcher", folders)
+        == InstallScope.Machine);
+Check("portée machine (Program Files x86)",
+    DestinationPolicy.ClassifyScope(@"C:\Program Files (x86)\Launcher", folders)
+        == InstallScope.Machine);
+Check("portée machine (ProgramData)",
+    DestinationPolicy.ClassifyScope(@"C:\ProgramData\Launcher", folders)
+        == InstallScope.Machine);
+Check("préfixe trompeur pas machine (Program Files2)",
+    DestinationPolicy.ClassifyScope(@"C:\Program Files2\Launcher", folders)
+        == InstallScope.PerUser);
+
+// Élévation : machine sans admin seulement, avant téléchargement.
+Check("élévation requise machine sans admin",
+    DestinationPolicy.RequiresElevation(
+        @"C:\Program Files\Launcher", folders, isAdministrator: false));
+Check("pas d'élévation machine avec admin",
+    !DestinationPolicy.RequiresElevation(
+        @"C:\Program Files\Launcher", folders, isAdministrator: true));
+Check("pas d'élévation utilisateur sans admin",
+    !DestinationPolicy.RequiresElevation(
+        defaultDest, folders, isAdministrator: false));
+
+// Nom exact du désinstallateur + compatibilité historique.
+Check("nom actuel exact Uninstaller.exe",
+    UninstallerNames.Current == "Uninstaller.exe"
+    && ManifestParser.DefaultUninstallerFileName == "Uninstaller.exe");
+Check("ancien nom reconnu",
+    UninstallerNames.IsUninstallerName("Uninstall Launcher.exe")
+    && UninstallerNames.IsUninstallerName("Uninstaller.exe")
+    && !UninstallerNames.IsUninstallerName("Launcher.exe"));
+Check("candidats désinstallateur (trace historique)",
+    UninstallerNames.Candidates("Uninstall Launcher.exe").Count == 2
+    && UninstallerNames.Candidates("Uninstall Launcher.exe")[0]
+        == "Uninstall Launcher.exe"
+    && UninstallerNames.Candidates(null).Contains("Uninstaller.exe"));
+
+// Entrée registre HKCU (utilisateur) : valeurs exactes.
+string installDir = @"C:\Users\test\AppData\Local\Programs\Launcher";
+UninstallRegistryEntry hkcu = UninstallRegistryEntry.Build(
+    InstallScope.PerUser, "Launcher", "0.9.2", installDir,
+    installDir + @"\Launcher.exe", installDir + @"\Uninstaller.exe",
+    123456, new DateTime(2026, 12, 24));
+var hkcuValues = hkcu.Values.ToDictionary(v => v.Key, v => v.Value);
+Check("registre HKCU ruche et clé",
+    hkcu.HiveName == "HKCU"
+    && hkcu.KeyPath
+        == @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Launcher");
+Check("registre HKCU DisplayName/Version/Publisher",
+    (string)hkcuValues["DisplayName"] == "Launcher"
+    && (string)hkcuValues["DisplayVersion"] == "0.9.2"
+    && (string)hkcuValues["Publisher"] == "Launcher");
+Check("registre HKCU InstallLocation/DisplayIcon",
+    (string)hkcuValues["InstallLocation"] == installDir
+    && (string)hkcuValues["DisplayIcon"] == installDir + @"\Launcher.exe,0");
+Check("registre HKCU UninstallString lance Uninstaller.exe",
+    (string)hkcuValues["UninstallString"]
+        == "\"" + installDir + @"\Uninstaller.exe" + "\"");
+Check("registre HKCU QuietUninstallString silencieux",
+    (string)hkcuValues["QuietUninstallString"]
+        == "\"" + installDir + @"\Uninstaller.exe" + "\" --silencieux");
+Check("registre HKCU EstimatedSize/InstallDate/NoModify/NoRepair",
+    (int)hkcuValues["EstimatedSize"] == 123456
+    && (string)hkcuValues["InstallDate"] == "20261224"
+    && (int)hkcuValues["NoModify"] == 1
+    && (int)hkcuValues["NoRepair"] == 1);
+
+// Entrée registre HKLM (machine) : même contrat, autre ruche/dossier.
+string machineDir = @"C:\Program Files\Launcher";
+UninstallRegistryEntry hklm = UninstallRegistryEntry.Build(
+    InstallScope.Machine, "Launcher", "0.9.2", machineDir,
+    machineDir + @"\Launcher.exe", machineDir + @"\Uninstaller.exe",
+    123456, new DateTime(2026, 12, 24));
+Check("registre HKLM ruche et UninstallString",
+    hklm.HiveName == "HKLM"
+    && (string)hklm.Values.ToDictionary(v => v.Key, v => v.Value)
+        ["UninstallString"]
+        == "\"" + machineDir + @"\Uninstaller.exe" + "\"");
+
+// Retrait d'entrée : seulement si elle désigne cette installation.
+Check("retrait entrée même dossier",
+    UninstallRegistryEntry.ShouldRemoveExistingEntry(
+        installDir, null, installDir));
+Check("retrait entrée commande actuelle",
+    UninstallRegistryEntry.ShouldRemoveExistingEntry(
+        null, "\"" + installDir + @"\Uninstaller.exe" + "\"", installDir));
+Check("retrait entrée commande historique",
+    UninstallRegistryEntry.ShouldRemoveExistingEntry(
+        null,
+        "\"" + installDir + @"\Uninstall Launcher.exe" + "\"",
+        installDir));
+Check("entrée autre dossier jamais retirée",
+    !UninstallRegistryEntry.ShouldRemoveExistingEntry(
+        @"D:\Autre\Launcher",
+        "\"" + @"D:\Autre\Launcher\Uninstaller.exe" + "\"",
+        installDir));
+
+// Raccourcis : Démarrer toujours, Bureau option, portée respectée.
+var perUserShortcuts = ShortcutPlan.Build(
+    InstallScope.PerUser, folders, "Launcher", createDesktopShortcut: false);
+Check("Démarrer toujours créé sans Bureau",
+    perUserShortcuts.Count == 1
+    && perUserShortcuts[0].Kind == ShortcutPlan.StartMenuKind
+    && perUserShortcuts[0].Path.EndsWith(
+        @"Start Menu\Programs\Launcher.lnk", StringComparison.Ordinal));
+var perUserDesktop = ShortcutPlan.Build(
+    InstallScope.PerUser, folders, "Launcher", createDesktopShortcut: true);
+Check("Bureau utilisateur en option",
+    perUserDesktop.Count == 2
+    && perUserDesktop.Any(t => t.Path == @"C:\Users\test\Desktop\Launcher.lnk"));
+var machineShortcuts = ShortcutPlan.Build(
+    InstallScope.Machine, folders, "Launcher", createDesktopShortcut: true);
+Check("raccourcis communs en portée machine",
+    machineShortcuts.Any(t => t.Path
+        == @"C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Launcher.lnk")
+    && machineShortcuts.Any(t => t.Path == @"C:\Users\Public\Desktop\Launcher.lnk"));
+Check("emplacements par défaut désinstallation (4)",
+    ShortcutPlan.DefaultShortcutPaths(folders, "Launcher").Count == 4);
+
+// Relance élevée : arguments aller-retour.
+string[] elevatedArgs = InstallerLaunchArguments.BuildElevatedArguments(
+    machineDir, createDesktopShortcut: true,
+    "https://example.org/manifest.json");
+InstallerLaunchArguments parsedArgs = InstallerLaunchArguments.Parse(elevatedArgs);
+Check("arguments élévation aller-retour",
+    parsedArgs.ElevatedInstall
+    && parsedArgs.Destination == machineDir
+    && parsedArgs.CreateDesktopShortcut == true
+    && parsedArgs.ManifestUrl == "https://example.org/manifest.json");
+
+// Données : préservées par défaut, supprimées seulement sur choix.
+Check("données gardées par défaut",
+    !UninstallDataPlan.DefaultDeleteData
+    && UninstallDataPlan.DirectoriesToDelete(
+        deleteData: false,
+        @"C:\Users\test\AppData\Local",
+        @"C:\Users\test\AppData\Roaming",
+        "Launcher").Count == 0);
+var dataToDelete = UninstallDataPlan.DirectoriesToDelete(
+    deleteData: true,
+    @"C:\Users\test\AppData\Local",
+    @"C:\Users\test\AppData\Roaming",
+    "Launcher");
+Check("données supprimées sur choix explicite",
+    dataToDelete.Count == 3
+    && dataToDelete[0] == @"C:\Users\test\AppData\Local\Launcher"
+    && dataToDelete.Any(d => d.Contains("UserSecrets")));
+Check("nom de données dangereux refusé",
+    UninstallDataPlan.DirectoriesToDelete(
+        true, @"C:\Users\test\AppData\Local",
+        @"C:\Users\test\AppData\Roaming", @"..\evil").Count == 0);
+Check("autostart retiré seulement si pointe sur nous",
+    UninstallDataPlan.ShouldRemoveAutostartValue(
+        "\"" + installDir + @"\Launcher.exe" + "\" --background",
+        installDir + @"\Launcher.exe")
+    && !UninstallDataPlan.ShouldRemoveAutostartValue(
+        @"C:\Autre\Launcher.exe", installDir + @"\Launcher.exe"));
+
+// Trace v0.9.2 : portée aller-retour ; ancienne trace sans portée.
+var machineRecord = new InstallRecord(
+    "Launcher", "0.9.2", "Launcher.exe", "Uninstaller.exe",
+    "Launcher", machineDir,
+    ["Launcher.exe", "Uninstaller.exe"],
+    [@"C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Launcher.lnk"],
+    DateTimeOffset.UtcNow,
+    InstallScopeNames.Machine);
+InstallRecord? machineRoundTrip = InstallRecord.TryParse(machineRecord.ToJson());
+Check("trace portée machine aller-retour",
+    machineRoundTrip is not null
+    && machineRoundTrip.Scope == InstallScopeNames.Machine
+    && machineRoundTrip.UninstallerFileName == "Uninstaller.exe");
+string legacyJson = """
+    {
+      "appName": "Launcher",
+      "version": "0.9.1",
+      "exeName": "Launcher.exe",
+      "uninstallerFileName": "Uninstall Launcher.exe",
+      "dataDirectoryName": "Launcher",
+      "installDirectory": "C:\\Users\\test\\AppData\\Local\\Programs\\Launcher",
+      "files": ["Launcher.exe", "Uninstall Launcher.exe"],
+      "shortcuts": ["C:\\Users\\test\\Desktop\\Launcher.lnk"]
+    }
+    """;
+InstallRecord? legacyRecord = InstallRecord.TryParse(legacyJson);
+Check("ancienne trace v0.9.1 lisible (perUser, nom historique)",
+    legacyRecord is not null
+    && legacyRecord.Scope == InstallScopeNames.PerUser
+    && legacyRecord.UninstallerFileName == "Uninstall Launcher.exe"
+    && legacyRecord.Files.Contains("Uninstall Launcher.exe"));
 
 Console.WriteLine();
 Console.WriteLine($"{passed} réussis, {failed} échoués");

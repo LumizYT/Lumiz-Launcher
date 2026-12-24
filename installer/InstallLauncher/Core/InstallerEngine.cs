@@ -1,8 +1,10 @@
 using System.IO.Compression;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Win32;
 
 namespace InstallLauncher.Core;
 
@@ -11,7 +13,7 @@ public sealed record InstallerConfig(Uri ManifestUrl, string? ManifestPublicKeyP
 {
     /// <summary>
     /// URL par défaut embarquée : manifeste de la dernière release
-    /// publique GitHub (v0.9.1, publication 2026-12-24). Elle peut
+    /// publique GitHub (dernière release, v0.9.2). Elle peut
     /// aussi être fournie
     /// sans recompiler, par ordre de priorité :
     ///   1. argument --manifest-url &lt;url&gt;
@@ -71,10 +73,41 @@ public sealed record InstallerConfig(Uri ManifestUrl, string? ManifestPublicKeyP
     }
 }
 
+/// <summary>
+/// Choix d'installation. Le raccourci du menu Démarrer est toujours
+/// créé (installation classique) ; celui du Bureau est une option.
+/// </summary>
 public sealed record InstallOptions(
     string DestinationDirectory,
     bool CreateDesktopShortcut,
-    bool CreateStartMenuShortcut);
+    bool IsAdministrator = false,
+    KnownFolders? Folders = null);
+
+/// <summary>
+/// Destination machine (Program Files…) sans droits administrateur :
+/// l'installation doit être relancée élevée (UAC) AVANT tout
+/// téléchargement, ou refusée clairement. Rien n'a été téléchargé.
+/// </summary>
+public sealed class ElevationRequiredException(string message)
+    : InvalidOperationException(message);
+
+/// <summary>Vrai si le processus courant est administrateur (Windows).</summary>
+public static class AdminCheck
+{
+    public static bool IsAdministrator()
+    {
+        try
+        {
+            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+            return new WindowsPrincipal(identity)
+                .IsInRole(WindowsBuiltInRole.Administrator);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+}
 
 public sealed record InstallProgress(string Step, double? Fraction);
 
@@ -83,17 +116,24 @@ public sealed record InstallResult(
     string DestinationDirectory,
     string ExecutablePath,
     string? UninstallerPath,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    InstallScope Scope = InstallScope.PerUser);
 
 /// <summary>
-/// Moteur d'installation en ligne : télécharge le manifeste, vérifie
-/// sa signature si une clé publique est configurée, télécharge le
-/// payload zip dans un dossier temporaire (jamais dans
-/// Téléchargements ni Documents), vérifie son SHA-256, extrait dans
-/// la destination choisie, installe le désinstallateur, crée les
-/// raccourcis et écrit la trace d'installation.
+/// Moteur d'installation classique en ligne (v0.9.2) : valide la
+/// destination et sa portée (utilisateur HKCU sans admin, ou machine
+/// HKLM avec élévation demandée avant tout téléchargement),
+/// télécharge le manifeste, vérifie sa signature si une clé publique
+/// est configurée, télécharge le payload zip dans un dossier
+/// temporaire (jamais dans Téléchargements ni Documents), vérifie
+/// son SHA-256, extrait dans le dossier choisi (Launcher.exe,
+/// Uninstaller.exe, bibliothèques et ressources), crée le raccourci
+/// menu Démarrer (toujours) et Bureau (option), écrit la trace et
+/// l'entrée « Applications installées » de Windows.
 ///
-/// L'installateur ne contient pas le payload : il reste léger.
+/// L'utilisateur ne télécharge que « Install Launcher.exe » : le
+/// payload, le manifeste et Uninstaller.exe sont des assets
+/// techniques téléchargés et vérifiés automatiquement.
 /// </summary>
 public sealed class InstallerEngine
 {
@@ -112,6 +152,25 @@ public sealed class InstallerEngine
         CancellationToken cancellationToken)
     {
         var warnings = new List<string>();
+        KnownFolders folders = options.Folders ?? DestinationPolicy.CurrentFolders();
+        string destination = Path.GetFullPath(options.DestinationDirectory);
+        string? destinationError = DestinationPolicy.Validate(destination, folders);
+        if (destinationError is not null)
+            throw new InvalidOperationException(destinationError);
+        InstallScope scope = DestinationPolicy.ClassifyScope(destination, folders);
+        if (scope == InstallScope.Machine && !options.IsAdministrator)
+        {
+            // Refus clair AVANT tout téléchargement : l'interface
+            // propose la relance élevée (UAC) ; le moteur ne
+            // télécharge jamais dans une zone machine sans admin.
+            throw new ElevationRequiredException(
+                "Ce dossier est une zone machine (Program Files) : " +
+                "l'installation pour tous les utilisateurs demande une " +
+                "confirmation administrateur. Rien n'a été téléchargé " +
+                "ni installé.");
+        }
+        InstallRecord? previousRecord =
+            InstallRecord.TryLoadFromDirectory(destination);
 
         progress.Report(new InstallProgress("Téléchargement du manifeste…", null));
         byte[] manifestBytes = await DownloadBytesAsync(config.ManifestUrl, cancellationToken)
@@ -148,10 +207,9 @@ public sealed class InstallerEngine
 
         DistributionManifest manifest = ManifestParser.Parse(manifestBytes, config.ManifestUrl);
 
-        string destination = Path.GetFullPath(options.DestinationDirectory);
         bool freshInstall = !Directory.Exists(destination)
             || !Directory.EnumerateFileSystemEntries(destination).Any();
-        bool isUpdate = InstallRecord.TryLoadFromDirectory(destination) is not null;
+        bool isUpdate = previousRecord is not null;
         if (!freshInstall && !isUpdate)
         {
             throw new InvalidOperationException(
@@ -164,6 +222,9 @@ public sealed class InstallerEngine
             Path.GetTempPath(), "InstallLauncher", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDirectory);
         var extractedFiles = new List<string>();
+        var createdShortcuts = new List<string>();
+        bool registryWritten = false;
+        long extractedBytes = 0;
         try
         {
             string payloadPath = Path.Combine(tempDirectory, "payload.zip");
@@ -217,6 +278,26 @@ public sealed class InstallerEngine
                             "Installation refusée, rien n'a été installé.");
                     }
                 }
+                // Installation classique : le désinstallateur doit être
+                // garanti AVANT extraction (dans le payload, sous son
+                // nom actuel ou historique, ou téléchargeable vérifié).
+                bool hasUninstaller = check.Entries.Any(entry =>
+                    UninstallerNames.IsUninstallerName(
+                        entry.FullName.Replace('\\', '/'))
+                    || string.Equals(
+                        entry.FullName.Replace('\\', '/'),
+                        manifest.UninstallerFileName,
+                        StringComparison.OrdinalIgnoreCase));
+                bool canDownloadUninstaller =
+                    manifest.UninstallerUrl is not null
+                    && manifest.UninstallerSha256 is not null;
+                if (!hasUninstaller && !canDownloadUninstaller)
+                {
+                    throw new InvalidDataException(
+                        "Le payload ne contient pas " +
+                        UninstallerNames.Current +
+                        " : installation refusée, rien n'a été installé.");
+                }
             }
 
             Directory.CreateDirectory(destination);
@@ -231,10 +312,25 @@ public sealed class InstallerEngine
                     if (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\'))
                         continue;
                     string target = ZipSafety.SafeDestinationPath(destination, entry.FullName)!;
+                    // Nom historique ou déclaré du désinstallateur :
+                    // toujours installé sous le nom exact actuel.
+                    string entryName = entry.FullName.Replace('\\', '/');
+                    if (UninstallerNames.IsUninstallerName(entryName)
+                        || string.Equals(entryName, manifest.UninstallerFileName,
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        target = Path.Combine(destination, UninstallerNames.Current);
+                    }
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                     entry.ExtractToFile(target, overwrite: true);
-                    extractedFiles.Add(
-                        Path.GetRelativePath(destination, target).Replace('\\', '/'));
+                    string relativeName =
+                        Path.GetRelativePath(destination, target).Replace('\\', '/');
+                    if (!extractedFiles.Contains(
+                            relativeName, StringComparer.OrdinalIgnoreCase))
+                    {
+                        extractedFiles.Add(relativeName);
+                    }
+                    extractedBytes += entry.Length;
                     doneBytes += entry.Length;
                     progress.Report(new InstallProgress(
                         "Extraction des fichiers…",
@@ -243,9 +339,10 @@ public sealed class InstallerEngine
             }
 
             // Désinstallateur : normalement inclus dans le payload.
-            // Sinon, téléchargement séparé vérifié par hash si le
-            // manifeste le prévoit ; sinon avertissement clair.
-            string uninstallerPath = Path.Combine(destination, manifest.UninstallerFileName);
+            // Sinon, téléchargement séparé vérifié par hash. Toujours
+            // installé sous le nom exact « Uninstaller.exe », quel que
+            // soit le nom de l'asset technique ou du manifeste.
+            string uninstallerPath = Path.Combine(destination, UninstallerNames.Current);
             if (!File.Exists(uninstallerPath)
                 && manifest.UninstallerUrl is not null
                 && manifest.UninstallerSha256 is not null)
@@ -268,60 +365,172 @@ public sealed class InstallerEngine
                         "Installation interrompue.");
                 }
                 File.Copy(tempUninstaller, uninstallerPath, overwrite: true);
-                extractedFiles.Add(manifest.UninstallerFileName);
+                if (!extractedFiles.Contains(
+                        UninstallerNames.Current, StringComparer.OrdinalIgnoreCase))
+                {
+                    extractedFiles.Add(UninstallerNames.Current);
+                }
+                extractedBytes += new FileInfo(uninstallerPath).Length;
             }
             if (!File.Exists(uninstallerPath))
             {
-                warnings.Add(
-                    "Le désinstallateur n'était pas dans le payload : " +
-                    "aucun « " + manifest.UninstallerFileName + " » installé.");
-                uninstallerPath = string.Empty;
+                throw new InvalidDataException(
+                    UninstallerNames.Current +
+                    " est introuvable après extraction : installation " +
+                    "interrompue plutôt que de laisser une application " +
+                    "sans désinstallateur.");
+            }
+
+            // Compatibilité anciennes installations : retirer le
+            // désinstallateur historique et les fichiers de l'ancienne
+            // trace absents du nouveau payload (bibliothèques
+            // obsolètes), uniquement des chemins déclarés et vérifiés
+            // dans le dossier d'installation.
+            foreach (string legacyName in UninstallerNames.Candidates(
+                         previousRecord?.UninstallerFileName))
+            {
+                if (string.Equals(legacyName, UninstallerNames.Current,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                TryDeleteFile(Path.Combine(destination, legacyName));
+            }
+            if (previousRecord is not null)
+            {
+                foreach (string oldRelative in previousRecord.Files)
+                {
+                    if (extractedFiles.Contains(
+                            oldRelative, StringComparer.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    string? oldTarget = ZipSafety.SafeDestinationPath(
+                        destination, oldRelative);
+                    if (oldTarget is not null)
+                        TryDeleteFile(oldTarget);
+                }
             }
 
             string executablePath = Path.Combine(destination, manifest.ExeName);
+
+            // Raccourcis classiques : menu Démarrer toujours, Bureau
+            // en option ; communs si portée machine, utilisateur sinon.
             var shortcuts = new List<string>();
-            if (options.CreateDesktopShortcut)
+            foreach (ShortcutTarget target in ShortcutPlan.Build(
+                         scope, folders, manifest.AppName,
+                         options.CreateDesktopShortcut))
             {
-                string desktop = Environment.GetFolderPath(
-                    Environment.SpecialFolder.DesktopDirectory);
-                string link = Path.Combine(desktop, manifest.AppName + ".lnk");
-                ShortcutWriter.Create(link, executablePath, destination,
-                    manifest.AppName + " " + manifest.Version);
-                shortcuts.Add(link);
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(target.Path)!);
+                    ShortcutWriter.Create(target.Path, executablePath, destination,
+                        manifest.AppName + " " + manifest.Version);
+                    shortcuts.Add(target.Path);
+                    createdShortcuts.Add(target.Path);
+                }
+                catch (Exception ex) when (
+                    ex is IOException or UnauthorizedAccessException
+                    or COMException)
+                {
+                    warnings.Add(
+                        "Raccourci non créé (" + target.Path + ") : " +
+                        ex.Message);
+                }
             }
-            if (options.CreateStartMenuShortcut)
+
+            // Mise à jour : un raccourci de l'ancienne trace non
+            // recréé (option Bureau décochée, portée changée) est
+            // retiré s'il pointe toujours sur notre exécutable.
+            if (previousRecord is not null)
             {
-                string programs = Environment.GetFolderPath(
-                    Environment.SpecialFolder.Programs);
-                string link = Path.Combine(programs, manifest.AppName + ".lnk");
-                ShortcutWriter.Create(link, executablePath, destination,
-                    manifest.AppName + " " + manifest.Version);
-                shortcuts.Add(link);
+                foreach (string oldShortcut in previousRecord.Shortcuts)
+                {
+                    if (shortcuts.Contains(
+                            oldShortcut, StringComparer.OrdinalIgnoreCase)
+                        || !File.Exists(oldShortcut))
+                    {
+                        continue;
+                    }
+                    try
+                    {
+                        string? oldTarget = ShortcutWriter.ReadTarget(oldShortcut);
+                        if (oldTarget is not null
+                            && string.Equals(oldTarget, executablePath,
+                                StringComparison.OrdinalIgnoreCase))
+                        {
+                            File.Delete(oldShortcut);
+                        }
+                    }
+                    catch (IOException)
+                    {
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                    }
+                }
             }
 
             var record = new InstallRecord(
                 manifest.AppName,
                 manifest.Version,
                 manifest.ExeName,
-                manifest.UninstallerFileName,
+                UninstallerNames.Current,
                 manifest.DataDirectoryName,
                 destination,
                 extractedFiles,
                 shortcuts,
-                DateTimeOffset.UtcNow);
+                DateTimeOffset.UtcNow,
+                InstallScopeNames.ToRecordValue(scope));
             await File.WriteAllTextAsync(
                 Path.Combine(destination, InstallRecord.FileName),
                 record.ToJson(),
                 Encoding.UTF8,
                 cancellationToken).ConfigureAwait(false);
 
+            // Entrée « Applications installées » : HKCU en portée
+            // utilisateur, HKLM en portée machine. Une ancienne entrée
+            // de l'autre ruche pointant sur ce dossier est retirée
+            // (changement de portée), jamais celle d'un autre dossier.
+            UninstallRegistryEntry registryEntry = UninstallRegistryEntry.Build(
+                scope,
+                manifest.AppName,
+                manifest.Version,
+                destination,
+                executablePath,
+                uninstallerPath,
+                extractedBytes / 1024,
+                DateTime.Now);
+            try
+            {
+                WindowsRegistryIntegration.WriteUninstallEntry(registryEntry);
+                registryWritten = true;
+                WindowsRegistryIntegration.RemoveUninstallEntryIfMatches(
+                    scope == InstallScope.Machine
+                        ? InstallScope.PerUser
+                        : InstallScope.Machine,
+                    manifest.AppName,
+                    destination);
+            }
+            catch (Exception ex) when (
+                ex is IOException or UnauthorizedAccessException
+                or System.Security.SecurityException)
+            {
+                warnings.Add(
+                    "Entrée « Applications installées » (" +
+                    registryEntry.HiveName + ") non écrite : " + ex.Message +
+                    " La désinstallation reste possible via " +
+                    UninstallerNames.Current + " dans le dossier.");
+            }
+
             progress.Report(new InstallProgress("Installation terminée.", 1));
             return new InstallResult(
                 manifest,
                 destination,
                 executablePath,
-                uninstallerPath.Length > 0 ? uninstallerPath : null,
-                warnings);
+                uninstallerPath,
+                warnings,
+                scope);
         }
         catch
         {
@@ -331,6 +540,21 @@ public sealed class InstallerEngine
             // rien, l'ancienne trace reste la référence.
             if (freshInstall)
             {
+                foreach (string shortcut in createdShortcuts)
+                    TryDeleteFile(shortcut);
+                if (registryWritten)
+                {
+                    try
+                    {
+                        WindowsRegistryIntegration
+                            .RemoveUninstallEntryIfMatches(
+                                scope, manifest.AppName,
+                                destination);
+                    }
+                    catch
+                    {
+                    }
+                }
                 foreach (string relative in extractedFiles)
                 {
                     try
@@ -362,6 +586,21 @@ public sealed class InstallerEngine
             catch (UnauthorizedAccessException)
             {
             }
+        }
+    }
+
+    internal static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
         }
     }
 
@@ -413,6 +652,87 @@ public sealed class InstallerEngine
             throw new InvalidDataException(
                 $"Taille téléchargée incorrecte ({done} octets, {expectedSize} attendus). " +
                 "Installation refusée.");
+        }
+    }
+}
+
+/// <summary>
+/// Écriture/retrait réels de l'entrée registre Uninstall (Windows) :
+/// HKCU pour une installation utilisateur, HKLM (vue 64 bits) pour
+/// une installation machine élevée. Le retrait ne touche une entrée
+/// que si elle désigne bien le dossier d'installation concerné.
+/// </summary>
+public static class WindowsRegistryIntegration
+{
+    private static RegistryKey OpenHive(InstallScope scope) =>
+        scope == InstallScope.Machine
+            ? RegistryKey.OpenBaseKey(
+                RegistryHive.LocalMachine, RegistryView.Registry64)
+            : Registry.CurrentUser;
+
+    public static void WriteUninstallEntry(UninstallRegistryEntry entry)
+    {
+        using RegistryKey hive = OpenHive(entry.Scope);
+        using RegistryKey key = hive.CreateSubKey(entry.KeyPath, writable: true);
+        foreach ((string name, object value) in entry.Values)
+        {
+            key.SetValue(
+                name,
+                value,
+                value is int
+                    ? RegistryValueKind.DWord
+                    : RegistryValueKind.String);
+        }
+    }
+
+    /// <summary>
+    /// Retire l'entrée Uninstall de la ruche donnée si elle désigne
+    /// ce dossier d'installation. Retourne vrai si retirée.
+    /// </summary>
+    public static bool RemoveUninstallEntryIfMatches(
+        InstallScope scope, string appName, string installDirectory)
+    {
+        using RegistryKey hive = OpenHive(scope);
+        string keyPath = UninstallRegistryEntry.KeyPathFor(appName);
+        using (RegistryKey? key = hive.OpenSubKey(keyPath, writable: false))
+        {
+            if (key is null)
+                return false;
+            string? location = key.GetValue("InstallLocation") as string;
+            string? uninstall = key.GetValue("UninstallString") as string;
+            if (!UninstallRegistryEntry.ShouldRemoveExistingEntry(
+                    location, uninstall, installDirectory))
+            {
+                return false;
+            }
+        }
+        hive.DeleteSubKeyTree(keyPath, throwOnMissingSubKey: false);
+        return true;
+    }
+
+    /// <summary>
+    /// Retire la valeur de démarrage automatique (clé Run) de la
+    /// ruche donnée, seulement si elle pointe sur notre exécutable.
+    /// </summary>
+    public static void RemoveAutostartValueIfMatches(
+        InstallScope scope, string appName, string executablePath)
+    {
+        try
+        {
+            using RegistryKey hive = OpenHive(scope);
+            using RegistryKey? run = hive.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Run",
+                writable: true);
+            if (run?.GetValue(appName) is string command
+                && UninstallDataPlan.ShouldRemoveAutostartValue(
+                    command, executablePath))
+            {
+                run.DeleteValue(appName, throwOnMissingValue: false);
+            }
+        }
+        catch
+        {
+            // Registre inaccessible : la désinstallation continue.
         }
     }
 }

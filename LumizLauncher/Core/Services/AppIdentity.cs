@@ -39,7 +39,7 @@ public static class AppIdentity
     public const string BackupFilePrefix = "LauncherBackup";
     public const string AutostartValueName = "Launcher";
     public const string MainExecutableFileName = "Launcher.exe";
-    public const string UninstallerFileName = "Launcher.Uninstall.exe";
+    public const string UninstallerFileName = "Uninstaller.exe";
     public const string AssemblyBaseName = "Launcher";
     public const string UserSecretsId = "29da673b-0b05-46ca-896d-05aa1aa58d1a";
     public const string SingleInstancePrefix = @"Local\Launcher.SingleInstance";

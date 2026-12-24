@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using InstallLauncher.Core;
@@ -5,11 +6,14 @@ using InstallLauncher.Core;
 namespace InstallLauncher;
 
 /// <summary>
-/// Interface de l'installateur : fond bleu-noir, dégradé violet
-/// électrique vers cyan (identité visuelle de l'application),
-/// destination par défaut dans les dossiers utilisateur, choix du
-/// dossier, raccourcis Bureau / menu Démarrer, progression réelle du
-/// téléchargement et de l'extraction, annulation possible.
+/// Interface de l'installateur classique (v0.9.2) : fond bleu-noir,
+/// dégradé violet électrique vers cyan (identité visuelle de
+/// l'application), destination au choix (défaut dossiers
+/// utilisateur, aucun admin ; Program Files = tous les utilisateurs
+/// avec confirmation administrateur avant tout téléchargement),
+/// raccourci menu Démarrer toujours créé, Bureau en option,
+/// progression réelle, annulation possible. L'utilisateur ne
+/// télécharge que ce fichier ; le reste est automatique et vérifié.
 /// </summary>
 internal sealed class MainForm : Form
 {
@@ -26,6 +30,8 @@ internal sealed class MainForm : Form
     private readonly TextBox _manifestBox = new();
     private readonly CheckBox _desktopShortcut = new();
     private readonly CheckBox _startMenuShortcut = new();
+    private readonly Label _scopeLabel = new();
+    private readonly InstallerLaunchArguments _launchArguments;
     private readonly ProgressBar _progress = new();
     private readonly Label _status = new();
     private readonly Button _installButton = new();
@@ -40,9 +46,10 @@ internal sealed class MainForm : Form
     public MainForm(string[] args)
     {
         _args = args;
+        _launchArguments = InstallerLaunchArguments.Parse(args);
         Text = "Install Launcher";
-        ClientSize = new Size(560, 470);
-        MinimumSize = new Size(560, 470);
+        ClientSize = new Size(560, 500);
+        MinimumSize = new Size(560, 500);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Background;
         ForeColor = TextMain;
@@ -77,7 +84,13 @@ internal sealed class MainForm : Form
         StyleButton(_browseButton, Surface);
         _browseButton.Click += OnBrowse;
         Controls.Add(_browseButton);
-        y += 40;
+        y += 36;
+        _scopeLabel.Location = new Point(24, y);
+        _scopeLabel.Size = new Size(512, 30);
+        _scopeLabel.ForeColor = TextMuted;
+        Controls.Add(_scopeLabel);
+        _destinationBox.TextChanged += (_, _) => UpdateScopeLabel();
+        y += 34;
 
         _desktopShortcut.Text = "Créer un raccourci sur le Bureau";
         _desktopShortcut.Checked = true;
@@ -86,8 +99,10 @@ internal sealed class MainForm : Form
         _desktopShortcut.ForeColor = TextMain;
         Controls.Add(_desktopShortcut);
         y += 28;
-        _startMenuShortcut.Text = "Créer un raccourci dans le menu Démarrer";
+        _startMenuShortcut.Text =
+            "Raccourci dans le menu Démarrer (toujours créé)";
         _startMenuShortcut.Checked = true;
+        _startMenuShortcut.Enabled = false;
         _startMenuShortcut.Location = new Point(24, y);
         _startMenuShortcut.AutoSize = true;
         _startMenuShortcut.ForeColor = TextMain;
@@ -168,20 +183,34 @@ internal sealed class MainForm : Form
         button.Cursor = Cursors.Hand;
     }
 
-    private static KnownFolders CurrentFolders() => new(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
-        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
-        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
-        Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+    private static KnownFolders CurrentFolders() =>
+        DestinationPolicy.CurrentFolders();
+
+    /// <summary>
+    /// Portée affichée en clair avant installation : compte courant
+    /// sans admin, ou tous les utilisateurs avec confirmation
+    /// administrateur demandée avant le téléchargement.
+    /// </summary>
+    private void UpdateScopeLabel()
+    {
+        string destination =
+            DestinationPolicy.ResolveDestination(_destinationBox.Text);
+        InstallScope scope = DestinationPolicy.ClassifyScope(
+            destination, CurrentFolders());
+        _scopeLabel.Text = scope == InstallScope.Machine
+            ? "Installation pour tous les utilisateurs : Windows " +
+              "demandera une confirmation administrateur avant le " +
+              "téléchargement. Entrée dans Paramètres → Applications."
+            : "Installation pour ton compte uniquement, aucun droit " +
+              "administrateur. Entrée dans Paramètres → Applications.";
+    }
 
     private void LoadDefaults()
     {
-        _destinationBox.Text = DestinationPolicy.DefaultDestination(CurrentFolders());
+        _destinationBox.Text = _launchArguments.Destination
+            ?? DestinationPolicy.DefaultDestination(CurrentFolders());
+        if (_launchArguments.CreateDesktopShortcut is { } desktop)
+            _desktopShortcut.Checked = desktop;
         try
         {
             string exeDir = Path.GetDirectoryName(Environment.ProcessPath ?? string.Empty)
@@ -193,6 +222,15 @@ internal sealed class MainForm : Form
         {
             _manifestBox.Text = InstallerConfig.DefaultManifestUrl;
             SetStatus(ex.Message, error: true);
+        }
+        if (_launchArguments.ManifestUrl is { } manifestUrl)
+            _manifestBox.Text = manifestUrl;
+        UpdateScopeLabel();
+        if (_launchArguments.ElevatedInstall)
+        {
+            // Relance élevée après UAC : on continue l'installation
+            // demandée, sans refaire choisir l'utilisateur.
+            Shown += (_, _) => OnInstall(this, EventArgs.Empty);
         }
     }
 
@@ -224,6 +262,70 @@ internal sealed class MainForm : Form
             return;
         }
 
+        bool isAdministrator = AdminCheck.IsAdministrator();
+        if (DestinationPolicy.RequiresElevation(
+                destination, CurrentFolders(), isAdministrator))
+        {
+            if (_launchArguments.ElevatedInstall)
+            {
+                // Déjà relancé sans obtenir les droits : refus clair,
+                // jamais de boucle d'élévation, rien téléchargé.
+                SetStatus(
+                    "Droits administrateur non obtenus : installation " +
+                    "annulée, rien n'a été téléchargé ni installé. " +
+                    "Choisis un dossier utilisateur ou relance en " +
+                    "acceptant la confirmation Windows.",
+                    error: true);
+                return;
+            }
+            DialogResult answer = LauncherDialog.Confirm(
+                this,
+                "Install Launcher",
+                "Ce dossier (Program Files) installe Launcher pour " +
+                "tous les utilisateurs. Windows va demander une " +
+                "confirmation administrateur, avant tout " +
+                "téléchargement.\n\nContinuer ?",
+                "Continuer",
+                "Annuler");
+            if (answer != DialogResult.Yes)
+            {
+                SetStatus(
+                    "Installation annulée : rien n'a été téléchargé ni " +
+                    "installé.",
+                    error: true);
+                return;
+            }
+            try
+            {
+                var elevated = new ProcessStartInfo
+                {
+                    FileName = Environment.ProcessPath!,
+                    UseShellExecute = true,
+                    Verb = "runas",
+                };
+                foreach (string argument in
+                         InstallerLaunchArguments.BuildElevatedArguments(
+                             destination,
+                             _desktopShortcut.Checked,
+                             _manifestBox.Text.Trim()))
+                {
+                    elevated.ArgumentList.Add(argument);
+                }
+                Process.Start(elevated);
+                Close();
+            }
+            catch (Win32Exception)
+            {
+                // Confirmation administrateur refusée (UAC).
+                SetStatus(
+                    "Confirmation administrateur refusée : " +
+                    "installation annulée, rien n'a été téléchargé ni " +
+                    "installé.",
+                    error: true);
+            }
+            return;
+        }
+
         InstallerConfig config;
         try
         {
@@ -248,7 +350,6 @@ internal sealed class MainForm : Form
         _destinationBox.Enabled = false;
         _manifestBox.Enabled = false;
         _desktopShortcut.Enabled = false;
-        _startMenuShortcut.Enabled = false;
         _cancelButton.Enabled = true;
         _launchButton.Visible = false;
         _progress.Visible = true;
@@ -276,12 +377,16 @@ internal sealed class MainForm : Form
                 new InstallOptions(
                     destination,
                     _desktopShortcut.Checked,
-                    _startMenuShortcut.Checked),
+                    isAdministrator,
+                    CurrentFolders()),
                 progress,
                 _cancellation.Token);
             string message =
                 $"{_result.Manifest.AppName} {_result.Manifest.Version} installé dans " +
-                $"{_result.DestinationDirectory}.";
+                $"{_result.DestinationDirectory}. " +
+                "Retrouve-le dans le menu Démarrer et dans " +
+                "Paramètres Windows → Applications installées " +
+                $"({(_result.Scope == InstallScope.Machine ? "tous les utilisateurs" : "ton compte")}).";
             if (_result.Warnings.Count > 0)
                 message += " " + string.Join(" ", _result.Warnings);
             SetStatus(message, error: false);
@@ -309,7 +414,6 @@ internal sealed class MainForm : Form
             _destinationBox.Enabled = true;
             _manifestBox.Enabled = true;
             _desktopShortcut.Enabled = true;
-            _startMenuShortcut.Enabled = true;
             _cancellation?.Dispose();
             _cancellation = null;
         }

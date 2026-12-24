@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Désinstallateur public « Uninstall Launcher », installé par
+    Désinstallateur public « Uninstaller.exe », installé par
     l'installateur à côté de l'application. WinForms minimal,
     aucune dépendance NuGet, logique pure partagée en lien depuis
     l'installateur. Icône propre, très différente de celle de
@@ -15,14 +15,14 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>Uninstall Launcher</AssemblyName>
+    <AssemblyName>Uninstaller</AssemblyName>
     <RootNamespace>UninstallLauncher</RootNamespace>
-    <Product>Uninstall Launcher</Product>
+    <Product>Uninstaller</Product>
     <Description>Désinstallateur de Launcher : retire l'application et ses raccourcis, garde les données par défaut.</Description>
     <Company>Launcher</Company>
-    <Version>0.9.1</Version>
-    <AssemblyVersion>0.9.1.0</AssemblyVersion>
-    <FileVersion>0.9.1.0</FileVersion>
+    <Version>0.9.2</Version>
+    <AssemblyVersion>0.9.2.0</AssemblyVersion>
+    <FileVersion>0.9.2.0</FileVersion>
     <ApplicationIcon>Assets\uninstaller.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>true</InvariantGlobalization>
@@ -46,6 +46,7 @@
     <Compile Include="..\InstallLauncher\Core\InstallRecord.cs" Link="Core\InstallRecord.cs" />
     <Compile Include="..\InstallLauncher\Core\InstallerEngine.cs" Link="Core\InstallerEngine.cs" />
     <Compile Include="..\InstallLauncher\Core\LauncherDialog.cs" Link="Core\LauncherDialog.cs" />
+    <Compile Include="..\InstallLauncher\Core\WindowsIntegration.cs" Link="Core\WindowsIntegration.cs" />
   </ItemGroup>
 
 </Project>

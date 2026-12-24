@@ -10,7 +10,7 @@ autre chantier), et produit dans le dossier de sortie :
   taille, nom de l'exécutable et du désinstallateur ;
 - manifest.json.sig                signature ECDSA P-256 du manifeste
   (base64, format DER) si une clé de signature est fournie ;
-- Uninstall Launcher.exe           copie du désinstallateur, aussi
+- Uninstaller.exe                  copie du désinstallateur, aussi
   incluse dans le zip, si --uninstaller-exe est fourni.
 
 Garde-fous :
@@ -35,7 +35,7 @@ Exemple :
         --build-dir ./build-public \
         --version 1.0.0 \
         --base-url https://example.org/launcher/ \
-        --uninstaller-exe "./Uninstall Launcher.exe" \
+        --uninstaller-exe "./Uninstaller.exe" \
         --signing-key ~/cles-launcher/manifest-signing-key.pem \
         --out ./dist
 """
@@ -167,8 +167,8 @@ def main() -> int:
     parser.add_argument("--app-name", default="Launcher")
     parser.add_argument("--exe-name", default="Launcher.exe")
     parser.add_argument("--uninstaller-exe", type=Path,
-                        help="« Uninstall Launcher.exe » à inclure dans le payload")
-    parser.add_argument("--uninstaller-name", default="Uninstall Launcher.exe")
+                        help="« Uninstaller.exe » à inclure dans le payload")
+    parser.add_argument("--uninstaller-name", default="Uninstaller.exe")
     parser.add_argument("--data-directory-name", default="Launcher")
     parser.add_argument("--signing-key", type=Path,
                         help="clé privée ECDSA P-256 (hors dépôt) pour signer le manifeste")

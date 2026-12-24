@@ -61,6 +61,29 @@ public partial class App : Application
             : null;
         if (UninstallPlan.IsUninstallLaunch(e.Args, exeFileName))
         {
+#if PUBLIC_LAUNCHER
+            // Installation classique v0.9.2 : Uninstaller.exe (à côté
+            // de Launcher.exe) gère raccourcis, entrée « Applications
+            // installées », autostart et choix des données. Le plan
+            // interne ci-dessous ne sert que s'il est absent.
+            string? installDirectory = Environment.ProcessPath is { } processPath
+                ? System.IO.Path.GetDirectoryName(processPath)
+                : null;
+            string publicUninstaller = installDirectory is null
+                ? string.Empty
+                : System.IO.Path.Combine(
+                    installDirectory, UninstallPlan.UninstallerFileName);
+            if (System.IO.File.Exists(publicUninstaller))
+            {
+                Process.Start(new ProcessStartInfo(publicUninstaller)
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = installDirectory!
+                });
+                Shutdown(0);
+                return;
+            }
+#endif
             int exitCode = UninstallService.Run(e.Args);
             Shutdown(exitCode);
             return;

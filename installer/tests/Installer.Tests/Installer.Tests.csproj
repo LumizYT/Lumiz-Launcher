@@ -2,7 +2,8 @@
 
   <!-- Tests isolés de la logique pure de l'installateur, exécutables
        sous Linux : destination, manifeste, hash, signature, zip slip,
-       trace d'installation. Ils ne prouvent pas le fonctionnement
+       trace d'installation, intégration Windows classique v0.9.2
+       (portée HKCU/HKLM, registre, raccourcis, données). Ils ne prouvent pas le fonctionnement
        réel sous Windows (interface, raccourcis COM, extraction). -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -16,6 +17,7 @@
     <Compile Include="..\..\InstallLauncher\Core\DestinationPolicy.cs" Link="DestinationPolicy.cs" />
     <Compile Include="..\..\InstallLauncher\Core\Manifest.cs" Link="Manifest.cs" />
     <Compile Include="..\..\InstallLauncher\Core\InstallRecord.cs" Link="InstallRecord.cs" />
+    <Compile Include="..\..\InstallLauncher\Core\WindowsIntegration.cs" Link="WindowsIntegration.cs" />
   </ItemGroup>
 
 </Project>

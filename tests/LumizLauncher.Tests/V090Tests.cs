@@ -176,7 +176,7 @@ public sealed class V090Tests : IDisposable
         Assert.Contains("LIAM_LAUNCHER", csproj);
         Assert.Contains("<AssemblyName>Launcher</AssemblyName>", csproj);
         Assert.Contains("<AssemblyName>LumizLauncher</AssemblyName>", csproj);
-        Assert.Contains("<Version>0.9.1</Version>", csproj);
+        Assert.Contains("<Version>0.9.2</Version>", csproj);
         // Secrets distincts par saveur.
         Assert.Contains("971992a4-7e6a-44c4-b568-7336591d5983", csproj);
         Assert.Contains("29da673b-0b05-46ca-896d-05aa1aa58d1a", csproj);
@@ -425,9 +425,9 @@ public sealed class V090Tests : IDisposable
                  })
         {
             string csproj = ReadRepo(parts);
-            Assert.Contains("<Version>0.9.1</Version>", csproj);
-            Assert.Contains("<AssemblyVersion>0.9.1.0</AssemblyVersion>", csproj);
-            Assert.Contains("<FileVersion>0.9.1.0</FileVersion>", csproj);
+            Assert.Contains("<Version>0.9.2</Version>", csproj);
+            Assert.Contains("<AssemblyVersion>0.9.2.0</AssemblyVersion>", csproj);
+            Assert.Contains("<FileVersion>0.9.2.0</FileVersion>", csproj);
         }
 
         // Aucune boîte système Windows dans l'installateur ni le

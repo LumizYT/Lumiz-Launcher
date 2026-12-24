@@ -12,7 +12,14 @@ public sealed record KnownFolders(
     string Downloads,
     string ProgramFiles,
     string ProgramFilesX86,
-    string WindowsDirectory);
+    string WindowsDirectory,
+    // Dossiers supplémentaires (v0.9.2, installation classique) :
+    // menu Démarrer utilisateur, Bureau et menu Démarrer communs
+    // (tous les utilisateurs), ProgramData. Vides si inconnus.
+    string Programs = "",
+    string CommonDesktop = "",
+    string CommonPrograms = "",
+    string CommonApplicationData = "");
 
 /// <summary>
 /// Politique de destination de l'installation publique.
@@ -22,9 +29,13 @@ public sealed record KnownFolders(
 /// - Jamais dans Téléchargements, Documents ni sur le Bureau : ce sont
 ///   des dossiers de fichiers personnels, pas des dossiers
 ///   d'installation, et l'application y serait mélangée aux documents.
-/// - Jamais à la racine d'un volume, dans le profil lui-même, dans
-///   Program Files ou dans le dossier Windows (droits administrateur
-///   et risques de suppression massive en cas d'erreur).
+/// - Jamais à la racine d'un volume, dans le profil lui-même ou dans
+///   le dossier Windows (risques de suppression massive en cas
+///   d'erreur).
+/// - Program Files / ProgramData sont acceptés (v0.9.2) : ce sont des
+///   zones machine, installation pour tous les utilisateurs avec
+///   élévation administrateur propre demandée avant le
+///   téléchargement (voir <see cref="ClassifyScope"/>).
 /// - Si l'utilisateur choisit un dossier parent (par exemple
 ///   D:\Jeux), l'application va dans D:\Jeux\Launcher : le chemin
 ///   final est toujours affiché avant installation.
@@ -32,6 +43,23 @@ public sealed record KnownFolders(
 public static class DestinationPolicy
 {
     public const string DefaultAppName = "Launcher";
+
+    /// <summary>Dossiers connus de la machine courante (Windows).</summary>
+    public static KnownFolders CurrentFolders() => new(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            "Downloads"),
+        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+        Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+        Environment.GetFolderPath(Environment.SpecialFolder.Programs),
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory),
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms),
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData));
 
     public static string DefaultDestination(KnownFolders folders, string appName = DefaultAppName) =>
         Normalize(folders.LocalApplicationData) + "\\Programs\\" + appName;
@@ -91,13 +119,37 @@ public static class DestinationPolicy
             return "Impossible d'installer dans Documents : ce dossier est fait pour tes documents, pas pour les applications.";
         if (IsInside(dest, folders.Desktop))
             return "Impossible d'installer sur le Bureau : choisis un vrai dossier d'installation, un raccourci sera créé sur le Bureau.";
-        if (IsInside(dest, folders.ProgramFiles) || IsInside(dest, folders.ProgramFilesX86))
-            return "Program Files demande des droits administrateur. Choisis un dossier utilisateur (par défaut : AppData\\Local\\Programs).";
+        if (EqualsPath(dest, folders.ProgramFiles)
+            || EqualsPath(dest, folders.ProgramFilesX86)
+            || EqualsPath(dest, folders.CommonApplicationData))
+            return "Impossible d'installer directement dans ce dossier système. Choisis un sous-dossier (par exemple Program Files\\Launcher).";
         if (IsInside(dest, folders.WindowsDirectory))
             return "Impossible d'installer dans le dossier Windows.";
 
         return null;
     }
+
+    /// <summary>
+    /// Portée de l'installation pour une destination : machine si elle
+    /// est dans Program Files, Program Files (x86) ou ProgramData
+    /// (tous les utilisateurs, HKLM, élévation), utilisateur sinon
+    /// (HKCU, aucun droit administrateur).
+    /// </summary>
+    public static InstallScope ClassifyScope(string destination, KnownFolders folders) =>
+        IsInside(destination, folders.ProgramFiles)
+        || IsInside(destination, folders.ProgramFilesX86)
+        || IsInside(destination, folders.CommonApplicationData)
+            ? InstallScope.Machine
+            : InstallScope.PerUser;
+
+    /// <summary>
+    /// Vrai si l'installation demande une élévation administrateur
+    /// avant tout téléchargement : portée machine sans droits admin.
+    /// </summary>
+    public static bool RequiresElevation(
+        string destination, KnownFolders folders, bool isAdministrator) =>
+        ClassifyScope(destination, folders) == InstallScope.Machine
+        && !isAdministrator;
 
     /// <summary>Normalise séparateurs et séparateur final, sans toucher au disque.</summary>
     public static string Normalize(string path)

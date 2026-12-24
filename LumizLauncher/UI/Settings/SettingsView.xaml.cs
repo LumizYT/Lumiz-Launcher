@@ -654,14 +654,12 @@ public partial class SettingsView : UserControl
     }
 
     /// <summary>
-    /// Bouton « Désinstaller Lumiz Launcher » (v0.8.0) : lance le
-    /// désinstallateur autonome livré à côté de l'app
-    /// (LumizLauncher.Uninstall.exe), ou le mode --uninstall de
-    /// l'exécutable principal s'il est absent. La confirmation et le
-    /// choix garder/supprimer les données se font dans le
-    /// désinstallateur ; rien n'est supprimé depuis ce bouton.
-    /// Pas d'intégration « Programmes et fonctionnalités » pour
-    /// l'instant (décision de Liam, quand l'app sera validée à 100 %).
+    /// Bouton « Désinstaller » (v0.8.0) : lance le désinstallateur
+    /// livré à côté de l'app (LumizLauncher.Uninstall.exe en saveur
+    /// Liam, Uninstaller.exe en saveur publique v0.9.2), ou le mode
+    /// --uninstall de l'exécutable principal s'il est absent. La
+    /// confirmation et le choix garder/supprimer les données se font
+    /// dans le désinstallateur ; rien n'est supprimé depuis ce bouton.
     /// </summary>
     private void AddUninstallSection(StackPanel panel)
     {
