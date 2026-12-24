@@ -419,9 +419,9 @@ public sealed class V084Tests : IDisposable
         })
         {
             string text = File.ReadAllText(Path.Combine(root, csproj));
-            Assert.Contains("<Version>0.9.2</Version>", text);
-            Assert.Contains("<AssemblyVersion>0.9.2.0</AssemblyVersion>", text);
-            Assert.Contains("<FileVersion>0.9.2.0</FileVersion>", text);
+            Assert.Contains("<Version>0.9.5</Version>", text);
+            Assert.Contains("<AssemblyVersion>0.9.5.0</AssemblyVersion>", text);
+            Assert.Contains("<FileVersion>0.9.5.0</FileVersion>", text);
         }
         // Bouton manuel caché dans Paramètres > Bibliothèque.
         string settings = File.ReadAllText(Path.Combine(root,

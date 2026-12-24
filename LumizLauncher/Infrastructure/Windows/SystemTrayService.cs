@@ -31,6 +31,18 @@ public class SystemTrayService : IDisposable
     private Forms.ContextMenuStrip CreateContextMenu()
     {
         var menu = new Forms.ContextMenuStrip();
+        // Nom personnalisé relu à chaque ouverture du menu tray.
+        menu.Opening += (_, _) =>
+        {
+            string name = DisplayNameService.Load(
+                AppIdentity.DefaultDataDirectory);
+            _notifyIcon.Text = name;
+            if (menu.Items.Count >= 3)
+            {
+                menu.Items[0].Text = $"Ouvrir {name}";
+                menu.Items[2].Text = $"Quitter {name}";
+            }
+        };
 
         menu.Items.Add($"Ouvrir {DisplayNameService.Load(AppIdentity.DefaultDataDirectory)}", null, (_, _) =>
         {

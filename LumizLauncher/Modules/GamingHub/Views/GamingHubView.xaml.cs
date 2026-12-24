@@ -130,7 +130,7 @@ public partial class GamingHubView : UserControl
         // complète, après confirmation explicite.
         _reindexButton = MakeButton(
             "RÉINDEXER COMPLÈTEMENT",
-            "Relance une reconnaissance complète de toutes les applications. Tes réponses « non » et « ignorer » restent respectées.");
+            "Supprime la base des jeux indexés et les jaquettes (covers), puis réindexe depuis zéro. Jeux manuels, réponses « non »/« ignorer », réglages et secrets préservés.");
         _reindexButton.Click += ReindexButton_Click;
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
@@ -288,13 +288,17 @@ public partial class GamingHubView : UserControl
             return;
         bool answer = AppDialog.Confirm(Window.GetWindow(this),
             "Réindexation complète",
-            "Réindexer complètement ?\n\n" +
-            "Toutes les applications installées seront ré-analysées, y compris " +
-            "les jeux déjà dans ta bibliothèque (leurs informations seront " +
-            "rafraîchies, ton temps de jeu est conservé).\n\n" +
-            "Tes réponses déjà données restent respectées : les applications " +
-            "refusées (« non ») ou ignorées ne seront pas reproposées.",
-            confirmLabel: "Réindexer", cancelLabel: "Annuler");
+            "Réindexer complètement depuis zéro ?\n\n" +
+            "La base des jeux indexés automatiquement et toutes les " +
+            "jaquettes (covers) seront SUPPRIMÉES, puis toutes les " +
+            "applications installées seront ré-analysées. Le temps de " +
+            "jeu des jeux indexés sera perdu.\n\n" +
+            "Préservés : tes jeux ajoutés manuellement (jaquette " +
+            "retéléchargée), tes réponses « non » et « ignorer » " +
+            "(jamais reproposées), tes réglages, projets, notes et " +
+            "tes clés IGDB/SteamGridDB.",
+            confirmLabel: "Tout effacer et réindexer",
+            cancelLabel: "Annuler", danger: true);
         if (!answer)
             return;
         await RunScanAsync(fullReindex: true);
@@ -316,6 +320,28 @@ public partial class GamingHubView : UserControl
 
         try
         {
+            string purgeSummary = string.Empty;
+            if (fullReindex)
+            {
+                // v0.9.5 : base des jeux indexés + covers supprimées
+                // avant le scan, réindexation depuis zéro.
+                LibraryStatusText.Text =
+                    "Suppression de la base des jeux indexés et des jaquettes...";
+                string covers = System.IO.Path.Combine(
+                    LumizDatabase.DefaultRootDirectory, "GamingHub", "Covers");
+                var purge = _libraryService.ClearIndexedGamesAndCovers(covers);
+                RefreshGamesAndReviews();
+                purgeSummary =
+                    $"Base effacée : {purge.IndexedGamesRemoved} jeu(x) indexé(s) " +
+                    $"et {purge.CoverFilesRemoved} jaquette(s) supprimés" +
+                    (purge.CoverFilesLocked > 0
+                        ? $", {purge.CoverFilesLocked} jaquette(s) verrouillée(s) conservée(s)"
+                        : string.Empty) +
+                    (purge.ManualGamesKept > 0
+                        ? $", {purge.ManualGamesKept} jeu(x) manuel(s) préservé(s)"
+                        : string.Empty) + ".\n\n";
+            }
+
             LibraryStatusText.Text = "Recherche des applications installées...";
 
             // Un lanceur entré par erreur avant la v0.8.2 (Steam) sort
@@ -363,7 +389,7 @@ public partial class GamingHubView : UserControl
                             System.Globalization.CultureInfo.InvariantCulture));
                 RefreshGamesAndReviews();
                 AppDialog.ShowInformation(Window.GetWindow(this),
-                    AppIdentity.IntelligenceName, $"{applications.Count} application(s) inspectée(s) : toutes sont déjà traitées ou présentes dans ta bibliothèque. Rien à réindexer.");
+                    AppIdentity.IntelligenceName, purgeSummary + $"{applications.Count} application(s) inspectée(s) : toutes sont déjà traitées ou présentes dans ta bibliothèque. Rien à réindexer.");
 
                 ((App)Application.Current).OnGameScanCompleted();
                 return;
@@ -415,7 +441,7 @@ public partial class GamingHubView : UserControl
             ((App)Application.Current).OnGameScanCompleted();
 
             AppDialog.ShowInformation(Window.GetWindow(this),
-                AppIdentity.IntelligenceName, $"Analyse terminée !\n\n" +
+                AppIdentity.IntelligenceName, purgeSummary + $"Analyse terminée !\n\n" +
                 $"Applications inspectées : {counters.Inspected}\n" +
                 (counters.SourcesSummary.Length > 0
                     ? $"Sources : {counters.SourcesSummary}\n"

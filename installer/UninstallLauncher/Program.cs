@@ -382,9 +382,14 @@ internal static class UninstallEngine
         }
 
         // Arrêt propre si l'application tourne : on demande, on ne
-        // tue jamais de force.
+        // tue jamais de force. L'app vit dans le tray et annule la
+        // fermeture de sa fenêtre (Hide) : CloseMainWindow seul ne
+        // la fait JAMAIS quitter (bug réel 2026-12-24, désinstallation
+        // abandonnée sans rien supprimer). On signale d'abord
+        // l'événement « quitte proprement » de son instance unique,
+        // comme le désinstallateur personnel.
         string processName = Path.GetFileNameWithoutExtension(exeName);
-        Process[] running = Process.GetProcessesByName(processName)
+        Process[] FindRunning() => Process.GetProcessesByName(processName)
             .Where(p =>
             {
                 try
@@ -399,26 +404,32 @@ internal static class UninstallEngine
                 }
             })
             .ToArray();
-        if (running.Length > 0)
+        if (FindRunning().Length > 0)
         {
-            foreach (Process process in running)
+            AppQuitSignal.Signal();
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+            while (FindRunning().Length > 0 && DateTime.UtcNow < deadline)
+                Thread.Sleep(250);
+            if (FindRunning().Length > 0)
             {
-                try
+                // Repli ancienne version sans événement : fermeture
+                // fenêtre, puis attente courte.
+                foreach (Process process in FindRunning())
                 {
-                    process.CloseMainWindow();
+                    try { process.CloseMainWindow(); }
+                    catch { }
                 }
-                catch
-                {
-                }
+                deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+                while (FindRunning().Length > 0 && DateTime.UtcNow < deadline)
+                    Thread.Sleep(250);
             }
-            foreach (Process process in running)
+            if (FindRunning().Length > 0)
             {
-                if (!process.WaitForExit(5000))
-                {
-                    throw new InvalidOperationException(
-                        $"{appName} est encore ouvert. Ferme-le complètement " +
-                        "(y compris dans la zone de notification) puis réessaie.");
-                }
+                throw new InvalidOperationException(
+                    $"{appName} est encore ouvert. Ferme-le complètement " +
+                    "(clic droit sur son icône dans la zone de " +
+                    "notification, puis « Quitter ») puis réessaie. " +
+                    "Rien n'a été supprimé.");
             }
         }
 
@@ -526,6 +537,23 @@ internal static class UninstallEngine
             }
         }
 
+        // Sous-dossiers devenus vides (bibliothèques natives, etc.) :
+        // retirés de bas en haut, seulement s'ils sont vides.
+        try
+        {
+            foreach (string dir in Directory
+                         .EnumerateDirectories(
+                             installDirectory, "*",
+                             SearchOption.AllDirectories)
+                         .OrderByDescending(d => d.Length))
+            {
+                if (!Directory.EnumerateFileSystemEntries(dir).Any())
+                    Directory.Delete(dir);
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+
         // Dossier d'installation : seulement s'il est devenu vide
         // (des fichiers étrangers éventuels sont préservés).
         try
@@ -541,6 +569,29 @@ internal static class UninstallEngine
         }
         catch (UnauthorizedAccessException)
         {
+        }
+
+        // Vérification honnête : ne jamais annoncer « désinstallé »
+        // si l'exécutable, le désinstallateur ou la trace sont
+        // encore là (fichier verrouillé, droits, antivirus).
+        var remaining = new List<string>();
+        foreach (string name in new[]
+                 {
+                     exeName, UninstallerNames.Current,
+                     InstallRecord.FileName
+                 })
+        {
+            if (File.Exists(Path.Combine(installDirectory, name)))
+                remaining.Add(name);
+        }
+        if (remaining.Count > 0)
+        {
+            throw new InvalidOperationException(
+                "Désinstallation incomplète : ces fichiers sont encore " +
+                "présents dans " + installDirectory + " : " +
+                string.Join(", ", remaining) +
+                ". Ferme l'application (zone de notification) et " +
+                "réessaie, ou supprime le dossier manuellement.");
         }
     }
 }

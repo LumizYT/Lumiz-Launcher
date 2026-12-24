@@ -94,6 +94,53 @@ public class GameLibraryService
         return false;
     }
 
+    /// <summary>Résultat purge + covers (v0.9.5).</summary>
+    public sealed record FullReindexClearResult(
+        int IndexedGamesRemoved, int DecisionsRemoved,
+        int MetadataCacheEntriesRemoved, int ManualGamesKept,
+        int CoverFilesRemoved, int CoverFilesLocked);
+
+    /// <summary>
+    /// Réindexation complète (v0.9.5) : supprime la base des jeux
+    /// indexés et tous les fichiers du dossier Covers, puis recharge
+    /// l'état (jeux manuels seuls). Le scan qui suit réindexe depuis
+    /// zéro. Sécurité : seul un dossier nommé « Covers » est vidé,
+    /// fichier par fichier ; un fichier verrouillé (jaquette affichée)
+    /// est compté, jamais forcé.
+    /// </summary>
+    public FullReindexClearResult ClearIndexedGamesAndCovers(
+        string coversDirectory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(coversDirectory);
+        string full = Path.GetFullPath(coversDirectory);
+        if (!string.Equals(Path.GetFileName(
+                full.TrimEnd(Path.DirectorySeparatorChar,
+                    Path.AltDirectorySeparatorChar)),
+                "Covers", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException(
+                "Seul le dossier Covers peut être vidé.", nameof(coversDirectory));
+
+        var purge = _database.ClearIndexedGamesForFullReindex();
+        Load();
+
+        int removed = 0, locked = 0;
+        if (Directory.Exists(full))
+        {
+            foreach (string file in Directory.EnumerateFiles(
+                         full, "*", SearchOption.AllDirectories))
+            {
+                try { File.Delete(file); removed++; }
+                catch (IOException) { locked++; }
+                catch (UnauthorizedAccessException) { locked++; }
+            }
+        }
+        Data.LastSaved = DateTime.Now;
+        return new FullReindexClearResult(
+            purge.IndexedGamesRemoved, purge.DecisionsRemoved,
+            purge.MetadataCacheEntriesRemoved, purge.ManualGamesKept,
+            removed, locked);
+    }
+
     public bool RemoveGame(string gameId)
     {
         var game = Data.Games.FirstOrDefault(g => g.Id == gameId);

@@ -694,6 +694,69 @@ public sealed class LumizDatabase
         }
     }
 
+    /// <summary>Résultat d'une purge de réindexation complète (v0.9.5).</summary>
+    public sealed record FullReindexPurgeResult(
+        int IndexedGamesRemoved, int DecisionsRemoved,
+        int MetadataCacheEntriesRemoved, int ManualGamesKept);
+
+    /// <summary>
+    /// Réindexation complète explicite (v0.9.5, demande de Liam) :
+    /// supprime la base des jeux indexés automatiquement, leurs
+    /// décisions « confirmed »/« deferred » (pour qu'ils soient
+    /// ré-analysés depuis zéro), le cache de métadonnées IGDB/
+    /// SteamGridDB et les clés anti-doublon des notifications de jeux.
+    /// Préservés : jeux ajoutés manuellement (leur chemin de jaquette
+    /// locale est effacé car les covers sont supprimées, l'URL reste
+    /// pour retélécharger), réponses « non »/« ignorer » (jamais
+    /// reposées), réglages, projets, notes et notifications.
+    /// Les fichiers Covers sont supprimés par GameLibraryService.
+    /// </summary>
+    public FullReindexPurgeResult ClearIndexedGamesForFullReindex()
+    {
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var tx = c.BeginTransaction();
+            int Exec(string sql)
+            {
+                using var cmd = c.CreateCommand();
+                cmd.Transaction = tx;
+                cmd.CommandText = sql;
+                return cmd.ExecuteNonQuery();
+            }
+            int Scalar(string sql)
+            {
+                using var cmd = c.CreateCommand();
+                cmd.Transaction = tx;
+                cmd.CommandText = sql;
+                return Convert.ToInt32(cmd.ExecuteScalar() ?? 0,
+                    CultureInfo.InvariantCulture);
+            }
+            int manualKept = Scalar(
+                "SELECT COUNT(*) FROM games WHERE is_manually_added<>0;");
+            // Décisions confirmed/deferred des jeux non manuels : effacées
+            // pour une ré-analyse depuis zéro. Non/ignorer intouchées.
+            int decisions = Exec("""
+                DELETE FROM game_decisions
+                WHERE decision IN ('confirmed','deferred')
+                  AND normalized_path NOT IN (
+                    SELECT lower(replace(executable_path,'/','\'))
+                    FROM games WHERE is_manually_added<>0);
+                """);
+            int games = Exec(
+                "DELETE FROM games WHERE is_manually_added=0;");
+            Exec("UPDATE games SET cover_image_path=NULL " +
+                 "WHERE is_manually_added<>0;");
+            int cache = Exec("DELETE FROM metadata_cache;");
+            Exec("DELETE FROM notification_dedupe_keys " +
+                 "WHERE dedupe_key LIKE 'game-review:%' " +
+                 "OR dedupe_key LIKE 'game-added:%';");
+            tx.Commit();
+            return new FullReindexPurgeResult(games, decisions, cache, manualKept);
+        }
+    }
+
     /// <summary>
     /// Marque un jeu connu installé ou disparu (is_installed) sans le
     /// supprimer ni reposer de question. Retourne true si un jeu a changé.

@@ -18,6 +18,7 @@
     <Compile Include="..\..\InstallLauncher\Core\Manifest.cs" Link="Manifest.cs" />
     <Compile Include="..\..\InstallLauncher\Core\InstallRecord.cs" Link="InstallRecord.cs" />
     <Compile Include="..\..\InstallLauncher\Core\WindowsIntegration.cs" Link="WindowsIntegration.cs" />
+    <Compile Include="..\..\InstallLauncher\Core\AppQuitSignal.cs" Link="AppQuitSignal.cs" />
   </ItemGroup>
 
 </Project>

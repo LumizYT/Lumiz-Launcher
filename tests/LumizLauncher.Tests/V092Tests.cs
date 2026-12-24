@@ -28,13 +28,13 @@ public sealed class V092Tests
                  })
         {
             string csproj = ReadRepo(parts);
-            Assert.Contains("<Version>0.9.2</Version>", csproj);
-            Assert.Contains("<AssemblyVersion>0.9.2.0</AssemblyVersion>", csproj);
-            Assert.Contains("<FileVersion>0.9.2.0</FileVersion>", csproj);
+            Assert.Contains("<Version>0.9.5</Version>", csproj);
+            Assert.Contains("<AssemblyVersion>0.9.5.0</AssemblyVersion>", csproj);
+            Assert.Contains("<FileVersion>0.9.5.0</FileVersion>", csproj);
         }
         string readme = ReadRepo("README.md");
-        Assert.Contains("Version : 0.9.2", readme);
-        Assert.Contains("releases/download/v0.9.2/Install%20Launcher.exe", readme);
+        Assert.Contains("Version : 0.9.4", readme);
+        Assert.Contains("releases/download/v0.9.4/Install%20Launcher.exe", readme);
     }
 
     [Fact]

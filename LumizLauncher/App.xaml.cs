@@ -239,8 +239,20 @@ public partial class App : Application
     {
         try
         {
-            if (AttachConsole(-1))
-                Console.WriteLine(message);
+            if (!AttachConsole(-1))
+                return;
+            // WinExe : Console.Out est figé avant AttachConsole et
+            // n'écrit nulle part (bug « la commande ne dit rien »,
+            // 2026-12-24). Rouvrir la sortie standard du terminal
+            // parent via CONOUT$ avant d'écrire.
+            using var stream = new System.IO.FileStream(
+                "CONOUT$", System.IO.FileMode.Open,
+                System.IO.FileAccess.Write);
+            using var writer = new System.IO.StreamWriter(stream)
+            {
+                AutoFlush = true
+            };
+            writer.WriteLine(message);
         }
         catch (Exception)
         {

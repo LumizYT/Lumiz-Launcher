@@ -62,13 +62,8 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     /// <summary>Exposé pour un futur binding XAML (propriétés lecture seule, OneWay).</summary>
     public NavigationViewModel NavigationViewModel => _navigation;
 
-    public MainView()
+    private void RefreshDisplayName()
     {
-        InitializeComponent();
-        // Identité de saveur (v0.9.0) : marque, signature et
-        // placeholder selon la saveur compilée et, en public, le nom
-        // personnalisé. Liam : LUMIZ / LABORATOIRE / Laboratoire
-        // Lumiz, placeholder historique, inchangés.
         string displayName = DisplayNameService.Load(
             AppIdentity.DefaultDataDirectory);
         BrandLine1Text.Text = AppIdentity.IsPublicFlavor
@@ -81,6 +76,21 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
         CentreEyebrowText.Text = AppIdentity.EyebrowCentre;
         SearchPlaceholder.Text =
             DisplayNameService.SearchPlaceholderFor(displayName);
+    }
+
+    public MainView()
+    {
+        InitializeComponent();
+        // Identité de saveur (v0.9.0) : marque, signature et
+        // placeholder selon la saveur compilée et, en public, le nom
+        // personnalisé. Liam : LUMIZ / LABORATOIRE / Laboratoire
+        // Lumiz, placeholder historique, inchangés.
+        RefreshDisplayName();
+        // Nom changé par terminal app en tray : relu au réaffichage.
+        IsVisibleChanged += (_, e) =>
+        {
+            if (e.NewValue is true) RefreshDisplayName();
+        };
         AddHandler(UIElement.PreviewMouseWheelEvent,
             new MouseWheelEventHandler(MainView_PreviewMouseWheel), handledEventsToo: true);
         ModuleContent.RenderTransform = _navigationOffset;

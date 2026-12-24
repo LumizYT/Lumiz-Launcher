@@ -471,6 +471,19 @@ if (repoRoot is not null)
         mainForm.IndexOf("engine.InstallAsync")
             > mainForm.IndexOf("private async void OnInstall"));
 
+    // Désinstallateur public : arrêt tray via événement Quit (v0.9.5).
+    Check("événement Quit identique à l'app publique",
+        AppQuitSignal.QuitEventName == @"Local\Launcher.SingleInstance.Quit");
+    {
+        string uninstaller = ReadRepo(
+            "installer", "UninstallLauncher", "Program.cs");
+        Check("désinstallateur signale Quit avant CloseMainWindow",
+            uninstaller.IndexOf("AppQuitSignal.Signal()")
+                < uninstaller.IndexOf("process.CloseMainWindow()"));
+        Check("désinstallateur vérifie la suppression avant succès",
+            uninstaller.Contains("Désinstallation incomplète"));
+    }
+
     string readme = ReadRepo("README.md");
     Check("README : chemin par défaut exact %LocalAppData%\\Programs\\Launcher",
         readme.Contains(@"%LocalAppData%\Programs\Launcher"));

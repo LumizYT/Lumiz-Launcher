@@ -12,10 +12,20 @@ public partial class MainWindow : Window
         InitializeComponent();
         // Titre selon la saveur et, en public, le nom personnalisé
         // (--set-display-name). Liam : Lumiz Launcher, inchangé.
-        Title = DisplayNameService.Load(
-            AppIdentity.DefaultDataDirectory);
+        RefreshDisplayName();
+        // Nom personnalisé changé par terminal pendant que l'app
+        // vit dans le tray : relu à chaque réaffichage, sans exiger
+        // un vrai redémarrage (fermer la fenêtre ne quitte pas).
+        IsVisibleChanged += (_, e) =>
+        {
+            if (e.NewValue is true) RefreshDisplayName();
+        };
         Closing += MainWindow_Closing;
     }
+
+    private void RefreshDisplayName() =>
+        Title = DisplayNameService.Load(
+            AppIdentity.DefaultDataDirectory);
 
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
