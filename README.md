@@ -339,7 +339,7 @@ Après avoir enregistré les clés et rouvert Launcher :
 ## Personnaliser le nom affiché
 
 La version publique peut porter **ton** nom. Depuis un terminal
-(PowerShell ou Invite de commandes), dans le dossier d'installation :
+(PowerShell ou Invite de commandes), **dans le dossier d'installation** :
 
 ```powershell
 .\Launcher.exe --set-display-name "Mon Nom"
