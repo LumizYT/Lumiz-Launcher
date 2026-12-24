@@ -62,10 +62,9 @@ Par ordre de priorité :
 2. variable d'environnement `LAUNCHER_MANIFEST_URL`
 3. fichier `installer.config.json` à côté de l'installateur :
    `{ "manifestUrl": "https://…", "manifestPublicKeyPem": "-----BEGIN PUBLIC KEY-----…" }`
-4. URL par défaut embarquée — **placeholder**
-   `https://example.invalid/launcher/manifest.json`, à remplacer par
-   l'URL publique réelle au moment de la publication (voir
-   `../docs/DISTRIBUTION-PUBLIQUE.md`).
+4. URL par défaut embarquée —
+   `https://github.com/LumizYT/Lumiz-Launcher/releases/latest/download/manifest.json`
+   (manifeste de la dernière release publique, v0.9.1).
 
 L'URL utilisée est visible et modifiable dans l'interface.
 

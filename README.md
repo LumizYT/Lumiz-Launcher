@@ -13,19 +13,20 @@ en arrière-plan.
   *(le nom du dépôt est historique ; l'application publique s'appelle
   simplement « Launcher »)*
 
-> **État de la distribution publique (important, en toute honnêteté)**
+> **Téléchargement officiel — v0.9.1**
 >
-> La v0.9.1 est prête côté application, installateur et désinstallateur,
-> mais **l'hébergement public du téléchargement n'est pas encore ouvert**.
-> L'installateur pointe pour l'instant sur une URL placeholder
-> (`https://example.invalid/launcher/manifest.json`, un domaine réservé
-> qui ne répond jamais) : tant que l'URL réelle n'est pas publiée, il ne
-> peut pas télécharger l'application. Le choix de l'hébergement —
-> GitHub Releases ou serveur de distribution isolé — est en cours de
-> décision. Aucune adresse IP, aucun serveur privé n'est utilisé pour la
-> distribution publique, et rien n'est exposé sans décision explicite.
-> Dès l'ouverture, cette section indiquera le lien de téléchargement
-> officiel et l'empreinte SHA-256 de l'installateur.
+> Télécharge **[Install Launcher.exe](https://github.com/LumizYT/Lumiz-Launcher/releases/download/v0.9.1/Install%20Launcher.exe)**
+> depuis la [release v0.9.1](https://github.com/LumizYT/Lumiz-Launcher/releases/tag/v0.9.1),
+> puis lance-le : il télécharge l'application depuis GitHub Releases,
+> vérifie son empreinte SHA-256 et l'installe dans le dossier choisi
+> (par défaut `%LocalAppData%\Programs\Launcher`). L'installateur
+> n'est pas signé : Windows SmartScreen peut afficher « éditeur
+> inconnu » — choisis « Informations complémentaires » puis
+> « Exécuter quand même » si tu fais confiance à cette source.
+> Le placeholder `example.invalid` des versions de préparation n'est
+> plus utilisé par l'installateur publié.
+> SHA-256 de `Install Launcher.exe` v0.9.1 :
+> `d0d85a6b13c73554cc001ba69d2d8ab16bd8d186c0a4ed26d4a45276f38428df`.
 
 ---
 
@@ -162,8 +163,8 @@ par-dessus une installation Launcher existante (reconnue par sa trace
 L'URL du manifeste est visible et modifiable dans l'installateur.
 Par ordre de priorité : argument `--manifest-url https://…`, variable
 d'environnement `LAUNCHER_MANIFEST_URL`, fichier `installer.config.json`
-à côté de l'installateur, puis l'URL par défaut embarquée (placeholder
-pour l'instant). Exemple de `installer.config.json` :
+à côté de l'installateur, puis l'URL par défaut embarquée
+(manifeste de la dernière release GitHub). Exemple de `installer.config.json` :
 
 ```json
 { "manifestUrl": "https://example.invalid/launcher/manifest.json" }

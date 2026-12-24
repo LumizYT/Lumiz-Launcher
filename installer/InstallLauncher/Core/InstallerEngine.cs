@@ -10,9 +10,9 @@ namespace InstallLauncher.Core;
 public sealed record InstallerConfig(Uri ManifestUrl, string? ManifestPublicKeyPem)
 {
     /// <summary>
-    /// URL par défaut embarquée : PLACEHOLDER à remplacer par l'URL
-    /// publique réelle au moment de la publication (voir
-    /// docs/DISTRIBUTION-PUBLIQUE.md). Elle peut aussi être fournie
+    /// URL par défaut embarquée : manifeste de la dernière release
+    /// publique GitHub (v0.9.1, publication 2026-12-24). Elle peut
+    /// aussi être fournie
     /// sans recompiler, par ordre de priorité :
     ///   1. argument --manifest-url &lt;url&gt;
     ///   2. variable d'environnement LAUNCHER_MANIFEST_URL
@@ -21,7 +21,7 @@ public sealed record InstallerConfig(Uri ManifestUrl, string? ManifestPublicKeyP
     ///   4. cette valeur par défaut.
     /// </summary>
     public const string DefaultManifestUrl =
-        "https://example.invalid/launcher/manifest.json";
+        "https://github.com/LumizYT/Lumiz-Launcher/releases/latest/download/manifest.json";
 
     public static InstallerConfig Load(string[] args, string executableDirectory)
     {
