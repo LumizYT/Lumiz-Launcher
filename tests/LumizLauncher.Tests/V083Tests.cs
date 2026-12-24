@@ -485,9 +485,9 @@ public sealed class V083Tests : IDisposable
         })
         {
             string text = File.ReadAllText(Path.Combine(root, csproj));
-            Assert.Contains("<Version>0.9.6</Version>", text);
-            Assert.Contains("<AssemblyVersion>0.9.6.0</AssemblyVersion>", text);
-            Assert.Contains("<FileVersion>0.9.6.0</FileVersion>", text);
+            Assert.Contains("<Version>0.9.7</Version>", text);
+            Assert.Contains("<AssemblyVersion>0.9.7.0</AssemblyVersion>", text);
+            Assert.Contains("<FileVersion>0.9.7.0</FileVersion>", text);
         }
         // Découverte multi-sources en lecture seule.
         string discovery = File.ReadAllText(Path.Combine(root,

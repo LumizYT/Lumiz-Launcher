@@ -1,4 +1,3 @@
-using System.Net.Http;
 using System.Globalization;
 using System.Text;
 using LumizLauncher.Modules.GamingHub.Models;
@@ -94,7 +93,7 @@ public class GameRecognitionService : IGameRecognizer
                 .SearchGamesAsync(CleanSearchName(candidate.Name), cancellationToken)
                 .ConfigureAwait(false);
         }
-        catch (HttpRequestException)
+        catch (IgdbUnavailableException)
         {
             return candidate;
         }
@@ -131,8 +130,16 @@ public class GameRecognitionService : IGameRecognizer
             CancellationToken cancellationToken = default,
             IProgress<string>? progress = null)
     {
-        if (!_igdb.IsConfigured)
-            throw new InvalidOperationException(IgdbApiService.MissingKeysMessage);
+        // Clés absentes ou IGDB injoignable (v0.9.7) : plus d'exception
+        // globale ni 173 appels voués au même échec. Le premier échec
+        // fixe la cause exacte ; les candidats restants sont marqués
+        // Unavailable sans nouvel appel, conservés sans décision,
+        // retentés au prochain scan. Lanceurs/outils restent skippés
+        // sans IGDB comme avant.
+        IgdbUnavailableException? igdbFailure = _igdb.IsConfigured
+            ? null
+            : new IgdbUnavailableException(
+                IgdbFailureKind.MissingKeys, IgdbApiService.MissingKeysMessage);
 
         var results = new List<(GameEntry, GameRecognitionResult)>();
         int inspected = 0;
@@ -171,22 +178,25 @@ public class GameRecognitionService : IGameRecognizer
 
             string? store = DetectStore(application);
             string searchName = CleanSearchName(application.Name);
+            if (igdbFailure is not null)
+            {
+                results.Add((application, UnavailableResult(application, igdbFailure)));
+                continue;
+            }
             IReadOnlyList<GameEntry> candidates;
             try
             {
                 candidates = await _igdb.SearchGamesAsync(searchName, cancellationToken)
                     .ConfigureAwait(false);
             }
-            catch (HttpRequestException ex)
+            catch (IgdbUnavailableException ex)
             {
                 // IGDB injoignable n'est pas une réponse : rien n'est
                 // enregistré, aucune question, prochain scan retentera.
-                results.Add((application, new GameRecognitionResult
-                {
-                    Decision = GameRecognitionDecision.Unavailable,
-                    Confidence = 0,
-                    Reason = $"IGDB injoignable pour « {application.Name} » : {ex.Message}"
-                }));
+                // Court-circuit : même cause pour la suite du scan,
+                // aucun nouvel appel réseau voué au même échec.
+                igdbFailure = ex;
+                results.Add((application, UnavailableResult(application, ex)));
                 continue;
             }
 
@@ -340,6 +350,16 @@ public class GameRecognitionService : IGameRecognizer
         }
         return results;
     }
+
+    private static GameRecognitionResult UnavailableResult(
+        GameEntry application, IgdbUnavailableException failure) => new()
+    {
+        Decision = GameRecognitionDecision.Unavailable,
+        Confidence = 0,
+        UnavailableKind = failure.Kind,
+        Reason = $"IGDB injoignable pour « {application.Name} » " +
+                 $"({failure.Kind}) : {failure.Message}"
+    };
 
     /// <summary>
     /// Nom cherché dans IGDB : le DisplayName registre porte souvent une

@@ -14,6 +14,21 @@ public sealed record IgdbOptions(string? ClientId, string? ClientSecret)
 }
 
 /// <summary>
+/// IGDB injoignable avec cause exacte (v0.9.7) : clés absentes,
+/// authentification refusée, réseau, limite ou serveur. Ce n'est
+/// jamais une réponse sur le jeu : le candidat est conservé sans
+/// décision et retenté au prochain scan.
+/// </summary>
+public sealed class IgdbUnavailableException : Exception
+{
+    public IgdbFailureKind Kind { get; }
+
+    public IgdbUnavailableException(
+        IgdbFailureKind kind, string message, Exception? inner = null)
+        : base(message, inner) => Kind = kind;
+}
+
+/// <summary>
 /// Client IGDB (Twitch OAuth client credentials). Les identifiants viennent
 /// des user secrets (Igdb:ClientId / Igdb:ClientSecret), jamais du code.
 /// Résultats mis en cache dans lumiz.db pour limiter les appels réseau.
@@ -63,10 +78,53 @@ public sealed class IgdbApiService
     public bool IsConfigured => _options.IsConfigured;
 
     public static string MissingKeysMessage =>
-        "Clés IGDB absentes : crée une application sur dev.twitch.tv, puis enregistre " +
-        $"Igdb:ClientId et Igdb:ClientSecret dans les user secrets de {LumizLauncher.Core.Services.AppIdentity.DefaultDisplayName} " +
-        $"(dotnet user-secrets set --id {LumizLauncher.Core.Services.AppIdentity.UserSecretsId}). " +
-        "Ne colle jamais ces clés dans un chat ou dans le code.";
+        "Clés IGDB absentes : aucun jeu ne peut être reconnu. " +
+        "Crée une application confidentielle sur dev.twitch.tv/console/apps, " +
+        "puis, dans PowerShell, enregistre les deux clés (valeurs réelles " +
+        "uniquement dans ton terminal, jamais dans un chat ni dans le code) :\n" +
+        $"dotnet user-secrets set \"Igdb:ClientId\" \"TON_CLIENT_ID\" --id {LumizLauncher.Core.Services.AppIdentity.UserSecretsId}\n" +
+        $"dotnet user-secrets set \"Igdb:ClientSecret\" \"TON_CLIENT_SECRET\" --id {LumizLauncher.Core.Services.AppIdentity.UserSecretsId}\n" +
+        "Ferme ensuite complètement l'application (zone de notification " +
+        "comprise), relance-la et refais un scan : les candidats sont " +
+        "conservés, rien n'a été décidé sans IGDB.";
+
+    /// <summary>Aide exacte selon la cause, affichée dans le bilan du scan.</summary>
+    public static string HelpMessage(IgdbFailureKind kind) => kind switch
+    {
+        IgdbFailureKind.MissingKeys => MissingKeysMessage,
+        IgdbFailureKind.AuthenticationRejected =>
+            "Authentification Twitch/IGDB refusée : les clés enregistrées " +
+            "sont invalides, expirées ou ne correspondent pas à la même " +
+            "application Twitch. Vérifie l'application sur " +
+            "dev.twitch.tv/console/apps (type confidentiel), régénère le " +
+            "secret si besoin, puis réenregistre les deux clés :\n" +
+            $"dotnet user-secrets set \"Igdb:ClientId\" \"TON_CLIENT_ID\" --id {LumizLauncher.Core.Services.AppIdentity.UserSecretsId}\n" +
+            $"dotnet user-secrets set \"Igdb:ClientSecret\" \"TON_CLIENT_SECRET\" --id {LumizLauncher.Core.Services.AppIdentity.UserSecretsId}\n" +
+            "Relance ensuite l'application et refais un scan : les " +
+            "candidats sont conservés, rien n'a été décidé sans IGDB.",
+        IgdbFailureKind.Network =>
+            "Pas de connexion vers Twitch/IGDB (id.twitch.tv / api.igdb.com) : " +
+            "vérifie ta connexion internet, un éventuel VPN/pare-feu/antivirus " +
+            "qui bloquerait l'application, puis refais un scan. Les " +
+            "candidats sont conservés, rien n'a été décidé sans IGDB.",
+        IgdbFailureKind.RateLimited =>
+            "Limite de requêtes IGDB atteinte (HTTP 429) : attends quelques " +
+            "minutes puis refais un scan. Les candidats sont conservés, " +
+            "rien n'a été décidé sans IGDB.",
+        IgdbFailureKind.ServerError =>
+            "Erreur côté serveur Twitch/IGDB : réessaie plus tard avec un " +
+            "nouveau scan. Les candidats sont conservés, rien n'a été " +
+            "décidé sans IGDB.",
+        _ => string.Empty
+    };
+
+    internal static IgdbFailureKind ClassifyStatus(int statusCode) =>
+        statusCode switch
+        {
+            400 or 401 or 403 => IgdbFailureKind.AuthenticationRejected,
+            429 => IgdbFailureKind.RateLimited,
+            _ => IgdbFailureKind.ServerError
+        };
 
     public async Task<IReadOnlyList<GameEntry>> SearchGamesAsync(
         string name, CancellationToken cancellationToken = default)
@@ -111,7 +169,37 @@ public sealed class IgdbApiService
 
     private void EnsureConfigured()
     {
-        if (!IsConfigured) throw new InvalidOperationException(MissingKeysMessage);
+        if (!IsConfigured)
+            throw new IgdbUnavailableException(
+                IgdbFailureKind.MissingKeys, MissingKeysMessage);
+    }
+
+    /// <summary>
+    /// Envoi réseau classifié : échec de connexion/timeout = Network
+    /// (jamais confondu avec une auth refusée), annulation de
+    /// l'utilisateur propagée telle quelle.
+    /// </summary>
+    private async Task<HttpResponseMessage> SendClassifiedAsync(
+        Func<Task<HttpResponseMessage>> send,
+        string service,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await send().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new IgdbUnavailableException(
+                IgdbFailureKind.Network,
+                $"Délai dépassé en contactant {service}.");
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new IgdbUnavailableException(
+                IgdbFailureKind.Network,
+                $"Pas de connexion vers {service} : {ex.Message}", ex);
+        }
     }
 
     private async Task<string> PostGamesAsync(string body, CancellationToken cancellationToken)
@@ -122,11 +210,18 @@ public sealed class IgdbApiService
         request.Headers.Add("Client-ID", _options.ClientId);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Content = new StringContent(body, Encoding.UTF8, "text/plain");
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await SendClassifiedAsync(
+            () => _http.SendAsync(request, cancellationToken),
+            "IGDB (api.igdb.com)", cancellationToken).ConfigureAwait(false);
         string payload = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException(
-                $"IGDB a répondu {(int)response.StatusCode}. Vérifie les clés IGDB dans les user secrets.");
+        {
+            var kind = ClassifyStatus((int)response.StatusCode);
+            if (kind == IgdbFailureKind.AuthenticationRejected)
+                _accessToken = null; // jeton refusé : ne pas le réutiliser
+            throw new IgdbUnavailableException(kind,
+                $"IGDB a répondu HTTP {(int)response.StatusCode}.");
+        }
         return payload;
     }
 
@@ -146,12 +241,14 @@ public sealed class IgdbApiService
                 ["client_secret"] = _options.ClientSecret!,
                 ["grant_type"] = "client_credentials"
             });
-            using var response = await _http.PostAsync(TokenUrl, content, cancellationToken).ConfigureAwait(false);
+            using var response = await SendClassifiedAsync(
+                () => _http.PostAsync(TokenUrl, content, cancellationToken),
+                "Twitch (id.twitch.tv)", cancellationToken).ConfigureAwait(false);
             string payload = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
-                throw new HttpRequestException(
-                    $"Authentification Twitch/IGDB refusée ({(int)response.StatusCode}). " +
-                    "Vérifie Igdb:ClientId et Igdb:ClientSecret dans les user secrets.");
+                throw new IgdbUnavailableException(
+                    ClassifyStatus((int)response.StatusCode),
+                    $"Authentification Twitch/IGDB refusée (HTTP {(int)response.StatusCode}).");
             using var doc = JsonDocument.Parse(payload);
             _accessToken = doc.RootElement.GetProperty("access_token").GetString()
                 ?? throw new InvalidOperationException("Réponse Twitch sans jeton d'accès.");

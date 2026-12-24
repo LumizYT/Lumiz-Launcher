@@ -30,6 +30,15 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Filet de sécurité démarrage (v0.9.7) : un échec de
+        // lancement ne doit plus être silencieux (bug v0.9.6 :
+        // double-clic, rien ne s'ouvre, aucun message). Toute
+        // exception non gérée est journalisée dans le dossier de
+        // données (startup-error.log) et affichée en dialogue propre.
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            WriteStartupErrorLog(args.ExceptionObject as Exception);
+
         base.OnStartup(e);
 
         // L'app vit dans le tray : fermer la fenêtre la masque (MainWindow),
@@ -135,15 +144,32 @@ public partial class App : Application
 
         ModuleManager.RegisterModule(new GamingHubModule());
 
-        MainWindow = new MainWindow();
-        _systemTray = new SystemTrayService();
+        try
+        {
+            MainWindow = new MainWindow();
+            _systemTray = new SystemTrayService();
 
-        StartBackgroundServices();
+            StartBackgroundServices();
 
-        if (backgroundLaunch)
-            MainWindow.Hide();
-        else
-            MainWindow.Show();
+            if (backgroundLaunch)
+                MainWindow.Hide();
+            else
+                MainWindow.Show();
+        }
+        catch (Exception ex)
+        {
+            // Échec de démarrage (ex. DLL native absente, base
+            // illisible) : journal + dialogue propre, jamais un
+            // double-clic sans aucun retour (v0.9.7).
+            WriteStartupErrorLog(ex);
+            AppDialog.ShowError(
+                null, "Le démarrage a échoué",
+                "L'application n'a pas pu démarrer.\n\n" + ex.Message +
+                "\n\nLe détail a été écrit dans startup-error.log, " +
+                "dans le dossier de données de l'application.");
+            Shutdown(1);
+            return;
+        }
 
         if (_startupResetError is not null)
         {
@@ -175,6 +201,49 @@ public partial class App : Application
             }
         });
 #endif
+    }
+
+    /// <summary>
+    /// Exception UI non gérée : journalisée et affichée, l'app ne
+    /// disparaît plus en silence (v0.9.7). Pendant le démarrage,
+    /// l'échec est fatal proprement ; après, on laisse l'app vivre.
+    /// </summary>
+    private void OnDispatcherUnhandledException(
+        object sender,
+        System.Windows.Threading.DispatcherUnhandledExceptionEventArgs args)
+    {
+        WriteStartupErrorLog(args.Exception);
+        args.Handled = true;
+        AppDialog.ShowError(
+            MainWindow is { IsVisible: true } ? MainWindow : null,
+            "Une erreur est survenue",
+            args.Exception.Message +
+            "\n\nLe détail a été écrit dans startup-error.log, " +
+            "dans le dossier de données de l'application.");
+        if (MainWindow is null || !MainWindow.IsVisible)
+            Shutdown(1);
+    }
+
+    /// <summary>
+    /// Journal d'erreur de démarrage dans le dossier de données.
+    /// Ne doit jamais lever : c'est le dernier recours.
+    /// </summary>
+    private static void WriteStartupErrorLog(Exception? exception)
+    {
+        if (exception is null) return;
+        try
+        {
+            string directory = LumizDatabase.DefaultRootDirectory;
+            System.IO.Directory.CreateDirectory(directory);
+            System.IO.File.AppendAllText(
+                System.IO.Path.Combine(directory, "startup-error.log"),
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] " +
+                exception + Environment.NewLine + Environment.NewLine);
+        }
+        catch (Exception)
+        {
+            // Dossier de données inaccessible : rien d'autre à faire.
+        }
     }
 
     /// <summary>

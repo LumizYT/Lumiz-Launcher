@@ -450,7 +450,9 @@ public partial class GamingHubView : UserControl
                 $"Ignorées sans question (aucun jeu IGDB, lanceurs, système/outils) : {counters.Skipped}\n" +
                 $"Doutes réels à vérifier : {counters.Uncertain}" +
                 (counters.Unavailable > 0
-                    ? $"\nIGDB injoignable, à retenter au prochain scan : {counters.Unavailable}"
+                    ? $"\nIGDB injoignable, candidats conservés à retenter " +
+                      $"au prochain scan : {counters.Unavailable}\n\n" +
+                      counters.UnavailableHelp
                     : string.Empty) +
                 (counters.LaunchersRemoved > 0
                     ? $"\nLanceurs retirés de la bibliothèque : {counters.LaunchersRemoved}"

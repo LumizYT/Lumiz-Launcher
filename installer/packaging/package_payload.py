@@ -116,6 +116,41 @@ def check_bug_report_endpoint(exe_path: Path) -> str | None:
     return None
 
 
+# DLL natives indispensables au démarrage (SQLite + WPF). Elles
+# doivent être soit embarquées dans l'exe single-file
+# (IncludeNativeLibrariesForSelfExtract=true, marqueurs présents
+# dans le manifeste du bundle), soit présentes en fichiers à côté
+# de l'exe dans le dossier de build. Régression v0.9.6 : publiées
+# à côté, absentes du zip personnel, l'app ne se lançait pas.
+REQUIRED_NATIVE_DLLS = (
+    "e_sqlite3.dll",
+    "D3DCompiler_47_cor3.dll",
+    "PenImc_cor3.dll",
+    "PresentationNative_cor3.dll",
+    "wpfgfx_cor3.dll",
+    "vcruntime140_cor3.dll",
+)
+# Marqueurs qui n'apparaissent dans l'exe que si les natives sont
+# embarquées dans le bundle single-file (absents de la v0.9.6,
+# présents dans la v0.9.5 qui se lançait).
+EMBEDDED_NATIVE_MARKERS = ("e_sqlite3.dll", "D3DCompiler_47_cor3.dll")
+
+
+def check_native_libraries(build_dir: Path, exe_path: Path) -> str | None:
+    """Refuse un build sans ses DLL natives (démarrage impossible)."""
+    data = exe_path.read_bytes()
+    if all(marker.encode() in data for marker in EMBEDDED_NATIVE_MARKERS):
+        return None  # natives embarquées dans l'exe single-file
+    missing = [name for name in REQUIRED_NATIVE_DLLS
+               if not (build_dir / name).is_file()]
+    if missing:
+        return ("Distribution refusée : DLL natives absentes de l'exe "
+                "et du dossier de build : " + ", ".join(missing) +
+                ". Republier avec "
+                "IncludeNativeLibrariesForSelfExtract=true.")
+    return None
+
+
 def write_payload_zip(
     zip_path: Path,
     build_dir: Path,
@@ -240,6 +275,11 @@ def main() -> int:
     endpoint_error = check_bug_report_endpoint(build_dir / args.exe_name)
     if endpoint_error:
         print(endpoint_error, file=sys.stderr)
+        return 1
+    natives_error = check_native_libraries(
+        build_dir, build_dir / args.exe_name)
+    if natives_error:
+        print(natives_error, file=sys.stderr)
         return 1
     files = collect_files(build_dir, args.keep_pdb)
     offenders = check_no_forbidden_mark(build_dir, files)

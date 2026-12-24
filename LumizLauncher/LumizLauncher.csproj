@@ -31,9 +31,27 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon Condition="Exists('Assets\Icône.ico')">Assets\Icône.ico</ApplicationIcon>
-    <Version>0.9.6</Version>
-    <AssemblyVersion>0.9.6.0</AssemblyVersion>
-    <FileVersion>0.9.6.0</FileVersion>
+    <Version>0.9.7</Version>
+    <AssemblyVersion>0.9.7.0</AssemblyVersion>
+    <FileVersion>0.9.7.0</FileVersion>
+  </PropertyGroup>
+
+  <!-- Publication verrouillée (v0.9.7, bug réel 2026-12-24 : le
+       launcher personnel v0.9.6 ne se lançait pas). La v0.9.6 avait
+       été publiée SANS IncludeNativeLibrariesForSelfExtract : les
+       DLL natives (e_sqlite3, D3DCompiler_47_cor3, PenImc_cor3,
+       wpfgfx_cor3…) étaient émises à côté de l'exe au lieu d'être
+       embarquées dedans. Le payload public les incluait, mais le
+       zip personnel ne contenait que l'exe : crash silencieux au
+       démarrage (SQLite/WPF sans leurs natives). Ces propriétés
+       sont donc dans le projet, pas seulement sur la ligne de
+       commande de publish, pour qu'aucune publication ne puisse
+       repartir sans les natives. PublishTrimmed=false : WPF ne
+       supporte pas le trimming (même règle que l'installateur). -->
+  <PropertyGroup>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <PublishTrimmed>false</PublishTrimmed>
   </PropertyGroup>
 
   <!-- Saveur Liam (défaut) -->

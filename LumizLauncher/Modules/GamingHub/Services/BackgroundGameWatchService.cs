@@ -459,6 +459,15 @@ public sealed class BackgroundGameWatchService : IDisposable
                     dedupeKey: "game-added:" + confirmedGame.ExecutablePath.ToLowerInvariant(),
                     showToast: false));
 
+            // IGDB injoignable (v0.9.7) : cause exacte notifiée une
+            // fois par type, candidats conservés pour le prochain cycle.
+            if (counters.Unavailable > 0)
+                _sink.Notify(
+                    "Reconnaissance des jeux en pause",
+                    counters.UnavailableHelp,
+                    dedupeKey: "background:igdb-" + counters.UnavailableKind,
+                    showToast: true);
+
             // Reclassification terminée seulement si IGDB a répondu
             // pour tout le monde ; sinon on retentera au prochain cycle.
             if (cleanupV083 && counters.Unavailable == 0)

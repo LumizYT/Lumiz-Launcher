@@ -34,7 +34,10 @@ class PackagingTest(unittest.TestCase):
         self.build = self.root / "build-public"
         self.build.mkdir()
         (self.build / "Launcher.exe").write_bytes(
-            b"MZ-faux-exe-de-test" + "https://serveurlumiz-1.tail8fd622.ts.net:8443/launcher/bug-reports".encode("utf-16le"))
+            b"MZ-faux-exe-de-test" + "https://serveurlumiz-1.tail8fd622.ts.net:8443/launcher/bug-reports".encode("utf-16le")
+            # Marqueurs des DLL natives embarquées dans le bundle
+            # single-file (garde v0.9.7).
+            + b"e_sqlite3.dll\x00D3DCompiler_47_cor3.dll\x00")
         (self.build / "Launcher.dll").write_bytes(b"dll")
         (self.build / "Launcher.pdb").write_bytes(b"pdb-a-exclure")
         (self.build / "assets").mkdir()
@@ -111,6 +114,29 @@ class PackagingTest(unittest.TestCase):
         result = self.package()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("https://serveurlumiz-1.tail8fd622.ts.net:8443/launcher/bug-reports", result.stderr)
+
+    def test_missing_native_libraries_refused(self) -> None:
+        # Régression v0.9.6 : natives ni embarquées ni à côté de
+        # l'exe, l'app ne se lançait pas.
+        (self.build / "Launcher.exe").write_bytes(
+            b"MZ" + "https://serveurlumiz-1.tail8fd622.ts.net:8443/launcher/bug-reports".encode("utf-16le"))
+        result = self.package()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("e_sqlite3.dll", result.stderr)
+        self.assertIn("IncludeNativeLibrariesForSelfExtract", result.stderr)
+
+    def test_loose_native_libraries_accepted(self) -> None:
+        (self.build / "Launcher.exe").write_bytes(
+            b"MZ" + "https://serveurlumiz-1.tail8fd622.ts.net:8443/launcher/bug-reports".encode("utf-16le"))
+        for name in ("e_sqlite3.dll", "D3DCompiler_47_cor3.dll",
+                     "PenImc_cor3.dll", "PresentationNative_cor3.dll",
+                     "wpfgfx_cor3.dll", "vcruntime140_cor3.dll"):
+            (self.build / name).write_bytes(b"native")
+        result = self.package()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with zipfile.ZipFile(
+                self.out / "launcher-payload-1.2.3.zip") as archive:
+            self.assertIn("e_sqlite3.dll", archive.namelist())
 
     def test_missing_uninstaller_refused(self) -> None:
         result = run(

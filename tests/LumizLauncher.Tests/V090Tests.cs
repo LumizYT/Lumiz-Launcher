@@ -176,7 +176,7 @@ public sealed class V090Tests : IDisposable
         Assert.Contains("LIAM_LAUNCHER", csproj);
         Assert.Contains("<AssemblyName>Launcher</AssemblyName>", csproj);
         Assert.Contains("<AssemblyName>LumizLauncher</AssemblyName>", csproj);
-        Assert.Contains("<Version>0.9.6</Version>", csproj);
+        Assert.Contains("<Version>0.9.7</Version>", csproj);
         // Secrets distincts par saveur.
         Assert.Contains("971992a4-7e6a-44c4-b568-7336591d5983", csproj);
         Assert.Contains("29da673b-0b05-46ca-896d-05aa1aa58d1a", csproj);
@@ -349,7 +349,7 @@ public sealed class V090Tests : IDisposable
     [Fact]
     public async Task Bug_report_endpoint_reel_par_defaut_envoi_immediat()
     {
-        // Régression v0.9.6 : le payload v0.9.5 contenait encore
+        // Régression v0.9.7 : le payload v0.9.5 contenait encore
         // example.invalid, donc aucun envoi malgré Funnel actif.
         var handler = new RecordingHandler();
         var service = NewBugService(handler);
@@ -468,9 +468,9 @@ public sealed class V090Tests : IDisposable
                  })
         {
             string csproj = ReadRepo(parts);
-            Assert.Contains("<Version>0.9.6</Version>", csproj);
-            Assert.Contains("<AssemblyVersion>0.9.6.0</AssemblyVersion>", csproj);
-            Assert.Contains("<FileVersion>0.9.6.0</FileVersion>", csproj);
+            Assert.Contains("<Version>0.9.7</Version>", csproj);
+            Assert.Contains("<AssemblyVersion>0.9.7.0</AssemblyVersion>", csproj);
+            Assert.Contains("<FileVersion>0.9.7.0</FileVersion>", csproj);
         }
 
         // Aucune boîte système Windows dans l'installateur ni le

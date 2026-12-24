@@ -59,6 +59,27 @@ public enum GameRecognitionDecision
     Unavailable
 }
 
+/// <summary>
+/// Cause exacte d'un IGDB injoignable (v0.9.7, bug réel 2026-12-24 :
+/// 185 inspectées, 0 ajoutée, 173 « IGDB injoignable » sans cause
+/// affichée). Chaque cause a son aide exacte ; dans tous les cas les
+/// candidats sont conservés sans décision, retry au prochain scan.
+/// </summary>
+public enum IgdbFailureKind
+{
+    None,
+    /// <summary>Igdb:ClientId / Igdb:ClientSecret absents des user secrets.</summary>
+    MissingKeys,
+    /// <summary>Twitch/IGDB a refusé les clés (HTTP 400/401/403).</summary>
+    AuthenticationRejected,
+    /// <summary>Pas de connexion vers Twitch/IGDB (DNS, timeout, hors ligne).</summary>
+    Network,
+    /// <summary>Limite IGDB atteinte (HTTP 429).</summary>
+    RateLimited,
+    /// <summary>Erreur serveur Twitch/IGDB (HTTP 5xx ou réponse illisible).</summary>
+    ServerError
+}
+
 public class GameRecognitionResult
 {
     public GameRecognitionDecision Decision { get; set; }
@@ -68,4 +89,7 @@ public class GameRecognitionResult
     public string Reason { get; set; } = string.Empty;
 
     public GameEntry? MatchedGame { get; set; }
+
+    /// <summary>Cause si Decision == Unavailable, sinon None.</summary>
+    public IgdbFailureKind UnavailableKind { get; set; } = IgdbFailureKind.None;
 }

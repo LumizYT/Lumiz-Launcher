@@ -12,8 +12,18 @@ public sealed record GameScanCounters(
     int Unavailable,
     int LaunchersRemoved = 0,
     int FalsePositivesRemoved = 0,
-    IReadOnlyDictionary<string, int>? InspectedBySource = null)
+    IReadOnlyDictionary<string, int>? InspectedBySource = null,
+    IgdbFailureKind UnavailableKind = IgdbFailureKind.None)
 {
+    /// <summary>
+    /// Aide exacte si IGDB était injoignable (v0.9.7) : clés absentes,
+    /// auth refusée, réseau, limite ou serveur — jamais un vague
+    /// « injoignable » sans cause. Vide si tout a répondu.
+    /// </summary>
+    public string UnavailableHelp => Unavailable > 0
+        ? Metadata.IgdbApiService.HelpMessage(UnavailableKind)
+        : string.Empty;
+
     /// <summary>« Registre 59 · Steam 12 · Epic Games 3 » pour l'écran.</summary>
     public string SourcesSummary =>
         InspectedBySource is null || InspectedBySource.Count == 0
@@ -196,6 +206,7 @@ public static class GameScanService
         ArgumentNullException.ThrowIfNull(library);
         ArgumentNullException.ThrowIfNull(results);
         int added = 0, skipped = 0, uncertain = 0, unavailable = 0;
+        var unavailableKind = IgdbFailureKind.None;
 
         foreach (var (application, recognition) in results)
         {
@@ -254,8 +265,12 @@ public static class GameScanService
 
                 case GameRecognitionDecision.Unavailable:
                     // IGDB injoignable : aucune décision enregistrée,
-                    // aucune question. Le prochain scan retentera.
+                    // aucune question, candidat conservé. Le prochain
+                    // scan retentera (v0.9.7 : cause exacte gardée
+                    // pour le bilan, clés/auth/réseau distingués).
                     unavailable++;
+                    if (unavailableKind == IgdbFailureKind.None)
+                        unavailableKind = recognition.UnavailableKind;
                     break;
 
                 default: // NeedsReview, ou Game pas assez certain : doute réel.
@@ -271,6 +286,6 @@ public static class GameScanService
         }
         return new GameScanCounters(
             inspected, added, skipped, uncertain, unavailable, launchersRemoved,
-            falsePositivesRemoved, inspectedBySource);
+            falsePositivesRemoved, inspectedBySource, unavailableKind);
     }
 }

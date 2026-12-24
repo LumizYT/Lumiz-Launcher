@@ -81,10 +81,11 @@ public sealed class MetadataTests : IDisposable
     {
         var igdb = new IgdbApiService(new IgdbOptions(null, null));
         Assert.False(igdb.IsConfigured);
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+        var ex = await Assert.ThrowsAsync<IgdbUnavailableException>(
             () => igdb.SearchGamesAsync("Minecraft"));
+        Assert.Equal(IgdbFailureKind.MissingKeys, ex.Kind);
         Assert.Contains("Igdb:ClientId", ex.Message);
-        Assert.Contains("user secrets", ex.Message);
+        Assert.Contains("user-secrets set", ex.Message);
     }
 
     [Fact]
@@ -144,11 +145,16 @@ public sealed class MetadataTests : IDisposable
     [Fact]
     public async Task Reconnaissance_sans_cles_igdb_erreur_claire()
     {
+        // v0.9.7 : plus d'exception globale, cause exacte par candidat,
+        // conservé sans décision pour le prochain scan.
         var recognition = new GameRecognitionService(
             new IgdbApiService(new IgdbOptions(null, null)));
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            recognition.RecognizeApplicationsAsync(new[] { new GameEntry { Name = "X" } }));
-        Assert.Contains("IGDB", ex.Message);
+        var results = await recognition.RecognizeApplicationsAsync(
+            new[] { new GameEntry { Name = "X", ExecutablePath = @"C:\Jeux\X\x.exe" } });
+        Assert.Single(results);
+        Assert.Equal(GameRecognitionDecision.Unavailable, results[0].Recognition.Decision);
+        Assert.Equal(IgdbFailureKind.MissingKeys, results[0].Recognition.UnavailableKind);
+        Assert.Contains("IGDB", results[0].Recognition.Reason);
     }
 
     [Fact]
