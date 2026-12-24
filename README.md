@@ -7,29 +7,31 @@ bleu-noir, violet électrique vers cyan, pensée pour le confort : tout est
 automatique, rien à configurer pour démarrer, et l'application reste légère
 en arrière-plan.
 
-- **Version : 0.9.2**
+- **Version : 0.9.3** (installateur ; application 0.9.2)
 - **Plateforme : Windows 10/11, 64 bits**
 - **Dépôt :** [github.com/LumizYT/Lumiz-Launcher](https://github.com/LumizYT/Lumiz-Launcher)
   *(le nom du dépôt est historique ; l'application publique s'appelle
   simplement « Launcher »)*
 
-> **Téléchargement officiel — v0.9.2**
+> **Téléchargement officiel — v0.9.3**
 >
-> Télécharge uniquement **[Install Launcher.exe](https://github.com/LumizYT/Lumiz-Launcher/releases/download/v0.9.2/Install%20Launcher.exe)**
-> depuis la [release v0.9.2](https://github.com/LumizYT/Lumiz-Launcher/releases/tag/v0.9.2),
+> Télécharge uniquement **[Install Launcher.exe](https://github.com/LumizYT/Lumiz-Launcher/releases/download/v0.9.3/Install%20Launcher.exe)**
+> depuis la [release v0.9.3](https://github.com/LumizYT/Lumiz-Launcher/releases/tag/v0.9.3),
 > puis lance-le : c'est une installation Windows classique. Il
 > télécharge l'application depuis GitHub Releases, vérifie son
 > empreinte SHA-256 et l'installe dans le dossier que tu choisis
 > (par défaut `%LocalAppData%\Programs\Launcher`, pour ton compte,
 > sans droit administrateur). Les autres fichiers de la release
-> (payload, manifeste, `Uninstaller.exe`) sont des assets techniques
-> utilisés automatiquement par l'installateur : **ne les télécharge
-> pas à la main**. L'installateur n'est pas signé : Windows
+> (payload et manifeste) sont des assets techniques utilisés
+> automatiquement par l'installateur : **ne les télécharge pas à la
+> main**. `Uninstaller.exe` n'est pas un asset séparé : il est inclus
+> dans le payload, installé dans le dossier de Launcher, et les
+> Paramètres Windows le lancent pour désinstaller. L'installateur n'est pas signé : Windows
 > SmartScreen peut afficher « éditeur inconnu » — choisis
 > « Informations complémentaires » puis « Exécuter quand même » si tu
 > fais confiance à cette source.
-> SHA-256 de `Install Launcher.exe` v0.9.2 :
-> `44199fc686de2f25274edabd548ab03f41a61b17356766309c8e44851ceefc55`.
+> SHA-256 de `Install Launcher.exe` v0.9.3 :
+> `591c24ba36d8ebbfd67c626aefef16109f8c47fb79d4fcc87dbb0116ffde0ea0`.
 
 ---
 

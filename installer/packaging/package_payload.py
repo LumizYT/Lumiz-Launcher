@@ -10,8 +10,10 @@ autre chantier), et produit dans le dossier de sortie :
   taille, nom de l'exécutable et du désinstallateur ;
 - manifest.json.sig                signature ECDSA P-256 du manifeste
   (base64, format DER) si une clé de signature est fournie ;
-- Uninstaller.exe                  copie du désinstallateur, aussi
-  incluse dans le zip, si --uninstaller-exe est fourni.
+Le désinstallateur n'est jamais un asset séparé : il est inclus
+dans le payload zip (via --uninstaller-exe, ou déjà présent à la
+racine du dossier de build) et installé dans le dossier de
+l'application, d'où les Paramètres Windows le lancent.
 
 Garde-fous :
 - l'exécutable principal doit être à la racine du dossier de build ;
@@ -46,7 +48,6 @@ import argparse
 import base64
 import hashlib
 import json
-import shutil
 import subprocess
 import sys
 import urllib.parse
@@ -199,6 +200,12 @@ def main() -> int:
         print(f"Désinstallateur introuvable : {args.uninstaller_exe}",
               file=sys.stderr)
         return 1
+    if not args.uninstaller_exe and not (build_dir / args.uninstaller_name).is_file():
+        print(f"{args.uninstaller_name} introuvable : le payload doit "
+              "inclure le désinstallateur (aucun asset séparé). "
+              "Fournis --uninstaller-exe ou place-le à la racine du "
+              "dossier de build.", file=sys.stderr)
+        return 1
     if not args.base_url.startswith("https://"):
         print("L'URL de base doit être en HTTPS.", file=sys.stderr)
         return 1
@@ -230,11 +237,8 @@ def main() -> int:
         "uninstallerFileName": args.uninstaller_name,
         "dataDirectoryName": args.data_directory_name,
     }
-    if args.uninstaller_exe:
-        copied = args.out / args.uninstaller_name
-        shutil.copyfile(args.uninstaller_exe, copied)
-        manifest["uninstallerUrl"] = base_url + urllib.parse.quote(args.uninstaller_name)
-        manifest["uninstallerSha256"] = sha256_file(copied)
+    # Aucun asset désinstallateur séparé (v0.9.3) : il vit dans le
+    # payload, le manifeste ne déclare ni URL ni hash pour lui.
 
     manifest_path = args.out / "manifest.json"
     manifest_path.write_text(

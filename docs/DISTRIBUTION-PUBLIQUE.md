@@ -24,8 +24,10 @@ d'hébergement public se fera sans changer son principe.
   `Install Launcher.exe` (seul fichier mis en avant pour
   l'utilisateur), puis les assets techniques téléchargés
   automatiquement par l'installateur : `manifest.json`,
-  `manifest.json.sig`, `launcher-payload-<version>.zip`,
-  `Uninstaller.exe`.
+  `manifest.json.sig` (si signature activée) et
+  `launcher-payload-<version>.zip`. Aucun asset désinstallateur
+  séparé : `Uninstaller.exe` est inclus dans le payload et installé
+  dans le dossier de l'application.
 - URL stable du manifeste, toujours la dernière release :
   `https://github.com/<compte>/<depot>/releases/latest/download/manifest.json`
   C'est cette URL qu'on embarque dans l'installateur.

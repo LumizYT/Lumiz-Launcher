@@ -76,10 +76,11 @@ class PackagingTest(unittest.TestCase):
             manifest["sha256"],
             hashlib.sha256(payload.read_bytes()).hexdigest())
         self.assertEqual(manifest["sizeBytes"], payload.stat().st_size)
-        self.assertTrue((self.out / "Uninstaller.exe").is_file())
+        # Aucun asset désinstallateur séparé : seulement dans le payload.
+        self.assertFalse((self.out / "Uninstaller.exe").exists())
         self.assertEqual(manifest["uninstallerFileName"], "Uninstaller.exe")
-        self.assertTrue(manifest["uninstallerUrl"].endswith("/Uninstaller.exe"))
-        self.assertIn("uninstallerSha256", manifest)
+        self.assertNotIn("uninstallerUrl", manifest)
+        self.assertNotIn("uninstallerSha256", manifest)
 
     def test_deterministic_zip(self) -> None:
         self.assertEqual(self.package().returncode, 0)
@@ -96,6 +97,15 @@ class PackagingTest(unittest.TestCase):
         result = self.package()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(f"{mark}.cer", result.stderr)
+
+    def test_missing_uninstaller_refused(self) -> None:
+        result = run(
+            "--build-dir", str(self.build),
+            "--version", "1.2.3",
+            "--base-url", "https://example.org/launcher/",
+            "--out", str(self.out))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Uninstaller.exe", result.stderr)
 
     def test_missing_exe_refused(self) -> None:
         (self.build / "Launcher.exe").unlink()

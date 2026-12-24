@@ -19,12 +19,17 @@ namespace InstallLauncher.Core;
 ///   "sha256": "…64 caractères hexadécimaux…",
 ///   "sizeBytes": 12345678,
 ///   "uninstallerFileName": "Uninstaller.exe",
-///   "uninstallerUrl": "https://…/Uninstaller.exe",
-///   "uninstallerSha256": "…",
 ///   "dataDirectoryName": "Launcher"
 /// }
 ///
 /// Les URL relatives sont résolues par rapport à l'URL du manifeste.
+///
+/// Depuis la v0.9.3, il n'y a aucun asset désinstallateur séparé :
+/// « Uninstaller.exe » est inclus dans le payload, installé dans le
+/// dossier de l'application et lancé par les Paramètres Windows.
+/// Les anciens champs uninstallerUrl/uninstallerSha256, s'ils sont
+/// encore présents dans un manifeste, sont ignorés : l'installateur
+/// ne télécharge que le manifeste puis le payload.
 /// </summary>
 public sealed record DistributionManifest(
     string AppName,
@@ -34,8 +39,6 @@ public sealed record DistributionManifest(
     string Sha256,
     long SizeBytes,
     string UninstallerFileName,
-    Uri? UninstallerUrl,
-    string? UninstallerSha256,
     string DataDirectoryName);
 
 public static class ManifestParser
@@ -68,15 +71,11 @@ public static class ManifestParser
             : 0;
         string uninstallerFileName =
             GetString(root, "uninstallerFileName") ?? DefaultUninstallerFileName;
-        string? uninstallerUrl = GetString(root, "uninstallerUrl");
-        string? uninstallerSha = GetString(root, "uninstallerSha256");
         string dataDirectoryName = GetString(root, "dataDirectoryName") ?? appName;
 
         ValidateFileName(exeName, "exeName");
         ValidateFileName(uninstallerFileName, "uninstallerFileName");
         ValidateSha256(sha256, "sha256");
-        if (uninstallerSha is not null)
-            ValidateSha256(uninstallerSha, "uninstallerSha256");
         if (dataDirectoryName.IndexOfAny(['\\', '/', ':', '*', '?', '"', '<', '>', '|']) >= 0
             || dataDirectoryName is "." or "..")
             throw new InvalidDataException("Manifeste invalide : dataDirectoryName incorrect.");
@@ -89,8 +88,6 @@ public static class ManifestParser
             sha256.ToLowerInvariant(),
             size,
             uninstallerFileName,
-            uninstallerUrl is null ? null : ResolveUrl(manifestUrl, uninstallerUrl, "uninstallerUrl"),
-            uninstallerSha?.ToLowerInvariant(),
             dataDirectoryName);
     }
 

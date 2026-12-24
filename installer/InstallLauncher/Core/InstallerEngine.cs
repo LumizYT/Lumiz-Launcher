@@ -13,7 +13,7 @@ public sealed record InstallerConfig(Uri ManifestUrl, string? ManifestPublicKeyP
 {
     /// <summary>
     /// URL par défaut embarquée : manifeste de la dernière release
-    /// publique GitHub (dernière release, v0.9.2). Elle peut
+    /// publique GitHub (dernière release). Elle peut
     /// aussi être fournie
     /// sans recompiler, par ordre de priorité :
     ///   1. argument --manifest-url &lt;url&gt;
@@ -120,7 +120,7 @@ public sealed record InstallResult(
     InstallScope Scope = InstallScope.PerUser);
 
 /// <summary>
-/// Moteur d'installation classique en ligne (v0.9.2) : valide la
+/// Moteur d'installation classique en ligne (v0.9.3) : valide la
 /// destination et sa portée (utilisateur HKCU sans admin, ou machine
 /// HKLM avec élévation demandée avant tout téléchargement),
 /// télécharge le manifeste, vérifie sa signature si une clé publique
@@ -131,9 +131,10 @@ public sealed record InstallResult(
 /// menu Démarrer (toujours) et Bureau (option), écrit la trace et
 /// l'entrée « Applications installées » de Windows.
 ///
-/// L'utilisateur ne télécharge que « Install Launcher.exe » : le
-/// payload, le manifeste et Uninstaller.exe sont des assets
-/// techniques téléchargés et vérifiés automatiquement.
+/// L'utilisateur ne télécharge que « Install Launcher.exe ». Les
+/// seuls assets techniques sont le manifeste et le payload :
+/// « Uninstaller.exe » est inclus dans le payload, jamais téléchargé
+/// séparément, et Windows le lance depuis les Paramètres.
 /// </summary>
 public sealed class InstallerEngine
 {
@@ -279,8 +280,9 @@ public sealed class InstallerEngine
                     }
                 }
                 // Installation classique : le désinstallateur doit être
-                // garanti AVANT extraction (dans le payload, sous son
-                // nom actuel ou historique, ou téléchargeable vérifié).
+                // garanti AVANT extraction, inclus dans le payload sous
+                // son nom actuel ou historique. Aucun téléchargement
+                // séparé du désinstallateur (v0.9.3).
                 bool hasUninstaller = check.Entries.Any(entry =>
                     UninstallerNames.IsUninstallerName(
                         entry.FullName.Replace('\\', '/'))
@@ -288,10 +290,7 @@ public sealed class InstallerEngine
                         entry.FullName.Replace('\\', '/'),
                         manifest.UninstallerFileName,
                         StringComparison.OrdinalIgnoreCase));
-                bool canDownloadUninstaller =
-                    manifest.UninstallerUrl is not null
-                    && manifest.UninstallerSha256 is not null;
-                if (!hasUninstaller && !canDownloadUninstaller)
+                if (!hasUninstaller)
                 {
                     throw new InvalidDataException(
                         "Le payload ne contient pas " +
@@ -338,40 +337,11 @@ public sealed class InstallerEngine
                 }
             }
 
-            // Désinstallateur : normalement inclus dans le payload.
-            // Sinon, téléchargement séparé vérifié par hash. Toujours
-            // installé sous le nom exact « Uninstaller.exe », quel que
-            // soit le nom de l'asset technique ou du manifeste.
+            // Désinstallateur : inclus dans le payload et extrait
+            // ci-dessus sous le nom exact « Uninstaller.exe ». Aucun
+            // asset séparé, aucun téléchargement supplémentaire :
+            // les Paramètres Windows lanceront ce fichier installé.
             string uninstallerPath = Path.Combine(destination, UninstallerNames.Current);
-            if (!File.Exists(uninstallerPath)
-                && manifest.UninstallerUrl is not null
-                && manifest.UninstallerSha256 is not null)
-            {
-                progress.Report(new InstallProgress("Téléchargement du désinstallateur…", null));
-                string tempUninstaller = Path.Combine(tempDirectory, "uninstaller.exe");
-                await DownloadToFileAsync(
-                    manifest.UninstallerUrl, tempUninstaller, 0, null, cancellationToken)
-                    .ConfigureAwait(false);
-                string uninstallerHash;
-                await using (FileStream stream = File.OpenRead(tempUninstaller))
-                {
-                    uninstallerHash = await Integrity.Sha256HexAsync(stream, cancellationToken)
-                        .ConfigureAwait(false);
-                }
-                if (!Integrity.HashMatches(uninstallerHash, manifest.UninstallerSha256))
-                {
-                    throw new InvalidDataException(
-                        "Le désinstallateur téléchargé ne correspond pas à son SHA-256. " +
-                        "Installation interrompue.");
-                }
-                File.Copy(tempUninstaller, uninstallerPath, overwrite: true);
-                if (!extractedFiles.Contains(
-                        UninstallerNames.Current, StringComparer.OrdinalIgnoreCase))
-                {
-                    extractedFiles.Add(UninstallerNames.Current);
-                }
-                extractedBytes += new FileInfo(uninstallerPath).Length;
-            }
             if (!File.Exists(uninstallerPath))
             {
                 throw new InvalidDataException(

@@ -113,6 +113,21 @@ Check("payloadUrl relative résolue",
     manifest.PayloadUrl.ToString() ==
     "https://example.org/launcher/launcher-payload-1.2.3.zip");
 Check("taille lue", manifest.SizeBytes == 4242);
+Check("désinstallateur déclaré dans le payload",
+    manifest.UninstallerFileName == "Uninstaller.exe");
+// Ancien manifeste v0.9.2 avec asset désinstallateur séparé : les
+// champs sont ignorés, aucun téléchargement séparé possible.
+string legacyManifestJson = manifestJson.Replace(
+    "\"dataDirectoryName\"",
+    "\"uninstallerUrl\": \"https://example.org/Uninstaller.exe\","
+    + "\"uninstallerSha256\": \"" + sha + "\","
+    + "\"dataDirectoryName\"");
+DistributionManifest legacyManifest = ManifestParser.Parse(
+    Encoding.UTF8.GetBytes(legacyManifestJson), manifestUrl);
+Check("anciens champs désinstallateur séparé ignorés",
+    legacyManifest.PayloadUrl == manifest.PayloadUrl
+    && typeof(DistributionManifest).GetProperty("UninstallerUrl") is null
+    && typeof(DistributionManifest).GetProperty("UninstallerSha256") is null);
 
 CheckThrows("payload HTTP public refusé", () =>
     ManifestParser.Parse(

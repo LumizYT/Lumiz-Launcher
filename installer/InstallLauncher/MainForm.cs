@@ -6,7 +6,7 @@ using InstallLauncher.Core;
 namespace InstallLauncher;
 
 /// <summary>
-/// Interface de l'installateur classique (v0.9.2) : fond bleu-noir,
+/// Interface de l'installateur classique (v0.9.3) : fond bleu-noir,
 /// dégradé violet électrique vers cyan (identité visuelle de
 /// l'application), destination au choix (défaut dossiers
 /// utilisateur, aucun admin ; Program Files = tous les utilisateurs

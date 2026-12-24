@@ -1,4 +1,4 @@
-# Install Launcher — installation Windows classique (v0.9.2)
+# Install Launcher — installation Windows classique (v0.9.3)
 
 Installateur Windows léger pour la version publique de Launcher.
 L'utilisateur télécharge **un seul fichier, `Install Launcher.exe`**,
@@ -9,15 +9,19 @@ manifeste si une clé publique est configurée), extrait dans le
 dossier choisi, crée les raccourcis, installe `Uninstaller.exe` et
 écrit l'entrée « Applications installées » de Windows.
 
-Les autres assets de release (`launcher-payload-<version>.zip`,
-`manifest.json`, `Uninstaller.exe`) sont des assets **techniques**,
-téléchargés et vérifiés automatiquement : ils ne sont pas à
-télécharger à la main.
+Les seuls autres assets de release sont
+`launcher-payload-<version>.zip` et `manifest.json` : assets
+**techniques** téléchargés et vérifiés automatiquement, pas à
+télécharger à la main. Il n'y a **aucun asset `Uninstaller.exe`
+séparé** : le désinstallateur est inclus dans le payload, installé
+dans le dossier de l'application, et les Paramètres Windows le
+lancent pour désinstaller. L'installateur ne télécharge que le
+manifeste puis le payload.
 
 Aucune marque du laboratoire dans cette version publique : noms,
-icônes, textes et métadonnées sont débrandés. Version alignée sur
-l'application : installateur, désinstallateur public et application
-sont en 0.9.2. Dialogues propres bleu-noir violet-cyan partout,
+icônes, textes et métadonnées sont débrandés. L'installateur est en
+0.9.3 ; l'application et le désinstallateur inclus dans le payload
+restent en 0.9.2 (payload inchangé). Dialogues propres bleu-noir violet-cyan partout,
 aucune boîte de dialogue système Windows (`Core/LauncherDialog.cs`,
 partagé avec le désinstallateur), animations de l'application
 intactes.
@@ -27,10 +31,10 @@ intactes.
 - `InstallLauncher/` — l'installateur (WinForms minimal, violet-cyan,
   aucune dépendance NuGet). Icône propre : carré dégradé violet-cyan,
   flèche descendante.
-- `UninstallLauncher/` — le désinstallateur public, publié sous le
-  nom exact **`Uninstaller.exe`** et installé à côté de
-  l'application. Icône volontairement très différente : disque
-  sombre, croix orange.
+- `UninstallLauncher/` — le désinstallateur public, inclus dans le
+  payload sous le nom exact **`Uninstaller.exe`** (jamais en asset
+  séparé) et installé à côté de l'application. Icône volontairement
+  très différente : disque sombre, croix orange.
 - `InstallLauncher/Core/WindowsIntegration.cs` — logique pure
   testable hors Windows : portée (utilisateur/machine), entrée
   registre Uninstall, plan de raccourcis, arguments d'élévation,
@@ -134,8 +138,9 @@ dotnet publish UninstallLauncher -c Release -r win-x64 --self-contained true -p:
 
 Le désinstallateur publié (`Uninstaller.exe`) est ensuite passé à
 `packaging/package_payload.py --uninstaller-exe` pour être inclus
-dans le payload et copié en asset technique de la release, avec son
-SHA-256 dans le manifeste.
+**dans le payload uniquement** : aucun asset séparé, aucune URL ni
+hash de désinstallateur dans le manifeste. Le packaging refuse un
+payload sans désinstallateur.
 
 ## Tests
 
