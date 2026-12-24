@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using LumizLauncher.Modules.SystemCleaner.Services;
+using LumizLauncher.UI.Dialogs;
 
 namespace LumizLauncher.Modules.SystemCleaner.Views;
 
@@ -37,13 +38,11 @@ public partial class SystemCleanerView : UserControl
     {
         if (_preview.Count == 0) return;
 
-        var answer = MessageBox.Show(
-            $"Supprimer uniquement les fichiers temporaires de plus de 7 jours situés directement dans :\n\n{TempPathText.Text}\n\nLes fichiers utilisés ou inaccessibles seront ignorés.",
-            "Confirmer le nettoyage",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-
-        if (answer != MessageBoxResult.Yes) return;
+        if (!AppDialog.Confirm(Window.GetWindow(this),
+                "Confirmer le nettoyage",
+                $"Supprimer uniquement les fichiers temporaires de plus de 7 jours situés directement dans :\n\n{TempPathText.Text}\n\nLes fichiers utilisés ou inaccessibles seront ignorés.",
+                confirmLabel: "Nettoyer", cancelLabel: "Annuler",
+                danger: true)) return;
 
         try
         {

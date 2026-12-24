@@ -220,17 +220,13 @@ public sealed class V085Tests : IDisposable
     public void Version_085()
     {
         string repoRoot = FindRepoRoot();
-        foreach (string relative in new[]
-                 {
-                     "LumizLauncher/LumizLauncher.csproj",
-                     "LumizLauncher.Uninstall/LumizLauncher.Uninstall.csproj"
-                 })
-        {
-            string text = File.ReadAllText(Path.Combine(repoRoot, relative));
-            Assert.Contains("<Version>0.8.5</Version>", text);
-            Assert.Contains("<AssemblyVersion>0.8.5.0</AssemblyVersion>", text);
-            Assert.Contains("<FileVersion>0.8.5.0</FileVersion>", text);
-        }
+        // Core v0.9.0 ; le désinstallateur léger (autre chantier,
+        // dossier aligné en 0.9.0 à l'intégration finale).
+        string text = File.ReadAllText(Path.Combine(repoRoot,
+            "LumizLauncher/LumizLauncher.csproj"));
+        Assert.Contains("<Version>0.9.0</Version>", text);
+        Assert.Contains("<AssemblyVersion>0.9.0.0</AssemblyVersion>", text);
+        Assert.Contains("<FileVersion>0.9.0.0</FileVersion>", text);
     }
 
     private static string FindRepoRoot()

@@ -213,21 +213,28 @@ public class V072Tests : IDisposable
         Assert.Contains("Réinitialiser l'app", settings);
         Assert.Contains("LumizDangerButtonStyle", settings);
         Assert.Contains("BuildConfirmationMessage", settings);
-        Assert.Contains("MessageBoxResult.No", settings);
+        Assert.Contains("AppDialog.Confirm", settings);
+        Assert.DoesNotContain("MessageBox", settings);
         Assert.Contains("ResetApplicationAndRestart", settings);
 
         string app = ReadSource("App.xaml.cs");
+        // v0.9.0 : plus de renommage dans le processus en cours
+        // (verrous jaquettes/base/tâches de fond = cause de l'erreur).
+        // Marqueur posé, relance, renommage au démarrage suivant
+        // avant fenêtre/base/tray/scan.
         int stopWatch = app.IndexOf("StopAndWait", StringComparison.Ordinal);
-        int rename = app.IndexOf("AppResetService.TryReset", StringComparison.Ordinal);
-        int clearPools = app.IndexOf("ClearAllPools", StringComparison.Ordinal);
-        int disposeTray = app.IndexOf("_systemTray?.Dispose()", rename, StringComparison.Ordinal);
+        int request = app.IndexOf("RequestResetOnRestart", StringComparison.Ordinal);
+        int disposeTray = app.IndexOf("_systemTray?.Dispose()", request, StringComparison.Ordinal);
         int restart = app.IndexOf("BuildRestartStartInfo", StringComparison.Ordinal);
-        Assert.True(stopWatch >= 0 && stopWatch < rename,
-            "La surveillance doit être arrêtée avant le renommage.");
-        Assert.True(clearPools > rename,
-            "Les pools SQLite doivent être vidés pour le renommage.");
-        Assert.True(disposeTray > rename && disposeTray < restart,
+        int apply = app.IndexOf("ApplyPendingReset", StringComparison.Ordinal);
+        int mainWindow = app.IndexOf("MainWindow = new MainWindow()", StringComparison.Ordinal);
+        Assert.True(stopWatch >= 0 && stopWatch < request,
+            "La surveillance doit être arrêtée avant la demande de reset.");
+        Assert.True(disposeTray > request && disposeTray < restart,
             "Le tray doit être fermé avant la relance, pas d'icône fantôme.");
+        Assert.True(apply >= 0 && apply < mainWindow,
+            "Le reset en attente doit être appliqué avant la fenêtre/base.");
+        Assert.DoesNotContain("AppResetService.TryReset", app);
     }
 
     // 4. Intervalle : sélection persistée et relue

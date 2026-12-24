@@ -12,7 +12,12 @@ public static class AutostartCommand
     public const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
     /// <summary>Nom de la valeur dans la clé Run.</summary>
-    public const string ValueName = "Lumiz Launcher";
+    public const string ValueName =
+#if PUBLIC_LAUNCHER
+        "Launcher";
+#else
+        "Lumiz Launcher";
+#endif
 
     /// <summary>Argument qui démarre l'app réduite dans la zone de notification.</summary>
     public const string BackgroundArgument = "--background";

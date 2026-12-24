@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Désinstallateur public « Uninstall Launcher », installé par
+    l'installateur à côté de l'application. WinForms minimal,
+    aucune dépendance NuGet, logique pure partagée en lien depuis
+    l'installateur. Icône propre, très différente de celle de
+    l'installateur et de celle de l'application.
+    Aucune marque du laboratoire dans cette version publique.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Uninstall Launcher</AssemblyName>
+    <RootNamespace>UninstallLauncher</RootNamespace>
+    <Product>Uninstall Launcher</Product>
+    <Description>Désinstallateur de Launcher : retire l'application et ses raccourcis, garde les données par défaut.</Description>
+    <Company>Launcher</Company>
+    <Version>0.9.0</Version>
+    <AssemblyVersion>0.9.0.0</AssemblyVersion>
+    <FileVersion>0.9.0.0</FileVersion>
+    <ApplicationIcon>Assets\uninstaller.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Publication super légère : fichier unique autonome, trimmed,
+         compressé, bibliothèques natives incluses (auto-extraction).
+         WinForms + trimming demande la suppression explicite de
+         l'erreur SDK ; à valider au premier lancement Windows réel. -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <_SuppressWinFormsTrimError>true</_SuppressWinFormsTrimError>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\InstallLauncher\Core\DestinationPolicy.cs" Link="Core\DestinationPolicy.cs" />
+    <Compile Include="..\InstallLauncher\Core\Manifest.cs" Link="Core\Manifest.cs" />
+    <Compile Include="..\InstallLauncher\Core\InstallRecord.cs" Link="Core\InstallRecord.cs" />
+    <Compile Include="..\InstallLauncher\Core\InstallerEngine.cs" Link="Core\InstallerEngine.cs" />
+    <Compile Include="..\InstallLauncher\Core\LauncherDialog.cs" Link="Core\LauncherDialog.cs" />
+  </ItemGroup>
+
+</Project>

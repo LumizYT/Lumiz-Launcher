@@ -1,7 +1,7 @@
 <Window x:Class="LumizLauncher.Modules.GamingHub.Views.GameConfirmationWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Lumiz Intelligence"
+        Title="Intelligence"
         SizeToContent="Height" Width="500" MinWidth="500" MaxHeight="760"
         WindowStartupLocation="CenterScreen"
         ResizeMode="NoResize"
@@ -24,9 +24,9 @@
                    RenderOptions.BitmapScalingMode="HighQuality"
                    Effect="{StaticResource LumizGlow}"/>
             <StackPanel Margin="15,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="LABORATOIRE LUMIZ"
+                <TextBlock x:Name="EyebrowText" Text="LAUNCHER"
                            Style="{StaticResource LumizEyebrowStyle}" FontSize="9"/>
-                <TextBlock Text="Lumiz Intelligence"
+                <TextBlock x:Name="IntelligenceTitleText" Text="Intelligence"
                            FontFamily="{StaticResource LumizDisplayFontFamily}"
                            FontSize="24" FontWeight="SemiBold" Margin="0,4,0,0"/>
             </StackPanel>
@@ -47,7 +47,7 @@
                            Foreground="{StaticResource LumizAccentAlt}"
                            FontSize="12" FontWeight="SemiBold"/>
                 <Border Style="{StaticResource LumizDividerStyle}" Margin="0,16,0,14"/>
-                <TextBlock Text="Pourquoi Lumiz hésite ?"
+                <TextBlock x:Name="WhyText" Text="Pourquoi ce doute ?"
                            FontWeight="SemiBold" FontSize="12"
                            Foreground="{StaticResource LumizText}"/>
                 <TextBlock x:Name="ReasonText"

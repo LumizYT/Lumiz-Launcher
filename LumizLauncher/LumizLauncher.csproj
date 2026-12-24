@@ -1,28 +1,88 @@
-
 <Project Sdk="Microsoft.NET.Sdk">
 
-<PropertyGroup>
-  <OutputType>WinExe</OutputType>
-  <TargetFramework>net10.0-windows</TargetFramework>
-  <Nullable>enable</Nullable>
-  <ImplicitUsings>enable</ImplicitUsings>
-  <UseWPF>true</UseWPF>
-  <UseWindowsForms>true</UseWindowsForms>
-  <ApplicationIcon Condition="Exists('Assets\Icône.ico')">Assets\Icône.ico</ApplicationIcon>
-  <Version>0.8.5</Version>
-  <AssemblyVersion>0.8.5.0</AssemblyVersion>
-  <FileVersion>0.8.5.0</FileVersion>
-  <UserSecretsId>971992a4-7e6a-44c4-b568-7336591d5983</UserSecretsId>
+  <!--
+    Saveurs de build (v0.9.0), choix à la compilation :
+      dotnet build -p:LauncherFlavor=Liam    (défaut : Lumiz Launcher,
+                                              Laboratoire Lumiz, aucun
+                                              bouton signaler un bug)
+      dotnet build -p:LauncherFlavor=Public  (Launcher, icône L, aucune
+                                              trace Lumiz dans l'UI, les
+                                              textes ni les chemins de
+                                              données, bouton
+                                              « Signalez un bug »)
+    Le symbole PUBLIC_LAUNCHER / LIAM_LAUNCHER, le nom d'exécutable, le
+    produit et l'identifiant user secrets suivent la saveur : ce n'est
+    pas un masquage à l'exécution. Voir Core/Services/AppIdentity.cs.
+    Endpoint bug report public (optionnel, HTTPS public uniquement) :
+      -p:LauncherBugReportEndpoint=https://exemple.fr/launcher/bug-reports
+    Sans valeur, placeholder neutre example.invalid (file locale).
+    Contrat : docs/bug-report-contract.md.
+  -->
+  <PropertyGroup>
+    <LauncherFlavor Condition="'$(LauncherFlavor)'==''">Liam</LauncherFlavor>
+    <LauncherBugReportEndpoint Condition="'$(LauncherBugReportEndpoint)'==''">https://example.invalid/launcher/bug-reports</LauncherBugReportEndpoint>
   </PropertyGroup>
 
-<ItemGroup>
-  <Using Remove="System.Windows.Forms" />
-  <Using Remove="System.Drawing" />
-</ItemGroup>
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon Condition="Exists('Assets\Icône.ico')">Assets\Icône.ico</ApplicationIcon>
+    <Version>0.9.0</Version>
+    <AssemblyVersion>0.9.0.0</AssemblyVersion>
+    <FileVersion>0.9.0.0</FileVersion>
+  </PropertyGroup>
 
-<ItemGroup>
-  <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="11.0.0" />
-  <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
-</ItemGroup>
+  <!-- Saveur Liam (défaut) -->
+  <PropertyGroup Condition="'$(LauncherFlavor)'=='Liam'">
+    <DefineConstants>$(DefineConstants);LIAM_LAUNCHER</DefineConstants>
+    <AssemblyName>LumizLauncher</AssemblyName>
+    <Product>Lumiz Launcher</Product>
+    <Title>Lumiz Launcher</Title>
+    <Company>Laboratoire Lumiz</Company>
+    <UserSecretsId>971992a4-7e6a-44c4-b568-7336591d5983</UserSecretsId>
+  </PropertyGroup>
+
+  <!-- Saveur publique : Launcher, icône L (Assets/Icône.ico), aucune
+       identité Lumiz dans le produit, les textes ni les données. -->
+  <PropertyGroup Condition="'$(LauncherFlavor)'=='Public'">
+    <DefineConstants>$(DefineConstants);PUBLIC_LAUNCHER</DefineConstants>
+    <AssemblyName>Launcher</AssemblyName>
+    <Product>Launcher</Product>
+    <Title>Launcher</Title>
+    <Company></Company>
+    <UserSecretsId>29da673b-0b05-46ca-896d-05aa1aa58d1a</UserSecretsId>
+  </PropertyGroup>
+
+  <Target Name="ValidateLauncherFlavor" BeforeTargets="CoreCompile">
+    <Error Condition="'$(LauncherFlavor)'!='Liam' and '$(LauncherFlavor)'!='Public'"
+           Text="LauncherFlavor doit valoir Liam ou Public (reçu : $(LauncherFlavor))." />
+  </Target>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
+  </ItemGroup>
+
+  <!-- Bug report : code absent du binaire Liam, pas seulement masqué. -->
+  <ItemGroup Condition="'$(LauncherFlavor)'=='Liam'">
+    <Compile Remove="Core\Services\BugReportService.cs" />
+  </ItemGroup>
+
+  <!-- Endpoint bug report embarqué au build (saveur publique). -->
+  <ItemGroup Condition="'$(LauncherFlavor)'=='Public'">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>BugReportEndpoint</_Parameter1>
+      <_Parameter2>$(LauncherBugReportEndpoint)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
 
 </Project>

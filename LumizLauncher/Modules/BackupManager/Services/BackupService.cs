@@ -11,12 +11,11 @@ public sealed class BackupService
 
     public BackupService(string? dataRoot = null, string? backupDirectory = null)
     {
-        _dataRoot = dataRoot ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Laboratoire Lumiz", "Lumiz Launcher");
+        _dataRoot = dataRoot ??
+            LumizLauncher.Core.Services.AppIdentity.DefaultDataDirectory;
         DefaultBackupDirectory = backupDirectory ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-            "Lumiz Backups");
+            LumizLauncher.Core.Services.AppIdentity.BackupDirectoryName);
     }
 
     // "GameTracker" : dossier historique conservé dans les sauvegardes
@@ -98,7 +97,8 @@ public sealed class BackupService
             }
 
             if (restoredFiles == 0)
-                throw new InvalidDataException("Cette archive ne contient aucune donnée Lumiz reconnue.");
+                throw new InvalidDataException(
+                "Cette archive ne contient aucune donnée reconnue.");
 
             var existingData = IncludedFolders
                 .Select(folder => Path.Combine(_dataRoot, folder))
@@ -112,7 +112,7 @@ public sealed class BackupService
                 Directory.CreateDirectory(DefaultBackupDirectory);
                 safetyBackup = Path.Combine(
                     DefaultBackupDirectory,
-                    $"LumizBackup_before_restore_{DateTime.Now:yyyyMMdd_HHmmss}.zip");
+                    $"{LumizLauncher.Core.Services.AppIdentity.BackupFilePrefix}_before_restore_{DateTime.Now:yyyyMMdd_HHmmss}.zip");
                 CreateBackup(safetyBackup);
             }
 
@@ -141,7 +141,8 @@ public sealed class BackupService
         // Ne lister que les fichiers encore présents sur le disque :
         // une sauvegarde supprimée (Explorateur, autre app…) ne doit
         // jamais rester affichée. FileInfo est relu à chaque appel.
-        return Directory.GetFiles(DefaultBackupDirectory, "LumizBackup_*.zip")
+        return Directory.GetFiles(DefaultBackupDirectory,
+                LumizLauncher.Core.Services.AppIdentity.BackupFilePrefix + "_*.zip")
             .Where(File.Exists)
             .Select(path => new FileInfo(path))
             .Where(file => { file.Refresh(); return file.Exists; })

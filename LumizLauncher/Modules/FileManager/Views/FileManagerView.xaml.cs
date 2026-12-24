@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using LumizLauncher.Core.Services;
+using LumizLauncher.UI.Dialogs;
 
 namespace LumizLauncher.Modules.FileManager.Views;
 
@@ -61,8 +63,8 @@ public partial class FileManagerView : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Lumiz File Manager",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            AppDialog.ShowError(Window.GetWindow(this),
+                AppIdentity.ModuleTitle("File Manager"), ex.Message);
         }
     }
 
@@ -74,13 +76,14 @@ public partial class FileManagerView : UserControl
         try
         {
             Clipboard.SetText(path);
-            MessageBox.Show("Chemin copié dans le presse-papiers.",
-                "Lumiz File Manager", MessageBoxButton.OK, MessageBoxImage.Information);
+            AppDialog.ShowInformation(Window.GetWindow(this),
+                AppIdentity.ModuleTitle("File Manager"),
+                "Chemin copié dans le presse-papiers.");
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Lumiz File Manager",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            AppDialog.ShowError(Window.GetWindow(this),
+                AppIdentity.ModuleTitle("File Manager"), ex.Message);
         }
     }
 }

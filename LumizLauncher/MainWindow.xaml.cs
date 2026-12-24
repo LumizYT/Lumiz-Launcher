@@ -1,6 +1,7 @@
 ﻿
 using System.ComponentModel;
 using System.Windows;
+using LumizLauncher.Core.Services;
 
 namespace LumizLauncher;
 
@@ -9,6 +10,10 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        // Titre selon la saveur et, en public, le nom personnalisé
+        // (--set-display-name). Liam : Lumiz Launcher, inchangé.
+        Title = DisplayNameService.Load(
+            AppIdentity.DefaultDataDirectory);
         Closing += MainWindow_Closing;
     }
 

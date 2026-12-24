@@ -56,16 +56,21 @@ public enum ExistingWindowAction
 public static class SingleInstancePolicy
 {
     /// <summary>Mutex nommé tenu par l'instance principale (session utilisateur courante).</summary>
-    public const string MutexName = @"Local\LaboratoireLumiz.LumizLauncher.SingleInstance";
+    public const string MutexName =
+#if PUBLIC_LAUNCHER
+        @"Local\Launcher.SingleInstance";
+#else
+        @"Local\LaboratoireLumiz.LumizLauncher.SingleInstance";
+#endif
 
     /// <summary>Événement nommé : « ramène ta fenêtre au premier plan ».</summary>
-    public const string ShowWindowEventName = @"Local\LaboratoireLumiz.LumizLauncher.ShowWindow";
+    public const string ShowWindowEventName = MutexName + ".ShowWindow";
 
     /// <summary>
     /// Événement nommé : « quitte proprement » (utilisé par le
     /// désinstallateur autonome avant de supprimer les fichiers).
     /// </summary>
-    public const string QuitEventName = @"Local\LaboratoireLumiz.LumizLauncher.Quit";
+    public const string QuitEventName = MutexName + ".Quit";
 
     /// <summary>
     /// Argument interne de la relance après réinitialisation : attendre

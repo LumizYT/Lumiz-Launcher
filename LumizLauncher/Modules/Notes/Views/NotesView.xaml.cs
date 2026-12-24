@@ -3,6 +3,8 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using LumizLauncher.Modules.Notes.Models;
 using LumizLauncher.Modules.Notes.Services;
+using LumizLauncher.Core.Services;
+using LumizLauncher.UI.Dialogs;
 
 namespace LumizLauncher.Modules.Notes.Views;
 
@@ -94,10 +96,11 @@ public partial class NotesView : UserControl
     private void DeleteNote_Click(object sender, RoutedEventArgs e)
     {
         if (_selected is null) return;
-        var result = MessageBox.Show(
-            $"Supprimer la note « {_selected.Title} » ?",
-            "Lumiz Notes", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-        if (result != MessageBoxResult.Yes) return;
+        if (!AppDialog.Confirm(Window.GetWindow(this),
+                AppIdentity.ModuleTitle("Notes"),
+                $"Supprimer la note « {_selected.Title} » ?",
+                confirmLabel: "Supprimer", cancelLabel: "Annuler",
+                danger: true)) return;
 
         _saveTimer.Stop();
         _store.Notes.Remove(_selected);

@@ -90,10 +90,20 @@ public static class UninstallPlan
     public const string UninstallArgument = "--uninstall";
 
     /// <summary>Nom de l'exécutable désinstallateur autonome livré dans le zip.</summary>
-    public const string UninstallerFileName = "LumizLauncher.Uninstall.exe";
+    public const string UninstallerFileName =
+#if PUBLIC_LAUNCHER
+        "Launcher.Uninstall.exe";
+#else
+        "LumizLauncher.Uninstall.exe";
+#endif
 
     /// <summary>Nom de l'exécutable principal.</summary>
-    public const string MainExecutableFileName = "LumizLauncher.exe";
+    public const string MainExecutableFileName =
+#if PUBLIC_LAUNCHER
+        "Launcher.exe";
+#else
+        "LumizLauncher.exe";
+#endif
 
     /// <summary>Argument interne : cette copie tourne depuis le dossier temporaire.</summary>
     public const string StagedArgument = "--desinstallation-confirmee";
@@ -113,7 +123,28 @@ public static class UninstallPlan
     /// vérifie). Le désinstallateur léger ne référence ni WPF ni la
     /// base SQLite : il reconstruit les chemins depuis ces constantes.
     /// </summary>
-    public const string UserSecretsId = "971992a4-7e6a-44c4-b568-7336591d5983";
+    public const string UserSecretsId =
+#if PUBLIC_LAUNCHER
+        "29da673b-0b05-46ca-896d-05aa1aa58d1a";
+#else
+        "971992a4-7e6a-44c4-b568-7336591d5983";
+#endif
+
+    // Nom affiché de la saveur (autonome : fichier lié par le
+    // désinstallateur léger, sans dépendance AppIdentity).
+    private const string DisplayName =
+#if PUBLIC_LAUNCHER
+        "Launcher";
+#else
+        "Lumiz Launcher";
+#endif
+
+    private const string AssemblyBaseName =
+#if PUBLIC_LAUNCHER
+        "Launcher";
+#else
+        "LumizLauncher";
+#endif
 
     /// <summary>
     /// Dossier de données par défaut, à partir de %LocalAppData% :
@@ -121,7 +152,11 @@ public static class UninstallPlan
     /// LumizDatabase.DefaultRootDirectory, sans dépendance SQLite).
     /// </summary>
     public static string DefaultDataDirectory(string localApplicationData) =>
+#if PUBLIC_LAUNCHER
+        Path.Combine(localApplicationData, "Launcher");
+#else
         Path.Combine(localApplicationData, "Laboratoire Lumiz", "Lumiz Launcher");
+#endif
 
     /// <summary>Dossier des clés API user secrets, à partir de %AppData%.</summary>
     public static string DefaultUserSecretsDirectory(string applicationData) =>
@@ -129,7 +164,11 @@ public static class UninstallPlan
 
     /// <summary>Noms de raccourcis reconnus comme les nôtres (Bureau et menu Démarrer).</summary>
     public static readonly string[] ShortcutFileNames =
+#if PUBLIC_LAUNCHER
+        ["Launcher.lnk"];
+#else
         ["Lumiz Launcher.lnk", "LumizLauncher.lnk"];
+#endif
 
     /// <summary>
     /// Fichiers de l'app livrés dans le zip (exécutable autonome +
@@ -143,11 +182,13 @@ public static class UninstallPlan
     [
         MainExecutableFileName,
         UninstallerFileName,
-        "LumizLauncher.dll",
-        "LumizLauncher.deps.json",
-        "LumizLauncher.runtimeconfig.json",
-        "LumizLauncher.pdb",
+        AssemblyBaseName + ".dll",
+        AssemblyBaseName + ".deps.json",
+        AssemblyBaseName + ".runtimeconfig.json",
+        AssemblyBaseName + ".pdb",
+#if !PUBLIC_LAUNCHER
         "Lumiz.cer",
+#endif
         "D3DCompiler_47_cor3.dll",
         "PenImc_cor3.dll",
         "PresentationNative_cor3.dll",
@@ -308,7 +349,7 @@ public static class UninstallPlan
         var steps = new List<UninstallStep>
         {
             new(UninstallStepKind.StopRunningApp, string.Empty,
-                "Fermer Lumiz Launcher proprement (fenêtre et icône tray)"),
+                $"Fermer {DisplayName} proprement (fenêtre et icône tray)"),
             new(UninstallStepKind.RemoveAutostart, AutostartCommand.RunKeyPath,
                 "Retirer le démarrage automatique avec Windows")
         };
@@ -326,7 +367,7 @@ public static class UninstallPlan
         if (deleteData)
         {
             steps.Add(new UninstallStep(UninstallStepKind.RemoveDataDirectory, data,
-                "Supprimer tes données Lumiz Launcher (jeux enregistrés, " +
+                $"Supprimer tes données {DisplayName} (jeux enregistrés, " +
                 "projets, notes, réglages)"));
             foreach (string backup in existingDataBackupDirectories)
             {
@@ -361,7 +402,7 @@ public static class UninstallPlan
         string install = Normalize(paths.InstallDirectory);
         string data = Normalize(paths.DataDirectory);
         var text = new StringBuilder();
-        text.AppendLine("Désinstaller Lumiz Launcher ?");
+        text.AppendLine($"Désinstaller {DisplayName} ?");
         text.AppendLine();
         text.AppendLine("Seront supprimés :");
         text.AppendLine($"• L'application : {install}");
@@ -372,7 +413,7 @@ public static class UninstallPlan
         text.AppendLine("Ne seront JAMAIS touchés : tes jeux et tes projets, " +
                         "où qu'ils soient sur ton PC.");
         text.AppendLine();
-        text.AppendLine($"Tes données Lumiz Launcher (jeux enregistrés, projets, " +
+        text.AppendLine($"Tes données {DisplayName} (jeux enregistrés, projets, " +
                         $"notes, réglages) vivent dans :\n{data}");
         if (dataBackupCount > 0)
             text.AppendLine($"ainsi que {dataBackupCount} sauvegarde(s) de réinitialisation à côté.");

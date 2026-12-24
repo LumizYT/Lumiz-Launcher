@@ -12,6 +12,7 @@ using LumizLauncher.Infrastructure.Windows;
 using LumizLauncher.Modules.GamingHub.Models;
 using LumizLauncher.Modules.GamingHub.Services;
 using LumizLauncher.Modules.GamingHub.Services.Metadata;
+using LumizLauncher.UI.Dialogs;
 
 namespace LumizLauncher.UI.Settings;
 
@@ -162,7 +163,7 @@ public partial class SettingsView : UserControl
         panel.Children.Add(CreateBackgroundToggle(
             "Démarrer avec Windows",
             firstScanDone
-                ? "Lumiz Launcher démarre réduit dans la zone de notification, " +
+                ? $"{AppIdentity.DefaultDisplayName} démarre réduit dans la zone de notification, " +
                   "prêt à surveiller les nouveaux jeux."
                 : "S'activera après le premier enregistrement des jeux dans le Gaming Hub.",
             BackgroundPreferences.IsAutostartEnabled(database),
@@ -323,7 +324,7 @@ public partial class SettingsView : UserControl
                 AddBackgroundSettings(panel);
                 AddLibrarySection(panel);
                 AddSection(panel, "Version de l'application",
-                    $"Lumiz Launcher · {Assembly.GetExecutingAssembly().GetName().Version}");
+                    $"{DisplayNameService.Load(DataDirectory)} · {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}");
                 AddSection(panel, "Données locales", DataDirectory);
                 var openFolder = new Button
                 {
@@ -341,6 +342,9 @@ public partial class SettingsView : UserControl
                     });
                 };
                 panel.Children.Add(openFolder);
+#if PUBLIC_LAUNCHER
+                AddBugReportSection(panel);
+#endif
                 AddResetSection(panel);
                 AddUninstallSection(panel);
                 break;
@@ -433,11 +437,10 @@ public partial class SettingsView : UserControl
             resolveShortcut: ResolveManualShortcut);
         if (candidate is null)
         {
-            MessageBox.Show(
-                Window.GetWindow(this),
+            AppDialog.ShowWarning(Window.GetWindow(this),
+                "Ajouter un jeu",
                 "Aucun exécutable de jeu réel trouvé à cet endroit.\n\n" +
-                chosenPath,
-                "Ajouter un jeu", MessageBoxButton.OK, MessageBoxImage.Warning);
+                chosenPath);
             return;
         }
 
@@ -458,14 +461,13 @@ public partial class SettingsView : UserControl
         string coverLine = enriched.HasCover
             ? "Jaquette IGDB trouvée."
             : "Aucune jaquette IGDB : placeholder propre dans le Gaming Hub.";
-        var answer = MessageBox.Show(
-            Window.GetWindow(this),
-            $"Ajouter « {enriched.Name} » à ta bibliothèque ?\n\n" +
-            $"Lancement : {enriched.ExecutablePath}\n{coverLine}\n\n" +
-            "Il ne sera jamais retiré par un scan automatique.",
-            "Ajouter un jeu", MessageBoxButton.YesNo, MessageBoxImage.Question,
-            MessageBoxResult.Yes);
-        if (answer != MessageBoxResult.Yes)
+        if (!AppDialog.Confirm(Window.GetWindow(this),
+                "Ajouter un jeu",
+                $"Ajouter « {enriched.Name} » à ta bibliothèque ?\n\n" +
+                $"Lancement : {enriched.ExecutablePath}\n{coverLine}\n\n" +
+                "Il ne sera jamais retiré par un scan automatique.",
+                confirmLabel: "Ajouter", cancelLabel: "Annuler",
+                defaultConfirm: true))
         {
             status.Text = "Ajout annulé.";
             return;
@@ -485,61 +487,10 @@ public partial class SettingsView : UserControl
         };
     }
 
-    /// <summary>Nom prérempli, modifiable, avant confirmation.</summary>
-    private string? PromptGameName(string suggested, string chosenPath)
-    {
-        var box = new TextBox
-        {
-            Text = suggested,
-            Margin = new Thickness(0, 8, 0, 12),
-            FontSize = 13
-        };
-        var stack = new StackPanel { Margin = new Thickness(18) };
-        stack.Children.Add(CreateText(
-            "Nom du jeu", 13, (Brush)FindResource("LumizText"),
-            FontWeights.SemiBold));
-        stack.Children.Add(CreateText(
-            chosenPath, 10, (Brush)FindResource("LumizSecondaryText"),
-            FontWeights.Normal));
-        stack.Children.Add(box);
-        var buttons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right
-        };
-        var window = new Window
-        {
-            Title = "Ajouter un jeu",
-            Owner = Window.GetWindow(this),
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            SizeToContent = SizeToContent.WidthAndHeight,
-            ResizeMode = ResizeMode.NoResize,
-            Background = (Brush)FindResource("LumizCard"),
-            Content = stack
-        };
-        var ok = new Button
-        {
-            Content = "Continuer",
-            Style = (Style)FindResource("LumizPrimaryButtonStyle"),
-            Margin = new Thickness(0, 0, 8, 0),
-            IsDefault = true
-        };
-        ok.Click += (_, _) => { window.DialogResult = true; window.Close(); };
-        var cancel = new Button
-        {
-            Content = "Annuler",
-            Style = (Style)FindResource("LumizButtonStyle"),
-            IsCancel = true
-        };
-        buttons.Children.Add(ok);
-        buttons.Children.Add(cancel);
-        stack.Children.Add(buttons);
-        box.SelectAll();
-        box.Focus();
-        return window.ShowDialog() == true && !string.IsNullOrWhiteSpace(box.Text)
-            ? box.Text.Trim()
-            : null;
-    }
+    /// <summary>Nom prérempli, modifiable, avant confirmation (dialogue propre v0.9.0).</summary>
+    private string? PromptGameName(string suggested, string chosenPath) =>
+        AppDialog.Prompt(Window.GetWindow(this), "Ajouter un jeu",
+            "Nom du jeu\n" + chosenPath, suggested);
 
     /// <summary>Cible d'un raccourci .lnk (COM) ou .url choisi à la main.</summary>
     private static string? ResolveManualShortcut(string shortcutPath)
@@ -571,6 +522,42 @@ public partial class SettingsView : UserControl
             return null;
         }
     }
+
+
+#if PUBLIC_LAUNCHER
+    /// <summary>
+    /// Bouton « Signalez un bug » (saveur publique uniquement,
+    /// v0.9.0) : absent du binaire Liam, code exclu à la
+    /// compilation. Formulaire propre, texte utilisateur seulement
+    /// (+ version), file locale hors ligne. Voir
+    /// docs/bug-report-contract.md.
+    /// </summary>
+    private void AddBugReportSection(StackPanel panel)
+    {
+        var stack = new StackPanel();
+        stack.Children.Add(CreateText(
+            "Signalez un bug", 12,
+            (Brush)FindResource("LumizText"), FontWeights.SemiBold));
+        var description = CreateText(
+            "Un problème ? Décris-le en quelques mots. Seuls ton texte " +
+            "et la version de l'app sont envoyés, aucune information " +
+            "personnelle, aucun journal.",
+            10, (Brush)FindResource("LumizSecondaryText"),
+            FontWeights.Normal);
+        description.Margin = new Thickness(0, 6, 0, 12);
+        stack.Children.Add(description);
+        var button = new Button
+        {
+            Content = "Signalez un bug",
+            Style = (Style)FindResource("LumizButtonStyle"),
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        button.Click += async (_, _) =>
+            await BugReportWindow.ShowAsync(Window.GetWindow(this));
+        stack.Children.Add(button);
+        panel.Children.Add(CreateCard(stack));
+    }
+#endif
 
     /// <summary>
     /// Bouton « Réinitialiser l'app » (v0.7.2, demande de Liam) :
@@ -604,15 +591,12 @@ public partial class SettingsView : UserControl
         };
         reset.Click += (_, _) =>
         {
-            var answer = MessageBox.Show(
-                Window.GetWindow(this),
-                AppResetService.BuildConfirmationMessage(
-                    DataDirectory, DateTime.Now),
-                AppResetService.ConfirmationTitle,
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning,
-                MessageBoxResult.No);
-            if (answer != MessageBoxResult.Yes) return;
+            if (!AppDialog.Confirm(Window.GetWindow(this),
+                    AppResetService.ConfirmationTitle,
+                    AppResetService.BuildConfirmationMessage(
+                        DataDirectory, DateTime.Now),
+                    confirmLabel: "Réinitialiser",
+                    cancelLabel: "Annuler", danger: true)) return;
 
             reset.IsEnabled = false;
             try
@@ -622,13 +606,10 @@ public partial class SettingsView : UserControl
             catch (Exception ex)
             {
                 reset.IsEnabled = true;
-                MessageBox.Show(
-                    Window.GetWindow(this),
-                    "La réinitialisation n'a pas pu se faire, tes données " +
-                    "actuelles sont intactes.\n\n" + ex.Message,
+                AppDialog.ShowError(Window.GetWindow(this),
                     AppResetService.ConfirmationTitle,
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
+                    "La réinitialisation n'a pas pu se faire, tes données " +
+                    "actuelles sont intactes.\n\n" + ex.Message);
             }
         };
         stack.Children.Add(reset);
@@ -649,7 +630,7 @@ public partial class SettingsView : UserControl
     {
         var stack = new StackPanel();
         stack.Children.Add(CreateText(
-            "Désinstaller Lumiz Launcher", 12,
+            $"Désinstaller {AppIdentity.DefaultDisplayName}", 12,
             (Brush)FindResource("LumizText"), FontWeights.SemiBold));
         var description = CreateText(
             "Ouvre le désinstallateur autonome : confirmation d'abord, " +
@@ -663,7 +644,7 @@ public partial class SettingsView : UserControl
 
         var uninstall = new Button
         {
-            Content = "Désinstaller Lumiz Launcher",
+            Content = $"Désinstaller {AppIdentity.DefaultDisplayName}",
             Style = (Style)FindResource("LumizDangerButtonStyle"),
             HorizontalAlignment = HorizontalAlignment.Left
         };
@@ -698,12 +679,9 @@ public partial class SettingsView : UserControl
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
-                    Window.GetWindow(this),
-                    "Le désinstallateur n'a pas pu démarrer.\n\n" + ex.Message,
-                    "Désinstaller Lumiz Launcher",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
+                AppDialog.ShowError(Window.GetWindow(this),
+                    $"Désinstaller {AppIdentity.DefaultDisplayName}",
+                    "Le désinstallateur n'a pas pu démarrer.\n\n" + ex.Message);
             }
         };
         stack.Children.Add(uninstall);

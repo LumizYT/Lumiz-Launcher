@@ -95,7 +95,7 @@ public sealed class SingleInstanceGuard : IDisposable
         })
         {
             IsBackground = true,
-            Name = "LumizLauncher-SingleInstance"
+            Name = AppIdentity.AssemblyBaseName + "-SingleInstance"
         };
         _listenerThread.Start();
     }

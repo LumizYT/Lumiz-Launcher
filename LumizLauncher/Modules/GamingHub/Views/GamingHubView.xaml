@@ -1,6 +1,7 @@
 <UserControl x:Class="LumizLauncher.Modules.GamingHub.Views.GamingHubView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:core="clr-namespace:LumizLauncher.Core.Services">
 
     <ScrollViewer Style="{StaticResource LumizScrollViewerStyle}"
                   VerticalScrollBarVisibility="Auto"
@@ -21,7 +22,7 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="LUMIZ / GAMING" Style="{StaticResource LumizEyebrowStyle}"/>
+                    <TextBlock Text="{x:Static core:AppIdentity.EyebrowGaming}" Style="{StaticResource LumizEyebrowStyle}"/>
                     <TextBlock Text="Gaming Hub" Style="{StaticResource LumizTitleStyle}"
                                FontSize="32" Margin="0,8,0,0"/>
                     <TextBlock Text="Tout ton univers gaming, réuni au même endroit."

@@ -30,10 +30,13 @@ public sealed class LumizDatabase
 
     public string DatabasePath { get; }
 
-    /// <summary>Dossier racine des données (%LocalAppData%\Laboratoire Lumiz\Lumiz Launcher).</summary>
-    public static string DefaultRootDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Laboratoire Lumiz", "Lumiz Launcher");
+    /// <summary>
+    /// Dossier racine des données de la saveur compilée (v0.9.0) :
+    /// Liam = %LocalAppData%\Laboratoire Lumiz\Lumiz Launcher,
+    /// public = %LocalAppData%\Launcher. Voir AppIdentity.
+    /// </summary>
+    public static string DefaultRootDirectory =>
+        LumizLauncher.Core.Services.AppIdentity.DefaultDataDirectory;
 
     private static readonly Lazy<LumizDatabase> SharedInstance = new(() =>
     {
@@ -49,7 +52,8 @@ public sealed class LumizDatabase
     public LumizDatabase(string rootDirectory)
     {
         _rootDirectory = rootDirectory;
-        DatabasePath = Path.Combine(rootDirectory, "lumiz.db");
+        DatabasePath = Path.Combine(rootDirectory,
+            LumizLauncher.Core.Services.AppIdentity.DatabaseFileName);
     }
 
     private SqliteConnection Open()

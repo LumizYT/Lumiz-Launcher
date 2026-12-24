@@ -1,12 +1,14 @@
 using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows;
-using Microsoft.Data.Sqlite;
 using LumizLauncher.Core.Data;
 using LumizLauncher.Core.Services;
 using LumizLauncher.Infrastructure.Windows;
 using LumizLauncher.Modules.GamingHub;
 using LumizLauncher.Modules.GamingHub.Services;
 using LumizLauncher.Modules.GamingHub.Services.Metadata;
+using LumizLauncher.UI.Dialogs;
 
 namespace LumizLauncher;
 
@@ -19,6 +21,7 @@ public partial class App : Application
     /// <summary>Surveillance des nouveaux jeux (null si le démarrage d'arrière-plan a échoué).</summary>
     public BackgroundGameWatchService? BackgroundWatch => _backgroundWatch;
 
+    private string? _startupResetError;
     private SystemTrayService? _systemTray;
     private BackgroundGameWatchService? _backgroundWatch;
     private SingleInstanceGuard? _singleInstance;
@@ -32,6 +35,21 @@ public partial class App : Application
         // L'app vit dans le tray : fermer la fenêtre la masque (MainWindow),
         // seul "Quitter" du tray arrête le processus.
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+        // Nom d'affichage personnalisable (v0.9.0, saveur publique) :
+        //   Launcher.exe --set-display-name "Mon Nom"
+        //   Launcher.exe --reset-display-name
+        //   Launcher.exe --get-display-name
+        // Traité avant l'instance unique : la commande écrit le nom
+        // puis quitte, même si l'app tourne déjà (effet au prochain
+        // démarrage). Saveur Liam : identité inchangée, commande
+        // refusée explicitement, rien n'est écrit.
+        var displayNameCommand = DisplayNameService.Parse(e.Args);
+        if (displayNameCommand.Action != DisplayNameService.CliAction.None)
+        {
+            Shutdown(HandleDisplayNameCommand(displayNameCommand));
+            return;
+        }
 
         // Désinstallateur autonome (v0.8.0) : double-clic sur
         // LumizLauncher.Uninstall.exe ou LumizLauncher.exe --uninstall.
@@ -73,6 +91,25 @@ public partial class App : Application
             onShowWindowRequested: SingleInstanceGuard.BringMainWindowToFront,
             onQuitRequested: ExitApplication);
 
+        // Réinitialisation en attente (v0.9.0) : appliquée ICI, avant
+        // la fenêtre, le tray, la base et tout scan. L'ancien
+        // processus a quitté, plus aucun verrou de l'app (jaquettes
+        // WPF, pools SQLite, tâches de fond) ne bloque le renommage
+        // du dossier de données en sauvegarde datée. Cause racine de
+        // l'erreur de l'ancien bouton : voir AppResetService.
+        try
+        {
+            AppResetService.ApplyPendingReset(
+                LumizDatabase.DefaultRootDirectory);
+        }
+        catch (Exception ex)
+        {
+            _startupResetError =
+                "La réinitialisation n'a pas pu se faire, tes données " +
+                "actuelles sont intactes. Tu peux réessayer depuis " +
+                "Paramètres > Réinitialiser l'app.\n\n" + ex.Message;
+        }
+
         ModuleManager.RegisterModule(new GamingHubModule());
 
         MainWindow = new MainWindow();
@@ -84,6 +121,108 @@ public partial class App : Application
             MainWindow.Hide();
         else
             MainWindow.Show();
+
+        if (_startupResetError is not null)
+        {
+            AppDialog.ShowError(
+                backgroundLaunch ? null : MainWindow,
+                AppResetService.ConfirmationTitle, _startupResetError);
+            _startupResetError = null;
+        }
+
+#if PUBLIC_LAUNCHER
+        // File locale des rapports de bug (saveur publique) : envoi
+        // différé en arrière-plan, jamais bloquant pour le démarrage.
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                string version = Assembly.GetExecutingAssembly()
+                    .GetName().Version?.ToString(3) ?? "0.9.0";
+                string? endpoint = Assembly.GetExecutingAssembly()
+                    .GetCustomAttributes<AssemblyMetadataAttribute>()
+                    .FirstOrDefault(a => a.Key == "BugReportEndpoint")?.Value;
+                await new BugReportService(
+                        LumizDatabase.DefaultRootDirectory, version)
+                    .FlushQueueAsync(endpoint);
+            }
+            catch (Exception)
+            {
+                // Hors ligne / endpoint absent : la file reste locale.
+            }
+        });
+#endif
+    }
+
+    /// <summary>
+    /// Commande terminal du nom d'affichage. Retourne le code de
+    /// sortie du processus (0 = ok, 2 = usage/nom invalide,
+    /// 3 = saveur Liam, identité non personnalisable).
+    /// </summary>
+    private static int HandleDisplayNameCommand(
+        DisplayNameService.CliCommand command)
+    {
+#if PUBLIC_LAUNCHER
+        string dataDirectory = LumizDatabase.DefaultRootDirectory;
+        try
+        {
+            switch (command.Action)
+            {
+                case DisplayNameService.CliAction.Set:
+                    string saved = DisplayNameService.Save(
+                        dataDirectory, command.Name!);
+                    WriteToTerminal(
+                        $"Nom d'affichage enregistré : {saved} " +
+                        "(visible au prochain démarrage).");
+                    return 0;
+                case DisplayNameService.CliAction.Reset:
+                    DisplayNameService.Reset(dataDirectory);
+                    WriteToTerminal(
+                        "Nom d'affichage réinitialisé : " +
+                        AppIdentity.DefaultDisplayName + ".");
+                    return 0;
+                case DisplayNameService.CliAction.Get:
+                    WriteToTerminal(DisplayNameService.Load(dataDirectory));
+                    return 0;
+                default:
+                    WriteToTerminal(command.Error ??
+                        "Usage : Launcher.exe --set-display-name \"Mon Nom\"");
+                    return 2;
+            }
+        }
+        catch (Exception ex)
+        {
+            WriteToTerminal("Erreur : " + ex.Message);
+            return 2;
+        }
+#else
+        WriteToTerminal(
+            "Le nom d'affichage n'est pas personnalisable dans cette " +
+            "version : identité Laboratoire Lumiz / Lumiz Launcher " +
+            "inchangée.");
+        return 3;
+#endif
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool AttachConsole(int processId);
+
+    /// <summary>
+    /// Écrit dans le terminal parent quand l'exe (WinExe) est lancé
+    /// depuis une console ; sans console, ne fait rien (le code de
+    /// sortie reste le signal).
+    /// </summary>
+    private static void WriteToTerminal(string message)
+    {
+        try
+        {
+            if (AttachConsole(-1))
+                Console.WriteLine(message);
+        }
+        catch (Exception)
+        {
+            // Pas de terminal parent : rien à afficher.
+        }
     }
 
     /// <summary>
@@ -149,14 +288,17 @@ public partial class App : Application
     /// Les clés IGDB/SteamGridDB en user secrets, hors du dossier,
     /// restent intactes.
     ///
-    /// Ordre des verrous, important : surveillance arrêtée et attendue
-    /// (plus aucune écriture en base), pools SQLite vidés à chaque
-    /// tentative de renommage (lumiz.db/-wal/-shm fermés), tray fermé
-    /// avant la relance (pas d'icône fantôme ni de double instance).
+    /// v0.9.0 : le renommage n'a plus lieu ici. Ce processus tient des
+    /// verrous que rien ne libérait complètement (jaquettes WPF sur
+    /// fichiers Covers, tâches de scan/réparation écrivant base et
+    /// couvertures, pools SQLite rouverts entre les retries) :
+    /// Directory.Move échouait, c'était l'erreur du bouton. On pose
+    /// un marqueur et on relance ; la nouvelle instance renomme
+    /// avant d'ouvrir quoi que ce soit, ancien processus quitté.
     /// Les sauvegardes différées de l'interface (notes/projets,
     /// minuteurs du thread UI) ne peuvent pas se déclencher pendant
     /// l'opération, qui bloque ce même thread jusqu'à l'arrêt.
-    /// En cas d'échec du renommage, l'ancien dossier est intact,
+    /// En cas d'échec de pose du marqueur, rien n'a bougé,
     /// l'arrière-plan est relancé et l'exception remonte à l'appelant.
     /// </summary>
     public void ResetApplicationAndRestart()
@@ -171,31 +313,27 @@ public partial class App : Application
 
         try
         {
-            AppResetService.TryReset(
-                userConfirmed: true,
-                dataDirectory,
-                releaseLocks: SqliteConnection.ClearAllPools);
+            // v0.9.0 : plus aucun renommage depuis ce processus (il
+            // tient les verrous jaquettes/base/tâches de fond, cause
+            // de l'erreur). Marqueur posé à côté des données, puis
+            // relance : la nouvelle instance renommera l'ancien
+            // dossier en sauvegarde datée avant tout démarrage.
+            // Les clés user secrets, hors du dossier, sont intactes.
+            AppResetService.RequestResetOnRestart(dataDirectory);
         }
         catch
         {
-            // Renommage impossible : rien n'a été perdu, on relance
-            // l'arrière-plan sur les données actuelles et on signale.
             IsExiting = false;
             StartBackgroundServices();
             throw;
         }
 
-        // Tray fermé avant de relancer : la nouvelle instance créera le
-        // sien, pas d'icône fantôme ni de double tray.
+        // Tray fermé avant de relancer : pas d'icône fantôme.
         _systemTray?.Dispose();
         _systemTray = null;
 
-        // Verrou d'instance unique libéré avant la relance (v0.8.0) :
-        // sinon la nouvelle instance croirait qu'une instance tourne
-        // déjà, lui signalerait de s'afficher et quitterait — et
-        // l'ancienne quitterait aussi, plus aucune fenêtre. La relance
-        // porte en plus l'argument de passage de relais, qui lui fait
-        // attendre la libération du verrou en cas de course.
+        // Verrou d'instance unique libéré avant la relance, argument
+        // de passage de relais en plus (v0.8.0).
         _singleInstance?.Dispose();
         _singleInstance = null;
 

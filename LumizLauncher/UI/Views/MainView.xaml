@@ -42,10 +42,10 @@
                            RenderOptions.BitmapScalingMode="HighQuality"
                            Effect="{StaticResource LumizGlow}"/>
                     <StackPanel VerticalAlignment="Center" Margin="13,0,0,0">
-                        <TextBlock Text="LUMIZ" FontSize="19" FontWeight="Bold"
+                        <TextBlock x:Name="BrandLine1Text" Text="LAUNCHER" FontSize="19" FontWeight="Bold"
                                    FontFamily="{StaticResource LumizDisplayFontFamily}"
                                    Foreground="{StaticResource LumizText}"/>
-                        <TextBlock Text="LABORATOIRE" FontSize="9" FontWeight="Bold"
+                        <TextBlock x:Name="BrandLine2Text" Text="ESPACE PERSONNEL" FontSize="9" FontWeight="Bold"
                                    Foreground="{StaticResource LumizAccentAlt}"
                                    Margin="1,2,0,0"/>
                     </StackPanel>
@@ -101,7 +101,7 @@
                                      Fill="{StaticResource LumizAccent}"
                                      VerticalAlignment="Center" Margin="0,0,8,0"
                                      Effect="{StaticResource LumizGlow}"/>
-                            <TextBlock Text="LABORATOIRE LUMIZ"
+                            <TextBlock x:Name="SignatureText" Text="LAUNCHER"
                                        Style="{StaticResource LumizEyebrowStyle}"
                                        FontSize="9" VerticalAlignment="Center"/>
                         </StackPanel>
@@ -158,7 +158,7 @@
                                          FontSize="13" VerticalContentAlignment="Center"
                                          TextChanged="GlobalSearchBox_TextChanged"/>
                                 <TextBlock x:Name="SearchPlaceholder"
-                                           Text="Explorer le Laboratoire..."
+                                           Text="Rechercher..."
                                            Foreground="{StaticResource LumizMutedText}"
                                            FontSize="12" VerticalAlignment="Center"
                                            IsHitTestVisible="False"/>
@@ -251,7 +251,7 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Text="LUMIZ / CENTRE"
+                                <TextBlock x:Name="CentreEyebrowText" Text="LAUNCHER / CENTRE"
                                            Style="{StaticResource LumizEyebrowStyle}"
                                            FontSize="9" Margin="0,0,0,6"/>
                                 <TextBlock x:Name="ContextPanelTitle" Text="Panneau"

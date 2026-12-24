@@ -1,0 +1,69 @@
+# Service système de rapports de bug isolé — PRÉPARÉ, NON INSTALLÉ.
+# Utilisateur et dossier d'écriture séparés du service de
+# téléchargement lecture seule. Voir docs/SERVEUR-DISTRIBUTION-ISOLE.md.
+#
+# Écriture limitée au seul dossier d'état des rapports : aucun
+# fichier statique servi, aucun dossier personnel accessible.
+[Unit]
+Description=Launcher bug reports (write-only drop, isolated)
+After=network.target
+
+[Service]
+Type=simple
+User=lumiz-bugreport
+Group=lumiz-bugreport
+WorkingDirectory=/var/lib/lumiz-bugreport
+Environment=LAUNCHER_MODE=bugreport
+Environment=LAUNCHER_BIND=127.0.0.1
+Environment=LAUNCHER_PORT=8766
+Environment=LAUNCHER_PAYLOAD_DIR=/var/lib/lumiz-bugreport/no-payload
+Environment=LAUNCHER_DATA_DIR=/var/lib/lumiz-bugreport/data
+ExecStart=/usr/bin/python3 /srv/lumiz-download/launcher_server.py
+Restart=on-failure
+RestartSec=5
+
+StateDirectory=lumiz-bugreport
+StateDirectoryMode=0700
+
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadOnlyPaths=/srv/lumiz-download
+ReadWritePaths=/var/lib/lumiz-bugreport
+InaccessiblePaths=/home /root /etc/ssh
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectHostname=true
+ProtectClock=true
+RemoveIPC=true
+
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+# Réseau : boucle locale uniquement, port séparé du téléchargement.
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SocketBindAllow=tcp:8766
+SocketBindDeny=any
+
+# Limites anti-abus (le rate-limit applicatif s'ajoute : par source
+# et global, corps 16 Kio, schéma strict, déduplication).
+MemoryMax=256M
+CPUQuota=25%
+TasksMax=64
+LimitNOFILE=1024
+
+[Install]
+WantedBy=multi-user.target

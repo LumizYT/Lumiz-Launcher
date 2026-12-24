@@ -28,11 +28,15 @@ public sealed record AppResetResult(string DataDirectory, string? BackupDirector
 ///
 /// Ce service est volontairement sans dépendance WPF : la confirmation
 /// et le redémarrage du processus sont gérés par l'app, la logique de
-/// renommage est testable isolément.
+/// renommage est testable isolément. Depuis la v0.9.0, le renommage
+/// n'a plus lieu dans le processus en cours (verrous jaquettes/base/
+/// tâches de fond : cause de l'erreur du bouton) mais au démarrage
+/// suivant, avant toute ouverture — voir RequestResetOnRestart.
 /// </summary>
 public static class AppResetService
 {
-    public const string ConfirmationTitle = "Réinitialiser Lumiz Launcher ?";
+    public static string ConfirmationTitle =>
+        $"Réinitialiser {AppIdentity.DefaultDisplayName} ?";
 
     /// <summary>
     /// Texte de confirmation affiché avant toute action : ce qui repart
@@ -44,7 +48,7 @@ public static class AppResetService
         string backupName = Path.GetFileName(
             BuildBackupDirectoryPath(dataDirectory, now));
         return
-            "Lumiz Launcher va repartir comme s'il venait d'être installé :\n\n" +
+            $"{AppIdentity.DefaultDisplayName} va repartir comme s'il venait d'être installé :\n\n" +
             "• Jeux, projets, notes et réglages repartent à zéro.\n" +
             "• Le premier enregistrement des jeux sera à refaire.\n" +
             "• L'app redémarrera automatiquement.\n\n" +
@@ -126,6 +130,108 @@ public static class AppResetService
         // aucun premier scan marqué, comme à l'installation.
         Directory.CreateDirectory(full);
         return new AppResetResult(full, backupDirectory);
+    }
+
+
+    /// <summary>
+    /// Nom du marqueur de réinitialisation en attente, posé À CÔTÉ du
+    /// dossier de données (jamais dedans : il doit survivre au
+    /// renommage et ne pas partir dans la sauvegarde).
+    /// </summary>
+    public static string PendingMarkerFileName =>
+        "." + AppIdentity.AssemblyBaseName.ToLowerInvariant() +
+        "-reset-pending";
+
+    public static string PendingMarkerPath(string dataDirectory)
+    {
+        string full = ValidateDataDirectory(dataDirectory);
+        return Path.Combine(
+            Path.GetDirectoryName(full)!, PendingMarkerFileName);
+    }
+
+    /// <summary>
+    /// Demande une réinitialisation au prochain démarrage (v0.9.0,
+    /// correctif de la cause racine du bouton en erreur).
+    ///
+    /// Cause diagnostiquée : l'ancien code renommait le dossier de
+    /// données depuis le processus EN COURS. Or ce processus tient des
+    /// verrous que ClearAllPools ne libère pas : jaquettes WPF
+    /// affichées depuis Covers (BitmapImage sur chemin de fichier =
+    /// handle ouvert sous Windows), tâches de scan/réparation de
+    /// jaquettes en arrière-plan écrivant base et couvertures, pools
+    /// SQLite rouverts par ces tâches entre deux tentatives.
+    /// Directory.Move échouait donc (« fichier utilisé par un autre
+    /// processus ») malgré les retries.
+    ///
+    /// Correctif à la racine : on ne renomme plus rien depuis le
+    /// processus qui tient les verrous. On pose un marqueur, on
+    /// redémarre, et la NOUVELLE instance applique le renommage avant
+    /// d'ouvrir la base, la fenêtre, le tray ou le moindre scan
+    /// (voir ApplyPendingReset et App.OnStartup). L'ancien processus
+    /// a alors quitté : plus aucun handle de l'app sur les données.
+    /// Les clés user secrets, hors du dossier, restent intactes.
+    /// </summary>
+    public static string RequestResetOnRestart(
+        string dataDirectory, DateTime? now = null)
+    {
+        string full = ValidateDataDirectory(dataDirectory);
+        string parent = Path.GetDirectoryName(full)!;
+        Directory.CreateDirectory(parent);
+        string marker = PendingMarkerPath(full);
+        string temp = marker + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        // Contenu minimal, aucune donnée personnelle : l'horodatage
+        // de la demande confirmée par l'utilisateur.
+        File.WriteAllText(temp,
+            (now ?? DateTime.Now).ToString("o",
+                CultureInfo.InvariantCulture) + "\n");
+        File.Move(temp, marker, overwrite: true);
+        return marker;
+    }
+
+    public static bool HasPendingReset(string dataDirectory) =>
+        File.Exists(PendingMarkerPath(dataDirectory));
+
+    /// <summary>
+    /// Applique une réinitialisation en attente, au tout début du
+    /// démarrage, avant toute ouverture de base/fenêtre/tray/scan.
+    /// Retourne null s'il n'y a rien en attente. Le marqueur est
+    /// consommé dans tous les cas (succès ou échec) pour ne jamais
+    /// boucler à chaque lancement ; en cas d'échec, l'exception
+    /// remonte, l'ancien dossier est intact et l'utilisateur peut
+    /// réessayer depuis les Paramètres.
+    /// </summary>
+    public static AppResetResult? ApplyPendingReset(
+        string dataDirectory,
+        DateTime? now = null,
+        int maxAttempts = 10,
+        TimeSpan? retryDelay = null,
+        Action<TimeSpan>? sleep = null)
+    {
+        string marker = PendingMarkerPath(dataDirectory);
+        if (!File.Exists(marker)) return null;
+        try
+        {
+            return TryReset(
+                userConfirmed: true,
+                dataDirectory,
+                now,
+                releaseLocks: null,
+                maxAttempts,
+                retryDelay,
+                sleep);
+        }
+        finally
+        {
+            try { File.Delete(marker); }
+            catch (Exception ex) when (
+                ex is IOException or UnauthorizedAccessException)
+            {
+                // Marqueur récalcitrant : le prochain démarrage
+                // réessaiera le renommage d'un dossier déjà neuf,
+                // sans perte (sauvegarde datée de plus, jamais
+                // d'écrasement). Ne jamais bloquer le démarrage.
+            }
+        }
     }
 
     private static void MoveWithRetries(

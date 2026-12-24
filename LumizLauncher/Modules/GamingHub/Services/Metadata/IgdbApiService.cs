@@ -62,10 +62,11 @@ public sealed class IgdbApiService
 
     public bool IsConfigured => _options.IsConfigured;
 
-    public const string MissingKeysMessage =
+    public static string MissingKeysMessage =>
         "Clés IGDB absentes : crée une application sur dev.twitch.tv, puis enregistre " +
-        "Igdb:ClientId et Igdb:ClientSecret dans les user secrets de Lumiz Launcher " +
-        "(dotnet user-secrets set). Ne colle jamais ces clés dans un chat ou dans le code.";
+        $"Igdb:ClientId et Igdb:ClientSecret dans les user secrets de {LumizLauncher.Core.Services.AppIdentity.DefaultDisplayName} " +
+        $"(dotnet user-secrets set --id {LumizLauncher.Core.Services.AppIdentity.UserSecretsId}). " +
+        "Ne colle jamais ces clés dans un chat ou dans le code.";
 
     public async Task<IReadOnlyList<GameEntry>> SearchGamesAsync(
         string name, CancellationToken cancellationToken = default)

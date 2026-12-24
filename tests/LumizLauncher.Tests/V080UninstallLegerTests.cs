@@ -50,7 +50,7 @@ public sealed class V080UninstallLegerTests
         Assert.DoesNotContain("PackageReference", csproj);
         Assert.DoesNotContain("ProjectReference", csproj);
         Assert.Contains("<AssemblyName>LumizLauncher.Uninstall</AssemblyName>", csproj);
-        Assert.Contains("<Version>0.8.5</Version>", csproj);
+        Assert.Contains("<Version>0.9.0</Version>", csproj);
         // Logique pure existante réutilisée en lien, pas recopiée.
         Assert.Contains(@"..\LumizLauncher\Core\Services\UninstallPlan.cs", csproj);
         Assert.Contains(@"..\LumizLauncher\Core\Services\AutostartCommand.cs", csproj);
@@ -142,7 +142,7 @@ public sealed class V080UninstallLegerTests
         Assert.Contains("UninstallService.Run", app);
         string settings = ReadRepoFile(
             "LumizLauncher", "UI", "Settings", "SettingsView.xaml.cs");
-        Assert.Contains("Désinstaller Lumiz Launcher", settings);
+        Assert.Contains("Désinstaller {AppIdentity.DefaultDisplayName}", settings);
         Assert.Contains("UninstallPlan.UninstallerFileName", settings);
         Assert.Contains("UninstallPlan.UninstallArgument", settings);
         // L'original du mode --uninstall ne doit pas attendre sa
@@ -247,6 +247,6 @@ public sealed class V080UninstallLegerTests
         // Et le dossier de données celui de LumizDatabase.
         string database = ReadRepoFile(
             "LumizLauncher", "Core", "Data", "LumizDatabase.cs");
-        Assert.Contains("\"Laboratoire Lumiz\", \"Lumiz Launcher\"", database);
+        Assert.Contains("AppIdentity.DefaultDataDirectory", database);
     }
 }

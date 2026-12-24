@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using LumizLauncher.Core.Services;
 
 namespace LumizLauncher.UI.Uninstall;
 
@@ -22,7 +23,7 @@ public sealed class UninstallWindow : Window
 
     public UninstallWindow(string confirmationMessage)
     {
-        Title = "Désinstaller Lumiz Launcher";
+        Title = $"Désinstaller {AppIdentity.DefaultDisplayName}";
         Width = 560;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
@@ -34,7 +35,7 @@ public sealed class UninstallWindow : Window
 
         panel.Children.Add(new TextBlock
         {
-            Text = "Désinstaller Lumiz Launcher",
+            Text = $"Désinstaller {AppIdentity.DefaultDisplayName}",
             FontSize = 22,
             FontWeight = FontWeights.Bold,
             Foreground = Brush("#F2F4FA"),

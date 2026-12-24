@@ -313,7 +313,7 @@ public sealed class V080Tests
         Assert.Contains("AppFileNames", service);
         // Bouton dans les Paramètres, confirmation dans le désinstallateur.
         string settings = ReadSource("UI", "Settings", "SettingsView.xaml.cs");
-        Assert.Contains("Désinstaller Lumiz Launcher", settings);
+        Assert.Contains("Désinstaller {AppIdentity.DefaultDisplayName}", settings);
         Assert.Contains("UninstallPlan.UninstallerFileName", settings);
     }
 
@@ -354,8 +354,8 @@ public sealed class V080Tests
     {
         string csproj = File.ReadAllText(
             Path.Combine(SourceRoot(), "LumizLauncher.csproj"));
-        Assert.Contains("<Version>0.8.5</Version>", csproj);
-        Assert.Contains("<AssemblyVersion>0.8.5.0</AssemblyVersion>", csproj);
-        Assert.Contains("<FileVersion>0.8.5.0</FileVersion>", csproj);
+        Assert.Contains("<Version>0.9.0</Version>", csproj);
+        Assert.Contains("<AssemblyVersion>0.9.0.0</AssemblyVersion>", csproj);
+        Assert.Contains("<FileVersion>0.9.0.0</FileVersion>", csproj);
     }
 }

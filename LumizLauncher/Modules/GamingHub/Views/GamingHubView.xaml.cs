@@ -11,6 +11,7 @@ using LumizLauncher.Core.Services;
 using LumizLauncher.Modules.GamingHub.Models;
 using LumizLauncher.Modules.GamingHub.Services;
 using LumizLauncher.Modules.GamingHub.Services.Metadata;
+using LumizLauncher.UI.Dialogs;
 
 namespace LumizLauncher.Modules.GamingHub.Views;
 
@@ -89,11 +90,8 @@ public partial class GamingHubView : UserControl
         {
             LibraryStatusText.Text = "Impossible de charger la bibliothèque.";
 
-            MessageBox.Show(
-                ex.Message,
-                "Lumiz Gaming Hub",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+            AppDialog.ShowError(Window.GetWindow(this),
+                AppIdentity.ModuleTitle("Gaming Hub"), ex.Message);
         }
     }
 
@@ -181,11 +179,9 @@ public partial class GamingHubView : UserControl
         if (!GameLaunchRules.IsLaunchablePath(launchPath) ||
             (!protocolLaunch && !File.Exists(launchPath)))
         {
-            MessageBox.Show(
-                $"L'exécutable de « {game.Name} » est introuvable.\n\nChemin enregistré : {game.ExecutablePath}",
-                "Lumiz Gaming Hub",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
+            AppDialog.ShowWarning(Window.GetWindow(this),
+                AppIdentity.ModuleTitle("Gaming Hub"),
+                $"L'exécutable de « {game.Name} » est introuvable.\n\nChemin enregistré : {game.ExecutablePath}");
             return;
         }
         if (!string.Equals(launchPath, game.ExecutablePath,
@@ -227,8 +223,8 @@ public partial class GamingHubView : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, $"Impossible de lancer {game.Name}",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            AppDialog.ShowError(Window.GetWindow(this),
+                $"Impossible de lancer {game.Name}", ex.Message);
         }
     }
 
@@ -266,13 +262,11 @@ public partial class GamingHubView : UserControl
         if (sender is not Button { Tag: GameEntry game })
             return;
 
-        var answer = MessageBox.Show(
-            $"Retirer « {game.Name} » de ta bibliothèque ? Le jeu ne sera pas désinstallé.",
-            "Lumiz Gaming Hub",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-
-        if (answer != MessageBoxResult.Yes)
+        if (!AppDialog.Confirm(Window.GetWindow(this),
+                AppIdentity.ModuleTitle("Gaming Hub"),
+                $"Retirer « {game.Name} » de ta bibliothèque ? Le jeu ne sera pas désinstallé.",
+                confirmLabel: "Retirer", cancelLabel: "Annuler",
+                danger: true))
             return;
 
         if (_libraryService.RemoveGame(game.Id))
@@ -292,17 +286,16 @@ public partial class GamingHubView : UserControl
     {
         if (_scanInProgress)
             return;
-        var answer = MessageBox.Show(
+        bool answer = AppDialog.Confirm(Window.GetWindow(this),
+            "Réindexation complète",
             "Réindexer complètement ?\n\n" +
             "Toutes les applications installées seront ré-analysées, y compris " +
             "les jeux déjà dans ta bibliothèque (leurs informations seront " +
             "rafraîchies, ton temps de jeu est conservé).\n\n" +
             "Tes réponses déjà données restent respectées : les applications " +
             "refusées (« non ») ou ignorées ne seront pas reproposées.",
-            "Réindexation complète",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-        if (answer != MessageBoxResult.Yes)
+            confirmLabel: "Réindexer", cancelLabel: "Annuler");
+        if (!answer)
             return;
         await RunScanAsync(fullReindex: true);
     }
@@ -369,11 +362,8 @@ public partial class GamingHubView : UserControl
                         DateTime.UtcNow.ToString("o",
                             System.Globalization.CultureInfo.InvariantCulture));
                 RefreshGamesAndReviews();
-                MessageBox.Show(
-                    $"{applications.Count} application(s) inspectée(s) : toutes sont déjà traitées ou présentes dans ta bibliothèque. Rien à réindexer.",
-                    "Lumiz Intelligence",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+                AppDialog.ShowInformation(Window.GetWindow(this),
+                    AppIdentity.IntelligenceName, $"{applications.Count} application(s) inspectée(s) : toutes sont déjà traitées ou présentes dans ta bibliothèque. Rien à réindexer.");
 
                 ((App)Application.Current).OnGameScanCompleted();
                 return;
@@ -424,8 +414,8 @@ public partial class GamingHubView : UserControl
             RefreshGamesAndReviews();
             ((App)Application.Current).OnGameScanCompleted();
 
-            MessageBox.Show(
-                $"Analyse terminée !\n\n" +
+            AppDialog.ShowInformation(Window.GetWindow(this),
+                AppIdentity.IntelligenceName, $"Analyse terminée !\n\n" +
                 $"Applications inspectées : {counters.Inspected}\n" +
                 (counters.SourcesSummary.Length > 0
                     ? $"Sources : {counters.SourcesSummary}\n"
@@ -441,20 +431,14 @@ public partial class GamingHubView : UserControl
                     : string.Empty) +
                 (counters.FalsePositivesRemoved > 0
                     ? $"\nFaux positifs retirés (Photos/Windhawk…) : {counters.FalsePositivesRemoved}"
-                    : string.Empty),
-                "Lumiz Intelligence",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
+                    : string.Empty));
         }
         catch (Exception ex)
         {
             LibraryStatusText.Text = "Une erreur est survenue pendant le scan.";
 
-            MessageBox.Show(
-                ex.Message,
-                "Lumiz Intelligence",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+            AppDialog.ShowError(Window.GetWindow(this),
+                AppIdentity.IntelligenceName, ex.Message);
         }
         finally
         {

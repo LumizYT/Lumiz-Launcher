@@ -7,6 +7,7 @@ using Microsoft.Win32;
 using LumizLauncher.Core.Data;
 using LumizLauncher.Core.Services;
 using LumizLauncher.UI.Uninstall;
+using LumizLauncher.UI.Dialogs;
 
 namespace LumizLauncher.Infrastructure.Windows;
 
@@ -55,10 +56,9 @@ public static class UninstallService
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
-                "La désinstallation n'a pas pu se faire.\n\n" + ex.Message,
-                "Désinstaller Lumiz Launcher",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            AppDialog.ShowError(null,
+                $"Désinstaller {AppIdentity.DefaultDisplayName}",
+                "La désinstallation n'a pas pu se faire.\n\n" + ex.Message);
             return 1;
         }
     }
@@ -185,15 +185,15 @@ public static class UninstallService
                 $"L'application semble installée directement dans « {install} », " +
                 "un dossier personnel ou système : désinstallation refusée " +
                 "par sécurité pour ne rien supprimer d'autre. Déplace " +
-                "LumizLauncher.exe et LumizLauncher.Uninstall.exe dans un " +
+                $"{UninstallPlan.MainExecutableFileName} et {UninstallPlan.UninstallerFileName} dans un " +
                 "dossier dédié, puis relance le désinstallateur.");
 
         if (!File.Exists(Path.Combine(install,
                 UninstallPlan.MainExecutableFileName)))
             throw new InvalidOperationException(
-                $"LumizLauncher.exe est introuvable dans « {install} ». " +
+                $"{UninstallPlan.MainExecutableFileName} est introuvable dans « {install} ». " +
                 "Lance le désinstallateur depuis le dossier de " +
-                "l'application (ou LumizLauncher.exe --uninstall).");
+                $"l'application (ou {UninstallPlan.MainExecutableFileName} --uninstall).");
     }
 
     /// <summary>
@@ -257,7 +257,8 @@ public static class UninstallService
             ?? throw new InvalidOperationException(
                 "Chemin de l'exécutable introuvable.");
         string stagingDirectory = Path.Combine(Path.GetTempPath(),
-            "LumizLauncher-Uninstall-" + Guid.NewGuid().ToString("N"));
+            AppIdentity.AssemblyBaseName + "-Uninstall-" +
+            Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stagingDirectory);
         string stagedExe = Path.Combine(stagingDirectory,
             UninstallPlan.UninstallerFileName);
@@ -301,8 +302,8 @@ public static class UninstallService
                         if (!StopRunningApp(paths.InstallDirectory,
                                 askRetryManualClose))
                             failures.Add(
-                                "Lumiz Launcher tourne toujours : ferme-le " +
-                                "via l'icône tray (« Quitter Lumiz Launcher ») " +
+                                $"{AppIdentity.DefaultDisplayName} tourne toujours : ferme-le " +
+                                $"via l'icône tray (« Quitter {AppIdentity.DefaultDisplayName} ») " +
                                 "puis relance le désinstallateur.");
                         break;
                     case UninstallStepKind.RemoveAutostart:
@@ -365,7 +366,8 @@ public static class UninstallService
         // Seule l'app principale compte : un désinstallateur en cours
         // (original qui vient de relancer sa copie temporaire) ne
         // doit pas se bloquer lui-même.
-        foreach (var process in Process.GetProcessesByName("LumizLauncher"))
+        foreach (var process in Process.GetProcessesByName(
+                     AppIdentity.AssemblyBaseName))
         {
             if (process.Id == currentPid) continue;
             try
@@ -388,16 +390,17 @@ public static class UninstallService
 
     private static bool AskRetryManualClose()
     {
-        var answer = MessageBox.Show(
-            "Lumiz Launcher tourne toujours.\n\n" +
+        return AppDialog.Confirm(null,
+            $"Désinstaller {AppIdentity.DefaultDisplayName}",
+            $"{AppIdentity.DefaultDisplayName} tourne toujours.\n\n" +
             "Ferme-le proprement : clic droit sur son icône dans la zone " +
-            "de notification (près de l'horloge), puis « Quitter Lumiz " +
-            "Launcher ».\n\n" +
-            "Clique ensuite sur OK pour continuer la désinstallation, " +
-            "ou Annuler pour tout arrêter sans rien supprimer de plus.",
-            "Désinstaller Lumiz Launcher",
-            MessageBoxButton.OKCancel, MessageBoxImage.Warning);
-        return answer == MessageBoxResult.OK;
+            $"de notification (près de l'horloge), puis « Quitter " +
+            $"{AppIdentity.DefaultDisplayName} ».\n\n" +
+            "Clique ensuite sur Continuer pour poursuivre la " +
+            "désinstallation, ou Annuler pour tout arrêter sans rien " +
+            "supprimer de plus.",
+            confirmLabel: "Continuer", cancelLabel: "Annuler",
+            danger: true);
     }
 
     /// <summary>
@@ -460,7 +463,7 @@ public static class UninstallService
         {
             failures.Add(
                 $"Le dossier « {installDirectory} » contient encore des " +
-                "fichiers qui n'appartiennent pas à Lumiz Launcher : ils " +
+                $"fichiers qui n'appartiennent pas à {AppIdentity.DefaultDisplayName} : ils " +
                 "ont été conservés, le dossier n'a pas été supprimé.");
         }
     }
@@ -547,25 +550,23 @@ public static class UninstallService
     {
         if (result.Success)
         {
-            MessageBox.Show(
-                "Lumiz Launcher a été désinstallé.\n\n" +
+            AppDialog.ShowInformation(null,
+                $"Désinstaller {AppIdentity.DefaultDisplayName}",
+                $"{AppIdentity.DefaultDisplayName} a été désinstallé.\n\n" +
                 (result.DataDeleted
                     ? "Tes données, sauvegardes de réinitialisation et clés " +
                       "API ont aussi été supprimées, comme tu l'as choisi."
                     : $"Tes données sont conservées dans :\n{paths.DataDirectory}\n" +
                       "Tu pourras réinstaller plus tard et tout retrouver.") +
-                "\n\nTes jeux et tes projets n'ont pas été touchés.",
-                "Désinstaller Lumiz Launcher",
-                MessageBoxButton.OK, MessageBoxImage.Information);
+                "\n\nTes jeux et tes projets n'ont pas été touchés.");
         }
         else
         {
-            MessageBox.Show(
+            AppDialog.ShowWarning(null,
+                $"Désinstaller {AppIdentity.DefaultDisplayName}",
                 "Désinstallation terminée avec des restes :\n\n• " +
                 string.Join("\n• ", result.Failures) +
-                "\n\nTes jeux et tes projets n'ont pas été touchés.",
-                "Désinstaller Lumiz Launcher",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
+                "\n\nTes jeux et tes projets n'ont pas été touchés.");
         }
     }
 }

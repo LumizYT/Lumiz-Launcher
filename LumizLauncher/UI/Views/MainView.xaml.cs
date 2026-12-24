@@ -65,6 +65,22 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     public MainView()
     {
         InitializeComponent();
+        // Identité de saveur (v0.9.0) : marque, signature et
+        // placeholder selon la saveur compilée et, en public, le nom
+        // personnalisé. Liam : LUMIZ / LABORATOIRE / Laboratoire
+        // Lumiz, placeholder historique, inchangés.
+        string displayName = DisplayNameService.Load(
+            AppIdentity.DefaultDataDirectory);
+        BrandLine1Text.Text = AppIdentity.IsPublicFlavor
+            ? displayName.ToUpperInvariant()
+            : AppIdentity.BrandLine1;
+        BrandLine2Text.Text = AppIdentity.BrandLine2;
+        SignatureText.Text = AppIdentity.IsPublicFlavor
+            ? displayName.ToUpperInvariant()
+            : AppIdentity.SignatureLine;
+        CentreEyebrowText.Text = AppIdentity.EyebrowCentre;
+        SearchPlaceholder.Text =
+            DisplayNameService.SearchPlaceholderFor(displayName);
         AddHandler(UIElement.PreviewMouseWheelEvent,
             new MouseWheelEventHandler(MainView_PreviewMouseWheel), handledEventsToo: true);
         ModuleContent.RenderTransform = _navigationOffset;
@@ -914,7 +930,7 @@ private UIElement BuildProfileContent()
     identity.Children.Add(logo);
 
     var studioName = CreateText(
-        "LABORATOIRE LUMIZ",
+        AppIdentity.SignatureLine.ToUpperInvariant(),
         14,
         ThemeBrush("LumizText"),
         FontWeights.Bold);
@@ -923,7 +939,7 @@ private UIElement BuildProfileContent()
     identity.Children.Add(studioName);
 
     identity.Children.Add(CreateText(
-        "Studio de développement",
+        AppIdentity.IsPublicFlavor ? "Espace personnel" : "Studio de développement",
         11,
         ThemeBrush("LumizSecondaryText"),
         FontWeights.Normal));
@@ -945,7 +961,7 @@ private UIElement BuildProfileContent()
     var appInfo = new StackPanel();
 
     appInfo.Children.Add(CreateText(
-        "LUMIZ LAUNCHER",
+        AppIdentity.DefaultDisplayName.ToUpperInvariant(),
         10,
         ThemeBrush("LumizAccent"),
         FontWeights.Bold));
@@ -957,7 +973,9 @@ private UIElement BuildProfileContent()
         FontWeights.SemiBold));
 
     appInfo.Children.Add(CreateText(
-        "Votre espace de travail signé Laboratoire Lumiz.",
+        AppIdentity.IsPublicFlavor
+        ? "Votre espace de travail personnel."
+        : "Votre espace de travail signé " + AppIdentity.PublisherName + ".",
         10,
         ThemeBrush("LumizSecondaryText"),
         FontWeights.Normal));

@@ -1,5 +1,6 @@
 
 using System.Drawing;
+using LumizLauncher.Core.Services;
 using System.Windows;
 using Forms = System.Windows.Forms;
 
@@ -16,7 +17,7 @@ public class SystemTrayService : IDisposable
 
         _notifyIcon = new Forms.NotifyIcon
         {
-            Text = "Lumiz Launcher",
+            Text = DisplayNameService.Load(AppIdentity.DefaultDataDirectory),
             Icon = _applicationIcon,
             Visible = true,
             ContextMenuStrip = CreateContextMenu()
@@ -31,14 +32,14 @@ public class SystemTrayService : IDisposable
     {
         var menu = new Forms.ContextMenuStrip();
 
-        menu.Items.Add("Ouvrir Lumiz Launcher", null, (_, _) =>
+        menu.Items.Add($"Ouvrir {DisplayNameService.Load(AppIdentity.DefaultDataDirectory)}", null, (_, _) =>
         {
             ShowMainWindow();
         });
 
         menu.Items.Add(new Forms.ToolStripSeparator());
 
-        menu.Items.Add("Quitter Lumiz Launcher", null, (_, _) =>
+        menu.Items.Add($"Quitter {DisplayNameService.Load(AppIdentity.DefaultDataDirectory)}", null, (_, _) =>
         {
             ((App)Application.Current).ExitApplication();
         });

@@ -4,6 +4,8 @@ using LumizLauncher.Modules.ProjectManager.Models;
 using LumizLauncher.Modules.ProjectManager.Services;
 using System.ComponentModel;
 using System.Windows.Threading;
+using LumizLauncher.Core.Services;
+using LumizLauncher.UI.Dialogs;
 
 namespace LumizLauncher.Modules.ProjectManager.Views;
 
@@ -197,13 +199,11 @@ public partial class ProjectManagerView : UserControl
     private void DeleteProject_Click(object sender, RoutedEventArgs e)
     {
         if (_selectedProject is null) return;
-        var answer = MessageBox.Show(
-            $"Supprimer le projet « {_selectedProject.Name} » et toutes ses étapes ?",
-            "Lumiz Project Manager",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-
-        if (answer != MessageBoxResult.Yes) return;
+        if (!AppDialog.Confirm(Window.GetWindow(this),
+                AppIdentity.ModuleTitle("Project Manager"),
+                $"Supprimer le projet « {_selectedProject.Name} » et toutes ses étapes ?",
+                confirmLabel: "Supprimer", cancelLabel: "Annuler",
+                danger: true)) return;
 
         var index = ProjectsList.SelectedIndex;
         _selectedProject.PropertyChanged -= SelectedProject_PropertyChanged;

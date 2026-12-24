@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Installateur public en ligne, super léger : WinForms minimal,
+    aucune dépendance NuGet, payload téléchargé (jamais embarqué).
+    Publication : voir ../README.md (win-x64 self-contained,
+    single-file, trimmed, compressé).
+    Aucune marque du laboratoire dans cette version publique.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Install Launcher</AssemblyName>
+    <RootNamespace>InstallLauncher</RootNamespace>
+    <Product>Install Launcher</Product>
+    <Description>Installateur en ligne de Launcher : téléchargement vérifié par SHA-256, extraction dans le dossier choisi, raccourcis et désinstallateur.</Description>
+    <Company>Launcher</Company>
+    <Version>0.9.0</Version>
+    <AssemblyVersion>0.9.0.0</AssemblyVersion>
+    <FileVersion>0.9.0.0</FileVersion>
+    <ApplicationIcon>Assets\installer.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Publication super légère : fichier unique autonome, trimmed,
+         compressé, bibliothèques natives incluses (auto-extraction).
+         WinForms + trimming demande la suppression explicite de
+         l'erreur SDK ; à valider au premier lancement Windows réel. -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <_SuppressWinFormsTrimError>true</_SuppressWinFormsTrimError>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+</Project>

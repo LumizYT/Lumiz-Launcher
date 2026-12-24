@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using LumizLauncher.Modules.Toolbox.Models;
+using LumizLauncher.Core.Services;
+using LumizLauncher.UI.Dialogs;
 
 namespace LumizLauncher.Modules.Toolbox.Views;
 
@@ -40,8 +42,9 @@ public partial class ToolboxView : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, $"Lumiz Toolbox · {tool.Name}",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            AppDialog.ShowError(Window.GetWindow(this),
+                $"{AppIdentity.ModuleTitle("Toolbox")} · {tool.Name}",
+                ex.Message);
         }
     }
 }

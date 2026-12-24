@@ -411,16 +411,17 @@ public sealed class V084Tests : IDisposable
     public void Version_084_partout_et_bouton_parametres()
     {
         string root = FindRepoRoot();
+        // Core uniquement : désinstallateur léger = autre chantier,
+        // aligné en 0.9.0 à l'intégration finale.
         foreach (string csproj in new[]
         {
-            "LumizLauncher/LumizLauncher.csproj",
-            "LumizLauncher.Uninstall/LumizLauncher.Uninstall.csproj"
+            "LumizLauncher/LumizLauncher.csproj"
         })
         {
             string text = File.ReadAllText(Path.Combine(root, csproj));
-            Assert.Contains("<Version>0.8.5</Version>", text);
-            Assert.Contains("<AssemblyVersion>0.8.5.0</AssemblyVersion>", text);
-            Assert.Contains("<FileVersion>0.8.5.0</FileVersion>", text);
+            Assert.Contains("<Version>0.9.0</Version>", text);
+            Assert.Contains("<AssemblyVersion>0.9.0.0</AssemblyVersion>", text);
+            Assert.Contains("<FileVersion>0.9.0.0</FileVersion>", text);
         }
         // Bouton manuel caché dans Paramètres > Bibliothèque.
         string settings = File.ReadAllText(Path.Combine(root,

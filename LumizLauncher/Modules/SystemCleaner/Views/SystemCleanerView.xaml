@@ -1,13 +1,14 @@
 <UserControl x:Class="LumizLauncher.Modules.SystemCleaner.Views.SystemCleanerView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:core="clr-namespace:LumizLauncher.Core.Services">
     <Grid Margin="32,28,32,30">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <StackPanel Margin="0,0,0,24">
-            <TextBlock Text="LUMIZ / SYSTEM" Style="{StaticResource LumizEyebrowStyle}"/>
+            <TextBlock Text="{x:Static core:AppIdentity.EyebrowSystem}" Style="{StaticResource LumizEyebrowStyle}"/>
             <TextBlock Text="System Cleaner" Style="{StaticResource LumizTitleStyle}" Margin="0,8,0,0"/>
             <TextBlock Text="Nettoie avec prudence les anciens fichiers temporaires de ta session Windows."
                        Style="{StaticResource LumizSubtitleStyle}" Margin="0,8,0,0"/>

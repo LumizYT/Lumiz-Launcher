@@ -5,6 +5,8 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using LumizLauncher.Modules.BackupManager.Services;
+using LumizLauncher.Core.Services;
+using LumizLauncher.UI.Dialogs;
 
 namespace LumizLauncher.Modules.BackupManager.Views;
 
@@ -32,7 +34,8 @@ public partial class BackupManagerView : UserControl
         try
         {
             Directory.CreateDirectory(_service.DefaultBackupDirectory);
-            _watcher = new FileSystemWatcher(_service.DefaultBackupDirectory, "LumizBackup_*.zip")
+            _watcher = new FileSystemWatcher(_service.DefaultBackupDirectory,
+                AppIdentity.BackupFilePrefix + "_*.zip")
             {
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite,
                 EnableRaisingEvents = true
@@ -72,22 +75,20 @@ public partial class BackupManagerView : UserControl
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Choisir une sauvegarde Lumiz",
+            Title = $"Choisir une sauvegarde {AppIdentity.DefaultDisplayName}",
             InitialDirectory = _service.DefaultBackupDirectory,
-            Filter = "Sauvegarde Lumiz (*.zip)|*.zip|Toutes les archives ZIP (*.zip)|*.zip",
+            Filter = $"Sauvegarde {AppIdentity.DefaultDisplayName} (*.zip)|*.zip|Toutes les archives ZIP (*.zip)|*.zip",
             CheckFileExists = true,
             Multiselect = false
         };
 
         if (dialog.ShowDialog() != true) return;
 
-        var answer = MessageBox.Show(
-            "Les données présentes seront fusionnées avec celles de l'archive. Les fichiers correspondants seront remplacés.\n\nUne sauvegarde de sécurité des données actuelles sera créée avant la restauration. Continuer ?",
-            "Confirmer la restauration",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-
-        if (answer != MessageBoxResult.Yes) return;
+        if (!AppDialog.Confirm(Window.GetWindow(this),
+                "Confirmer la restauration",
+                "Les données présentes seront fusionnées avec celles de l'archive. Les fichiers correspondants seront remplacés.\n\nUne sauvegarde de sécurité des données actuelles sera créée avant la restauration. Continuer ?",
+                confirmLabel: "Restaurer", cancelLabel: "Annuler",
+                danger: true)) return;
 
         try
         {
@@ -100,8 +101,8 @@ public partial class BackupManagerView : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Lumiz Backup Manager",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            AppDialog.ShowError(Window.GetWindow(this),
+                AppIdentity.ModuleTitle("Backup Manager"), ex.Message);
         }
     }
 
@@ -113,16 +114,16 @@ public partial class BackupManagerView : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Lumiz Backup Manager",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            AppDialog.ShowError(Window.GetWindow(this),
+                AppIdentity.ModuleTitle("Backup Manager"), ex.Message);
             return;
         }
 
         var dialog = new SaveFileDialog
         {
-            Title = "Créer une sauvegarde Lumiz",
+            Title = $"Créer une sauvegarde {AppIdentity.DefaultDisplayName}",
             InitialDirectory = _service.DefaultBackupDirectory,
-            FileName = $"LumizBackup_{DateTime.Now:yyyyMMdd_HHmmss}.zip",
+            FileName = $"{AppIdentity.BackupFilePrefix}_{DateTime.Now:yyyyMMdd_HHmmss}.zip",
             Filter = "Archive ZIP (*.zip)|*.zip",
             DefaultExt = ".zip",
             AddExtension = true
@@ -145,8 +146,8 @@ public partial class BackupManagerView : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Lumiz Backup Manager",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            AppDialog.ShowError(Window.GetWindow(this),
+                AppIdentity.ModuleTitle("Backup Manager"), ex.Message);
         }
     }
 }

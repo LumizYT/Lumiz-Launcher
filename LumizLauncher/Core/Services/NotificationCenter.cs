@@ -16,12 +16,17 @@ namespace LumizLauncher.Core.Services;
 public static class NotificationCenter
 {
     /// <summary>Clé anti-doublon du message de bienvenue (une seule fois).</summary>
-    public const string WelcomeDedupeKey = "welcome:lumiz-launcher";
+    public const string WelcomeDedupeKey = "welcome:" + AppIdentity.FlavorName;
 
-    public const string WelcomeTitle = "Lumiz Launcher est prêt";
+    public static string WelcomeTitle =>
+        $"{AppIdentity.DefaultDisplayName} est prêt";
 
-    public const string WelcomeMessage =
+    public static string WelcomeMessage =>
+#if PUBLIC_LAUNCHER
+        "Ton espace est opérationnel. Bienvenue !";
+#else
         "Le studio est opérationnel. Bienvenue dans ton espace Lumiz !";
+#endif
 
     /// <summary>Diffusée uniquement pour les notifications nouvellement persistées.</summary>
     public static event Action<LauncherNotification>? Published;

@@ -39,7 +39,8 @@ public static class AutostartService
         string? exePath = Environment.ProcessPath;
         if (string.IsNullOrWhiteSpace(exePath) ||
             !Path.GetFileNameWithoutExtension(exePath)
-                .Contains("LumizLauncher", StringComparison.OrdinalIgnoreCase))
+                .Contains(AppIdentity.AssemblyBaseName,
+                    StringComparison.OrdinalIgnoreCase))
         {
             // Lancement de développement (dotnet.exe…) : ne jamais écrire
             // une commande Run qui ne relancerait pas l'app.

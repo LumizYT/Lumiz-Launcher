@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests isolés de la logique pure de l'installateur, exécutables
+       sous Linux : destination, manifeste, hash, signature, zip slip,
+       trace d'installation. Ils ne prouvent pas le fonctionnement
+       réel sous Windows (interface, raccourcis COM, extraction). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\InstallLauncher\Core\DestinationPolicy.cs" Link="DestinationPolicy.cs" />
+    <Compile Include="..\..\InstallLauncher\Core\Manifest.cs" Link="Manifest.cs" />
+    <Compile Include="..\..\InstallLauncher\Core\InstallRecord.cs" Link="InstallRecord.cs" />
+  </ItemGroup>
+
+</Project>

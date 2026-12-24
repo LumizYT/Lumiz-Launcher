@@ -1,247 +1,416 @@
-# Lumiz Launcher
+# Launcher
 
-**L'espace de travail du Laboratoire Lumiz.**
+**Ton espace personnel Windows : jeux, projets, notes et outils, au même endroit.**
 
-Lumiz Launcher est une application Windows de bureau développée en C# / WPF avec .NET 10. Elle rassemble les outils du Laboratoire Lumiz dans une interface modulaire, avec une priorité : **le confort avant tout**.
+Launcher est une application Windows de bureau (C# / WPF, .NET) à l'interface
+bleu-noir, violet électrique vers cyan, pensée pour le confort : tout est
+automatique, rien à configurer pour démarrer, et l'application reste légère
+en arrière-plan.
 
-La version complète est développée sur la branche `lumiz/final-version`. La branche `main` reste inchangée pendant cette phase de construction.
+- **Version : 0.9.0**
+- **Plateforme : Windows 10/11, 64 bits**
+- **Dépôt :** [github.com/LumizYT/Lumiz-Launcher](https://github.com/LumizYT/Lumiz-Launcher)
+  *(le nom du dépôt est historique ; l'application publique s'appelle
+  simplement « Launcher »)*
 
-## Jaquette what-the-golf? : nom cache sûr, échec silencieux (v0.8.5)
+> **État de la distribution publique (important, en toute honnêteté)**
+>
+> La v0.9.0 est prête côté application, installateur et désinstallateur,
+> mais **l'hébergement public du téléchargement n'est pas encore ouvert**.
+> L'installateur pointe pour l'instant sur une URL placeholder
+> (`https://example.invalid/launcher/manifest.json`, un domaine réservé
+> qui ne répond jamais) : tant que l'URL réelle n'est pas publiée, il ne
+> peut pas télécharger l'application. Le choix de l'hébergement —
+> GitHub Releases ou serveur de distribution isolé — est en cours de
+> décision. Aucune adresse IP, aucun serveur privé n'est utilisé pour la
+> distribution publique, et rien n'est exposé sans décision explicite.
+> Dès l'ouverture, cette section indiquera le lien de téléchargement
+> officiel et l'empreinte SHA-256 de l'installateur.
 
-Retour réel de Liam le 23/12 à 23 h 36 sur la v0.8.4 : popup d'erreur « La syntaxe du nom de fichier, de répertoire ou de volume est incorrecte » sur `Covers\what-the-golf?.jpg.tmp`. Cause : le nom du fichier cache jaquette venait de la normalisation IGDB (minuscules seulement), le « ? » du titre « what the golf? » passait tel quel dans le chemin, interdit sous Windows, et l'erreur d'écriture SteamGridDB remontait jusqu'à la popup du scan. Animations/design inchangés, toujours aucune intégration « Programmes et fonctionnalités » :
+---
 
-- **Assainissement partagé des noms cache** (IGDB et SteamGridDB, seuls noms de fichiers dérivés d'un titre de jeu dans l'app ; les sauvegardes sont datées, aucun export ne porte un nom de jeu) : caractères interdits Windows `< > : " / \ | ? *` et contrôles remplacés, points/espaces de fin retirés, noms réservés CON/PRN/AUX/NUL/COM1-9/LPT1-9 neutralisés, longueur bornée, extension image validée. Quand l'assainissement modifie le titre, un suffixe hash du titre d'origine distingue les collisions (« Golf? » et « Golf! » ne partagent pas un fichier) ; un titre propre garde son nom historique (« genshin-impact.jpg »), aucun re-téléchargement forcé. Temporaire atomique unique dans le même dossier, nettoyé en cas d'échec.
-- **Échec de jaquette jamais bloquant** : téléchargement ou écriture en échec = placeholder propre à l'écran et retry silencieux au prochain scan, plus aucune popup pour une jaquette. L'entrée « what the golf? » déjà en bibliothèque est réparée au premier scan v0.8.5 (jaquette récupérée sous nom sûr).
-- Seul le test réel de Liam tranche : exe non lancé sous Windows côté développement.
+## Sommaire
 
-## Ajout manuel et vraie détection élargie (v0.8.4)
+- [Ce que fait Launcher](#ce-que-fait-launcher)
+- [Installation avec Install Launcher](#installation-avec-install-launcher)
+- [Premier lancement](#premier-lancement)
+- [Personnaliser le nom affiché](#personnaliser-le-nom-affiché)
+- [Signalez un bug](#signalez-un-bug)
+- [Réinitialiser l'application](#réinitialiser-lapplication)
+- [Désinstallation](#désinstallation)
+- [Confidentialité](#confidentialité)
+- [Données locales](#données-locales)
+- [Dépannage](#dépannage)
+- [Pour les développeurs](#pour-les-développeurs)
 
-Retour réel de Liam le 23/12 à 22 h 47 sur la v0.8.3 (« Sa marche dans l'ensemble ») : des jeux manquaient encore, dont Minecraft et Roblox, et les jeux hors vrais stores. Pas de nom codé en dur : causes racines corrigées et sources élargies, animations/design inchangés, toujours aucune intégration « Programmes et fonctionnalités » :
+---
 
-- **Bouton « Ajouter un jeu… » caché dans Paramètres > Général > Bibliothèque et reconnaissance** : sélecteur exe/raccourci (.lnk/.url résolus) ou dossier (exe réel résolu), nom prérempli modifiable, recherche IGDB de la jaquette/métadonnées, confirmation claire, doublon détecté sans écraser l'entrée existante. Un jeu manuel est marqué en base (schéma v5) et n'est jamais retiré par un scan, un nettoyage ou une réindexation ; seul « Retirer » dans le Gaming Hub peut l'enlever.
-- **Cause Minecraft/Roblox** : « Minecraft Launcher » et « Roblox Player » ne correspondaient pas aux titres IGDB « Minecraft »/« Roblox » (similarité sous le seuil de doute, skip silencieux) ; le suffixe d'accès Launcher/Player est désormais retiré du nom cherché. Minecraft Bedrock (Microsoft Store) vit dans WindowsApps sans entrée Uninstall : les packages Store sont lus dans le registre AppModel (lecture seule) et lancés par shell:AppsFolder, les applications Microsoft intégrées (Photos…) restant écartées. Roblox s'installe dans %LocalAppData%\Roblox\Versions\version-xxx : les installations à versions sont inspectées, Roblox Studio (outil de création) écarté sans question.
-- **Sources élargies** en plus de la v0.8.3 : bibliothèques Riot Games, EA Games/Origin Games, Ubisoft Game Launcher\games, Amazon Games\Library, itch.io (apps), GOG Galaxy\Games, raccourcis protocole (steam://, roblox-player:, minecraft:), et dossiers portables/hors store (Program Files, Program Files (x86), %LocalAppData%, %LocalAppData%\Programs, %AppData% : exe réel + structure de jeu data/assets/engine…, un niveau seulement, aucun scan récursif du disque).
-- **Bibliothèque de boutique établie** (Steam/Epic/GOG/HoYoPlay/Xbox/Riot/EA/Ubisoft/Battle.net/Rockstar/Amazon/itch) : un jeu y est ajouté même si IGDB ne le connaît pas. Microsoft Store et dossiers portables restent tranchés par IGDB + signaux convergents ; Photos/Windhawk/outils toujours skip sans question.
-- Cache IGDB re-versionné une fois (search:v084), limite 4 requêtes/seconde, compteurs par source, réponses durables, anti-purge et jaquettes placeholder intacts. Seul le test réel de Liam tranche : exe non lancé sous Windows côté développement.
+## Ce que fait Launcher
 
-## Faux positifs, jeux manquants et jaquettes (v0.8.3)
+### Gaming Hub — ta bibliothèque de jeux, détectée toute seule
 
-Correctif du retour réel de Liam le 23/12 à 21 h 50 sur la v0.8.2 (59 inspectées, 5 ajoutés, 53 ignorées, 1 doute) : Photos (application Windows) et Windhawk (outil de barre des tâches, pris pour le jeu Windhawk 2010) ajoutés comme jeux, miniatures Photos/Genshin Impact noires, jeux manquants dont Petit Planet. Animations/design inchangés, toujours aucune intégration « Programmes et fonctionnalités » :
+- **Détection automatique** des jeux installés : registre Windows,
+  bibliothèques Steam, Epic Games, GOG, HoYoPlay, Xbox, Riot, EA, Ubisoft,
+  Amazon Games, itch.io, Microsoft Store, installations à versions
+  (type Roblox), raccourcis et dossiers portables.
+- **Reconnaissance intelligente** via IGDB : correspondance certaine =
+  ajout automatique ; rien trouvé = ignoré en silence, sans question ;
+  doute réel seulement = une question, une seule fois, et ta réponse est
+  mémorisée pour toujours.
+- **Jaquettes** téléchargées et mises en cache (IGDB, puis SteamGridDB en
+  repli) ; un échec de jaquette n'est jamais bloquant, jamais de fenêtre
+  d'erreur pour une image.
+- **Bouton « Lancer »** qui ouvre toujours le vrai exécutable du jeu,
+  jamais une icône ou une image.
+- **Ajout manuel** possible depuis Paramètres → Général, pour un jeu que
+  la détection aurait manqué : un jeu ajouté à la main n'est jamais retiré
+  par un scan.
+- Compteurs honnêtes affichés en fin de scan : applications inspectées,
+  jeux ajoutés, ignorées, doutes réels.
 
-- **Signaux convergents exigés** : le nom identique seul ne suffit plus quand l'éditeur est inconnu (cause exacte des faux positifs v0.8.2). Certain = nom identique + éditeur compatible, ou bibliothèque boutique/dossier de jeux, ou jeu IGDB existant sur PC au nom distinctif ; éditeur contradictoire = jamais certain ; homonyme IGDB sans version PC = skip sans question ; application système Windows (WindowsApps/SystemApps/System32, app Microsoft intégrée au nom générique) ou outil établi (windhawk.exe) = skip silencieux avant toute requête.
-- **Découverte multi-sources** en plus du registre : bibliothèques Steam (libraryfolders.vdf + appmanifest_*.acf, exe réel dans steamapps\common), manifests Epic Games (*.item), registre GOG en lecture seule, dossiers de jeux connus sur disques fixes (HoYoPlay\games — la source qui trouve Petit Planet —, XboxGames, Epic Games, GOG Games, Games, Jeux), raccourcis menu Démarrer/Bureau résolus. Déduplication par exe réel, la source boutique gagne, compteurs inspectées par source affichés.
-- **Jaquettes** : cause de la carte noire Genshin = seule la jaquette SteamGridDB locale était affichée, l'URL IGDB stockée n'était ni téléchargée ni liée. Désormais couverture IGDB (t_cover_big) téléchargée en cache local d'abord, repli SteamGridDB, un retry sur échec temporaire, réparation des jaquettes manquantes des jeux déjà en bibliothèque au scan, URL IGDB affichée en repli et placeholder dégradé violet-cyan + initiale si aucune jaquette : jamais de carte noire vide.
-- **Nettoyage unique des faux positifs** au premier scan v0.8.3 : Photos/Windhawk entrés sur le seul nom sont retirés sans question et ignorés définitivement, seulement si les signaux non-jeu sont établis et que Liam n'y a jamais joué ; jeux joués/confirmés intouchables, et après ce nettoyage un ajout manuel n'est plus jamais retiré.
-- Cache IGDB re-versionné une fois (le négatif v0.8.2 est invalidé pour les nouvelles sources/noms corrigés), limite 4 requêtes/seconde et réponses durables intactes. Seul le test réel de Liam tranche : exe non lancé sous Windows côté développement.
+### Modules de l'espace de travail
 
-## Scan IGDB à la racine : skip si rien, doute réel seulement (v0.8.2)
+- **Project Manager** — projets avec étapes cochables, progression et
+  état automatique.
+- **Notes** — notes locales, titre renommable.
+- **File Manager** — emplacements rapides de tes dossiers.
+- **Hardware Monitor** — état de la machine (processeur, mémoire…).
+- **Network Monitor** — interfaces réseau.
+- **Backup Manager** — sauvegardes de tes données Launcher en archives ZIP.
+- **Toolbox** — raccourcis d'outils.
+- **System Cleaner** — nettoyage des fichiers temporaires, avec
+  confirmation avant toute suppression.
 
-Correctif du premier test IGDB réel de Liam le 23/12 au soir : 65 applications en « À vérifier » (7-Zip, Android Studio, 3uTools…), Steam ajouté comme un jeu, et un scan qui n'inspectait pas toutes les applications. Animations et design violet/cyan inchangés, toujours aucune intégration « Programmes et fonctionnalités » (app non validée par Liam) :
+### Confort au quotidien
 
-- **Chaque application installée est inspectée** : registre Uninstall en lecture seule, HKLM + HKCU, vues 64 et 32 bits explicites. L'exécutable réel est résolu même sans DisplayIcon exploitable (icône .ico/.dll, désinstallateur, chemin absent) via le dossier d'installation ; doublons entre vues dédupliqués ; seuls composants système et mises à jour enfants sont écartés.
-- **Règle IGDB de Liam** : chaque nom (nettoyé de la version/architecture, ex. « 7-Zip 26.06 (x64) » → « 7-Zip ») est cherché dans IGDB. Correspondance certaine = ajout automatique ; IGDB ne trouve rien = **skip silencieux, aucune question** (les outils ne sont jamais exclus par une liste arbitraire qui pourrait masquer un jeu) ; doute réel seulement (nom approchant, ou nom identique mais éditeur différent) = « À vérifier », notifié une seule fois, réponse enregistrée définitivement et jamais reposée.
-- **Lanceurs/plateformes exclus** avant toute requête IGDB (Steam, Epic Games Launcher, GOG Galaxy, EA app, Ubisoft Connect, Battle.net, Riot Client, Rockstar…) ; un lanceur entré en bibliothèque avant la v0.8.2 (Steam chez Liam) en est retiré au premier scan, sans question.
-- **Reclassification unique des anciens « À vérifier »** au premier scan v0.8.2 (manuel ou arrière-plan) : skip si IGDB ne trouve rien, ajout si certain, seuls les doutes réels restent. Les réponses oui/non/ignorer déjà données sont intactes.
-- **IGDB injoignable n'est pas une réponse** : aucune décision enregistrée, aucune question, le prochain scan retente. Limite IGDB respectée (4 requêtes/seconde, espacement 260 ms) et cache base des résultats positifs **et négatifs** : un outil déjà skippé n'est jamais re-interrogé.
-- **Bouton « Lancer » réparé** (bug signalé par Liam le 23/12 au soir : Stumble Guys ouvrait la visionneuse d'images sur un .ico) : le lancement exécute toujours l'exe réel du jeu, jamais une icône/image ; les entrées existantes dont le chemin stocké pointe vers une icône (ancien DisplayIcon) sont réparées vers l'exe du dossier d'installation au premier scan et au clic « Lancer ».
-- **Compteurs honnêtes affichés** en fin de scan : applications inspectées, jeux ajoutés, ignorées sans question, doutes réels, IGDB injoignable à retenter, lanceurs retirés. Progression « Analyse IGDB i/N » pendant le scan.
-- Seul le test réel de Liam tranche : l'exe n'est pas lancé sous Windows côté développement.
+- **Instance unique** : relancer Launcher ramène la fenêtre existante au
+  premier plan, sans créer de doublon ni d'icône en double dans la zone
+  de notification.
+- **Zone de notification** : fermeture vers le tray, réouverture en un clic.
+- **Notifications internes** qui disparaissent pour de bon une fois lues,
+  et ne reviennent jamais.
+- **Dialogues propres** bleu-noir violet-cyan pour toutes les
+  confirmations et erreurs — aucune boîte système Windows, choix sûr
+  focalisé par défaut, Échap annule. Seuls les sélecteurs de
+  fichiers/dossiers restent ceux de Windows.
+- **Arrière-plan discret** : surveillance des nouveaux jeux à intervalle
+  réglable (15 min / 30 min / 1 h / 2 h), appliqué immédiatement, sans
+  réindexation complète à chaque fois.
+- **Réglages réels et immédiats** : démarrage avec Windows, surveillance,
+  notifications Windows — chaque réglage est relu après écriture et
+  appliqué tout de suite.
 
-## Notifications qui disparaissent pour de bon (v0.8.1)
+---
 
-Correctif des bugs signalés par Liam le 21/12 au soir après le test réel de la v0.8.0, sans toucher aux animations ni au design violet/cyan, et sans intégration « Programmes et fonctionnalités » (toujours en attente de sa validation de l'app terminée à 100 %, les jeux n'ayant pas pu être testés faute de clés IGDB) :
+## Installation avec Install Launcher
 
-- **« Marquer comme lu » fait disparaître la carte immédiatement**, comme sur WhatsApp : écran, badge et base affichée sont mis à jour ensemble, et la carte ne revient pas au redémarrage. Les cartes déjà lues par une ancienne version ne sont plus réaffichées.
-- **La réponse est enregistrée durablement** : lue ou supprimée, une notification à clé anti-doublon n'est jamais re-signalée et la même question n'est jamais reposée, effacement d'historique et redémarrage compris.
-- **Message de bienvenue une seule fois** : il est persisté comme une vraie notification anti-doublon sur une base neuve ; lu ou effacé, il ne réapparaît plus au lancement suivant. Sur une base déjà utilisée par une version précédente, il n'est pas réaffiché à la mise à jour.
-- **Effacement depuis les Paramètres** : il vide aussi la liste affichée et le badge, pas seulement la base.
-- Audit ciblé : l'id exact de la ligne insérée est rendu à l'interface (deux publications rapprochées sans clé anti-doublon ne peuvent plus partager le même id et faire disparaître la mauvaise carte), et un ajout déjà lu ou en doublon anti-doublon est écarté à l'écran.
-- Seul le test réel de Liam tranche : l'exe n'est pas lancé sous Windows côté développement.
+L'installation publique se fait avec **Install Launcher**, un petit
+installateur en ligne : il ne contient pas l'application, il la télécharge
+de façon vérifiée.
 
-## Instance unique et désinstallateur autonome (v0.8.0)
+> Rappel : tant que l'hébergement public n'est pas ouvert (voir l'état de
+> la distribution en haut de cette page), l'URL par défaut est un
+> placeholder et le téléchargement ne peut pas aboutir. Les étapes
+> ci-dessous décrivent le fonctionnement dès l'ouverture, ou avec une URL
+> de manifeste fournie par ailleurs.
 
-- **Instance unique** (bug signalé par Liam le 2026-12-20 : chaque lancement créait une nouvelle instance et une nouvelle icône tray) : la première instance tient un mutex nommé pendant toute sa vie et écoute deux événements nommés. Un second lancement ramène la fenêtre existante au premier plan (affichée si elle était dans le tray, restaurée si elle était réduite, état maximisé conservé, clignotement dans la barre des tâches si Windows refuse le premier plan) puis quitte, sans créer ni fenêtre, ni tray, ni scan. Un lancement `--background` en double (démarrage avec Windows alors que l'app tourne déjà) quitte en silence sans faire surgir la fenêtre. « Quitter » du tray libère le verrou ; la relance après réinitialisation le libère avant de relancer et porte un argument de passage de relais qui fait attendre la libération en cas de course. Le clic tray passe par le même chemin de retour au premier plan.
-- **Désinstallateur propre autonome et léger** : `LumizLauncher.Uninstall.exe` livré dans le zip (double-clic), petit projet console séparé sans WPF (`LumizLauncher.Uninstall/`, .NET 8 self-contained single-file trimmed, quelques Mo) réutilisant le plan pur `UninstallPlan` — la première version livrée était une copie complète de l'exécutable principal (163 Mo) et rendait le zip trop gros à héberger. Confirmation console en français (1 garder mes données / 2 supprimer mes données / 3 annuler, Entrée seule = annuler), relance depuis une copie temporaire `%TEMP%` qui s'efface après coup, aucun droit administrateur requis. Ou `LumizLauncher.exe --uninstall`, ou bouton « Désinstaller Lumiz Launcher » dans Paramètres → Général. Confirmation claire en français avec trois choix (désinstaller en gardant mes données / désinstaller en supprimant mes données / annuler). L'app en cours est fermée proprement via l'événement d'instance unique (jamais tuée de force ; si une ancienne version tourne, Liam est invité à la fermer via le tray puis à réessayer), le démarrage automatique est retiré seulement s'il pointe sur notre exécutable, les raccourcis Bureau/menu Démarrer seulement s'ils portent notre nom et pointent réellement sur notre exécutable, et seuls les fichiers connus de l'app sont supprimés dans le dossier d'installation (le dossier lui-même seulement s'il devient vide : un zip extrait sur le Bureau n'emporte rien d'autre). La suppression passe par une copie temporaire de l'exécutable, qui se nettoie après coup. « Supprimer mes données » supprime en plus le dossier `%LocalAppData%\Laboratoire Lumiz\Lumiz Launcher`, ses sauvegardes datées de réinitialisation et les clés API IGDB/SteamGridDB en user secrets. Les jeux et projets de Liam ne sont jamais touchés.
-- **Pas d'intégration « Programmes et fonctionnalités » pour l'instant** : décision de Liam, l'intégration comme vraie app Windows se fera seulement quand il validera l'app terminée à 100 %. Aucune écriture dans la clé registre Uninstall (un test garde-fou le vérifie : cette clé n'est lue qu'en lecture seule par la découverte des applications installées).
-- Animations et design bleu-noir violet/cyan inchangés. Seul le test réel de Liam tranche : l'exe n'est pas lancé sous Windows côté développement.
+### Étapes
 
-## Retour aux animations et intervalle enfin pris en compte (v0.7.4)
+1. Télécharge **`Install Launcher.exe`** depuis le lien officiel
+   (à paraître ici à l'ouverture de la distribution).
+2. Double-clique dessus. Windows SmartScreen peut afficher
+   « éditeur inconnu » pour un installateur récent : clique sur
+   **Informations complémentaires → Exécuter quand même** seulement si le
+   fichier vient bien du lien officiel et que son empreinte SHA-256
+   correspond à celle publiée.
+3. Vérifie le **dossier d'installation**. Par défaut :
+   `%LocalAppData%\Programs\Launcher`
+   (dans ton profil utilisateur, **aucun droit administrateur requis**).
+   Tu peux choisir un autre dossier avec **Parcourir…** ; le chemin final
+   est toujours affiché avant l'installation.
+4. Laisse ou décoche les **raccourcis Bureau** et **menu Démarrer**.
+5. Clique sur **Installer**. La progression réelle du téléchargement et
+   de l'extraction est affichée, et tu peux annuler : une installation
+   interrompue ne laisse pas de fichiers à moitié installés.
+6. À la fin, clique sur **Lancer Launcher**, ou utilise le raccourci créé.
 
-- **Correction de cap demandée par Liam** : la v0.7.3 avait supprimé les animations et forcé le rendu logiciel, il refuse. **Retour à l'état visuel v0.7.2** : animations de transition restaurées (fondu entrant + glissement des pages, modules et panneau contextuel), ombres et halos restaurés, halo violet de la fenêtre principale restauré, **plus de rendu logiciel forcé**. Seul le correctif anti-fantôme du ComboBox, neutre visuellement, est conservé (texte de sélection dessiné une seule fois, zone éditable masquée en `Collapsed`, coche des cases en visibilité).
-- **Le vrai bug, l'intervalle** : sélectionner un autre intervalle restait sur « toutes les 30 minutes », paramètre non pris en compte, malgré la persistance v0.7.2. Le menu déroulant est remplacé par une **rangée de boutons d'options à clic direct** (15 min / 30 min / 1 h / 2 h) : le clic écrit en base, relit la valeur réellement persistée, et l'affichage (bouton actif + texte « Intervalle actuel : … ») suit cette valeur relue. Aucun popup, aucun réalignement ne peut écraser le choix. Logique pure et testée dans `WatchIntervalSelector`.
-- Seul le retest réel de Liam tranche : l'exe n'est pas lancé sous Windows côté développement.
+### Ce que l'installateur refuse, par sécurité
 
-## Clignotement des menus, second correctif (v0.7.3)
+Pour ne jamais écraser tes fichiers personnels, ces destinations sont
+refusées : **Téléchargements, Documents, Bureau**, racine d'un disque,
+ton profil utilisateur, `Program Files`, le dossier Windows et les
+chemins réseau. Les fichiers temporaires de téléchargement vont dans
+`%TEMP%`, jamais dans Téléchargements ni Documents.
 
-- Le clignotement des menus déroulants persistait en réel sur la v0.7.2 (vidéo de Liam le 19/12 : menu de l'intervalle qui clignote, « Toutes les 15 minutes » en fantôme sous le champ, traces pendant les transitions Général/Notifications). Correctif différent de la v0.7.2 : **plus aucune animation de transition** (fondu entrant et glissement supprimés, remplacement instantané des pages et modules, panneau contextuel instantané), **popup ComboBox non transparent** (`AllowsTransparency=False`, fenêtre classique, coins carrés, plus de fenêtre superposée), **rendu logiciel WPF forcé** au démarrage (la RTX 3060 de Liam est en erreur 43 sous Windows, le rendu matériel n'y est pas fiable ; l'interface légère et sans animation s'y prête), halos de focus et ombres des conteneurs parents retirés, fonds semi-transparents du design system rendus opaques, texte de sélection du ComboBox dessiné une seule fois (zone éditable masquée en `Collapsed`, présentateur masqué en mode éditable), coche des cases à cocher en visibilité plutôt qu'en opacité.
-- Seul le retest réel de Liam tranche : l'exe n'est pas lancé sous Windows côté développement.
+Un dossier non vide étranger est aussi refusé. En revanche, réinstaller
+par-dessus une installation Launcher existante (reconnue par sa trace
+`install-record.json`) est accepté : c'est le chemin de mise à jour.
 
-## Réinitialisation et correctifs d'affichage (v0.7.2)
+### Vérifications effectuées avant extraction
 
-- **Bouton « Réinitialiser l'app »** (Paramètres → Général → Données locales, demandé par Liam) : confirmation claire d'abord (défaut sur Non), puis l'ancien dossier de données est **renommé en sauvegarde datée** à côté de l'actuel, jamais supprimé, un dossier vide est recréé et l'app redémarre comme si elle venait d'être installée (jeux, projets, notes et réglages à zéro, premier enregistrement des jeux à refaire). Les clés IGDB et SteamGridDB en user secrets, hors du dossier, restent intactes. Verrous gérés dans l'ordre : surveillance arrêtée et attendue, pools SQLite vidés avant chaque tentative de renommage (retenté quelques fois), tray fermé avant la relance (pas d'icône fantôme ni de double instance). En cas d'échec, les données actuelles sont intactes et l'arrière-plan repart.
-- **Menus déroulants et cases à cocher qui clignotaient** : le popup ComboBox n'a plus ni animation de fondu ni ombre portée sur fenêtre transparente, son fond et ses éléments sont 100 % opaques (plus de cartes visibles en transparence par-dessus le contenu). Les transitions de pages (Paramètres Général/Notifications et modules) remplacent le contenu immédiatement, seule la nouvelle page entre en fondu, et les horloges d'animation sont retirées à la fin : plus de traces de l'autre page ni de calque animé sous les contrôles.
-- **Intervalle de vérification** : choisir 15 minutes restait affiché 30. Le choix est maintenant persisté dès le changement et à la fermeture du menu, puis relu en base pour que l'affichage suive toujours la valeur réellement enregistrée.
+- **HTTPS obligatoire** pour le manifeste et le fichier téléchargé
+  (aucun téléchargement public en HTTP).
+- **SHA-256 vérifié** : si l'empreinte du fichier reçu ne correspond pas
+  au manifeste, l'installation s'arrête avant toute extraction.
+- **Signature du manifeste** (ECDSA) vérifiée si une clé publique est
+  configurée : un manifeste modifié ou non signé est refusé.
+- **Contenu contrôlé** : l'exécutable attendu doit être présent et aucun
+  fichier ne peut s'extraire hors du dossier choisi.
 
-## Derniers correctifs (v0.7.1)
+### Configuration avancée de la source
 
-- **Paramètres appliqués immédiatement** : changer l'intervalle de vérification réveille tout de suite la surveillance, qui recalcule l'échéance depuis la dernière vérification (raccourcir peut déclencher une vérification immédiate, allonger la repousse) ; réactiver la surveillance lance une vérification immédiate, la désactiver gare la boucle sans vérification ; notifications Windows relues à chaque alerte ; démarrage avec Windows appliqué dans le registre dès le basculement. Plus aucun réglage n'attend la fin du cycle en cours ni un redémarrage.
-- **Paramètres fusionnés** : les zones Général et Gaming Hub, quasi identiques, ne font plus qu'une seule zone Général (démarrage, surveillance, bibliothèque, version, données) ; Notifications reste distincte et le réglage Notifications Windows n'existe plus qu'à un seul endroit. Aucun réglage perdu.
-- **Textes collés** : les en-têtes titre + compteur/valeur (File Manager « EMPLACEMENTS RAPIDES » + nombre d'emplacements, Hardware Monitor, Network Monitor, Backup Manager) ne se collent plus : le dernier élément du DockPanel ne remplit plus l'espace restant et garde une marge.
+L'URL du manifeste est visible et modifiable dans l'installateur.
+Par ordre de priorité : argument `--manifest-url https://…`, variable
+d'environnement `LAUNCHER_MANIFEST_URL`, fichier `installer.config.json`
+à côté de l'installateur, puis l'URL par défaut embarquée (placeholder
+pour l'instant). Exemple de `installer.config.json` :
 
-## Retours de test réel (v0.7.0)
-
-- **Project Manager** : le pourcentage suit immédiatement les étapes cochées. État automatique (en cours par défaut, terminé quand toutes les étapes sont cochées, retour en cours si on décoche), plus de choix manuel ; bouton pause/reprendre (⏸/▶) à côté de « Supprimer le projet », pause persistée en base. Un projet en pause ne passe pas terminé tout seul : à la reprise, l'état automatique est recalculé.
-- **Navigation** : le surlignage violet suit le module actif (il restait figé sur Gaming Hub).
-- **Notes** : titre renommable dans l'éditeur (étiquette « Titre de la note »), persisté en base, liste mise à jour en direct, notes existantes conservées.
-- **Game Tracker supprimé** (module, navigation, vues, services, modèles). Choix documenté : la table `tracker_entries` et ses données restent en place dans `lumiz.db`, sans usage, pour ne casser aucune base existante ; la migration du JSON historique et l'inclusion du dossier historique dans les sauvegardes restent assurées.
-- **Paramètres** : vrais réglages persistés en base avec effet réel — démarrage avec Windows, surveillance des nouveaux jeux, intervalle de vérification (15/30/60/120 min, relu à chaque cycle, effet sans redémarrage), notifications Windows désactivables (la notification reste dans l'app), effacement de l'historique des notifications. Les catégories décoratives ont été retirées.
-- **Textes entiers** : plus aucun texte tronqué par `TextTrimming` dans les modules, retour à la ligne partout (listes, cartes, chemins), styles de texte du design system en `Wrap`, fenêtre de confirmation à hauteur automatique avec défilement si besoin.
-
-## Correctifs (v0.6.1)
-
-Trois bugs signalés après le test réel de la v0.6.0 : texte invisible dans les champs de saisie (le `PART_ContentHost` des templates TextBox ne recevait pas le `Foreground`, texte noir sur fond sombre), défilement molette/pavé tactile bloqué dans certains écrans (défilement au pixel dans listes et grilles, style ScrollViewer implicite, transmission du défilement au parent quand le contrôle interne est en butée, zone de module défilable), et sauvegardes supprimées restant affichées dans le Backup Manager (liste relue depuis le disque, surveillance du dossier, rafraîchissement à chaque affichage).
-
-## Interface (v0.6.0)
-
-Nouvelle identité visuelle : fond bleu-noir froid, accent violet électrique vers cyan, boutons plats très arrondis, cartes épurées, nouveau logo (L blanc sur tuile dégradée violet-cyan). L'ancienne identité jaune/dorée est abandonnée ; des tests garde-fous empêchent son retour dans les XAML. Aucun changement fonctionnel : base SQLite, modèle incrémental, décisions, arrière-plan, notifications et démarrage automatique inchangés.
-
-## Données et modèle incrémental (v0.5.0)
-
-Toutes les données vivent dans une base SQLite unique : `%LocalAppData%\Laboratoire Lumiz\Lumiz Launcher\lumiz.db` (jeux, décisions, projets et étapes, notes, suivi des jeux, réglages, notifications), schéma versionné (v4). Au premier lancement, les anciens fichiers JSON (`library.json`, `projects.json`, `notes.json`, `games.json`) sont migrés automatiquement, une seule fois, avec vérification des compteurs ; les JSON sont conservés en `.bak` et jamais supprimés.
-
-Comme Lumiz Search, la base est la source de vérité et tout est incrémental :
-
-- Une fois un jeu enregistré (reconnaissance certaine ou réponse « oui »), il est gardé en base et n'est **jamais réindexé** à chaque lancement. Le bouton **« Rechercher les nouveautés »** n'analyse que les applications jamais vues ; seul le bouton explicite **« Réindexer complètement »** (avec confirmation) relance une reconnaissance complète, en respectant les réponses « non » et « ignorer » déjà données.
-- Les réponses **oui / non / ignorer / reporter** sont enregistrées durablement (table `game_decisions` : `confirmed`, `rejected`, `ignored`, `deferred`, avec date et nom) et la même question n'est **jamais reposée**, ni au scan, ni en arrière-plan, ni après redémarrage. Les applications reportées restent répondables dans la section **« À vérifier »** du Gaming Hub, sans jamais être re-notifiées.
-- La surveillance d'arrière-plan ne traite que les nouveautés et les disparitions : un jeu connu dont l'exécutable a disparu est marqué non installé (`is_installed=0`), sans suppression ni question, et redevient installé s'il réapparaît.
-- Une notification déjà signalée n'est jamais re-signalée, même après effacement de l'historique et redémarrage (clés anti-doublon durables, table `notification_dedupe_keys`).
-- Projets, notes et réglages sont restaurés au lancement depuis la base et sauvegardés immédiatement à chaque modification, en upserts ciblés : aucun rechargement destructeur (pas de suppression globale + réinsertion).
-
-## Environnement
-
-- Windows 10/11 64 bits
-- .NET 10 SDK
-- Visual Studio récent ou Visual Studio Code avec l'extension C#
-- WPF
-
-## Démarrer en développement
-
-Depuis la racine du dépôt :
-
-```powershell
-dotnet restore .\LumizLauncher\LumizLauncher.csproj
-dotnet build .\LumizLauncher\LumizLauncher.csproj
-dotnet run --project .\LumizLauncher\LumizLauncher.csproj
+```json
+{ "manifestUrl": "https://example.invalid/launcher/manifest.json" }
 ```
 
-## Modules disponibles
+---
 
-### Gaming Hub
-- Bibliothèque locale de jeux.
-- Découverte des applications installées à partir du registre Windows.
-- Reconnaissance des jeux via IGDB (authentification Twitch), jaquettes via SteamGridDB.
-- Détection locale : registre Windows et chemins Steam/Epic/GOG.
-- Ajout automatique des correspondances à très haute confiance, confirmation pour les cas incertains.
-- Métadonnées et jaquettes mises en cache dans la base SQLite et en local.
-- Clés API dans les user secrets uniquement : `Igdb:ClientId`, `Igdb:ClientSecret`, `SteamGridDb:ApiKey`.
+## Premier lancement
 
-### Arrière-plan (v0.4.0, incrémental depuis v0.5.0)
-- Après le premier enregistrement des jeux, l'app reste dans la zone de notification et démarre avec Windows (clé Run HKCU, argument `--background`, réglable dans Paramètres → Général).
-- Vérification des nouveaux jeux à l'intervalle choisi dans les Paramètres (15/30/60/120 min, 30 par défaut) et au retour de veille, sans polling agressif, uniquement en incrémental (nouveautés + disparitions, aucune réindexation des jeux connus).
-- Jeu certain : ajouté automatiquement. Doute : notification Windows + notification persistée dans l'app, sans ajout, répondable dans « À vérifier » et jamais re-signalée.
-- Aucune surveillance avant le premier scan réussi.
+Au premier lancement, Launcher crée son dossier de données, affiche un
+message de bienvenue (une seule fois) et lance la première détection de
+tes jeux, avec progression visible jusqu'à la fin. Rien à sélectionner,
+rien à configurer : les jeux reconnus avec certitude sont ajoutés, les
+outils sont ignorés en silence, et seuls les doutes réels te sont posés —
+une fois, jamais deux.
 
-### Project Manager
-- Création et suppression de projets.
-- Étapes personnalisées, cochables et réordonnables.
-- Progression automatique.
-- Notes et informations importantes.
-- État automatique : en cours par défaut, terminé quand toutes les étapes sont cochées ; pause/reprendre par bouton ⏸/▶, persistée.
-- Sauvegarde locale avec récupération depuis une copie de secours.
+Les jaquettes et métadonnées viennent d'IGDB (et de SteamGridDB en
+repli). Si tu configures tes propres clés API, elles restent sur ta
+machine, dans les *user secrets* .NET, hors du dossier de données et
+jamais dans un dépôt.
 
-### Notes
-- Notes multiples, titre renommable dans l'éditeur et persisté en base.
-- Sauvegarde automatique après une courte pause de saisie.
-- Historique local et copie de secours.
+---
 
-### File Manager
-- Accès rapide au Bureau, Documents, Téléchargements, Images, Musique, Vidéos, profil utilisateur et dossiers système.
-- Ouverture dans l'Explorateur Windows et copie du chemin.
+## Personnaliser le nom affiché
 
-### Hardware Monitor
-- Détection du processeur et de la carte graphique.
-- Utilisation de la mémoire vive.
-- Occupation et espace libre du disque système.
-- Actualisation périodique. Les températures matérielles ne sont pas encore exposées par cette première version.
+La version publique peut porter **ton** nom. Depuis un terminal
+(PowerShell ou Invite de commandes), dans le dossier d'installation :
 
-### Network Monitor
-- Détection des interfaces réseau.
-- État, type, vitesse de liaison et adresse IPv4.
-- Débits entrants et sortants actualisés chaque seconde.
+```powershell
+.\Launcher.exe --set-display-name "Mon Nom"
+.\Launcher.exe --get-display-name
+.\Launcher.exe --reset-display-name
+```
 
-### Backup Manager
-- Création d'archives ZIP des données locales des modules.
-- Vérification de l'archive après création.
-- Export vers l'emplacement choisi.
-- La restauration guidée n'est pas encore implémentée.
+- `--set-display-name "Mon Nom"` enregistre le nom (1 à 40 caractères,
+  sans caractère de chemin ni de contrôle).
+- `--get-display-name` affiche le nom actuel.
+- `--reset-display-name` revient au nom par défaut, « Launcher ».
 
-### Toolbox
-- Accès direct aux outils Windows : Gestionnaire des tâches, Gestionnaire de périphériques, Services, Observateur d'événements, Gestion des disques, Informations système, diagnostic DirectX, Moniteur de ressources, Panneau de configuration, Paramètres, Invite de commandes et PowerShell.
+Le nouveau nom est visible au prochain démarrage : titre de la fenêtre,
+marque dans l'interface, et le champ de recherche devient
+**« Rechercher dans Mon Nom »**. Le nom est stocké uniquement dans ton
+dossier de données local.
 
-### System Cleaner
-- Analyse du dossier temporaire de l'utilisateur.
-- Nettoyage limité aux fichiers directement présents dans ce dossier et âgés d'au moins 7 jours.
-- Aucun parcours des sous-dossiers.
-- Confirmation avant suppression ; les fichiers verrouillés ou inaccessibles sont ignorés.
+---
 
-### Espace de travail
-- Navigation latérale.
-- Centre de notifications.
-- Actions rapides Windows.
-- Réduction dans la zone de notification.
-- Paramètres réels persistés en base : démarrage avec Windows, surveillance, intervalle de vérification, notifications Windows.
+## Signalez un bug
+
+Dans **Paramètres**, le bouton **« Signalez un bug »** ouvre un
+formulaire simple : décris le problème avec tes mots, puis envoie.
+
+**Ce qui est envoyé, et seulement ça :**
+
+- le texte que tu as saisi (4000 caractères maximum) ;
+- la version de l'application (par exemple `0.9.0`) ;
+- un identifiant aléatoire du rapport (pour éviter les doublons en cas
+  de réessai) et son horodatage.
+
+**Ce qui n'est jamais envoyé :** aucun nom d'utilisateur, aucun nom de
+machine, aucun chemin de fichier, aucun journal, aucune liste de jeux,
+aucun identifiant d'installation, aucune clé API. N'écris donc pas
+d'information personnelle dans le texte si tu ne veux pas la partager.
+
+Envois limités côté application (1 par minute, 5 par jour). Hors ligne,
+le rapport reste en file locale sur ta machine et part au prochain
+démarrage avec connexion. Tant que le serveur de rapports public n'est
+pas ouvert, l'endpoint est un placeholder (`example.invalid`) : les
+rapports restent en file locale et **aucun serveur n'est contacté**.
+Contrat technique complet : [`docs/bug-report-contract.md`](docs/bug-report-contract.md).
+
+---
+
+## Réinitialiser l'application
+
+**Paramètres → Réinitialiser l'app** repart de zéro sans rien détruire :
+après confirmation, l'application redémarre et l'ancien dossier de
+données est **renommé en sauvegarde datée** à côté du nouveau (jamais
+supprimé, jamais écrasé). Tes clés API en *user secrets*, hors du
+dossier, restent intactes. Si tu changes d'avis, l'ancienne sauvegarde
+est toujours là.
+
+---
+
+## Désinstallation
+
+Trois chemins, au choix :
+
+1. **Double-clique `Uninstall Launcher.exe`** dans le dossier
+   d'installation (icône disque sombre à croix orange, volontairement
+   très différente de celle de l'application et de l'installateur).
+2. Depuis un terminal : `.\Launcher.exe --uninstall`
+3. Depuis l'application : **Paramètres → Général → Désinstaller**.
+
+Le désinstallateur affiche le dossier concerné et te laisse le choix :
+
+- **Garder mes données** (par défaut) : réglages, bibliothèque et clés
+  restent sur ta machine pour une future réinstallation.
+- **Supprimer aussi les données** : le dossier de données, ses
+  sauvegardes datées de réinitialisation et les clés API sont retirés.
+
+Il ferme proprement l'application si elle tourne (jamais tuée de force),
+retire le démarrage automatique et les raccourcis seulement s'ils
+pointent réellement sur Launcher, et ne supprime que les fichiers que
+l'installation avait posés. **Tes jeux et tes fichiers personnels ne
+sont jamais touchés.** Aucun droit administrateur n'est requis.
+
+---
+
+## Confidentialité
+
+- **Local d'abord** : bibliothèque, projets, notes, réglages et
+  notifications vivent dans une base SQLite sur ta machine. Pas de
+  compte, pas de télémétrie, pas de suivi.
+- **Réseau limité et explicite** : téléchargement de l'application par
+  l'installateur (HTTPS, vérifié par SHA-256), jaquettes/métadonnées
+  IGDB et SteamGridDB, et rapports de bug que **tu** envoies
+  (texte + version seulement, voir ci-dessus).
+- **Clés API personnelles** en *user secrets* .NET, hors du dossier de
+  données, jamais versionnées, jamais envoyées.
+- **Aucune adresse privée** n'est codée en dur dans l'application ni
+  dans l'installateur ; les endpoints publics sont configurables et en
+  HTTPS uniquement.
+
+---
 
 ## Données locales
 
-Les données utilisateur sont stockées dans :
-
-`%LOCALAPPDATA%\Laboratoire Lumiz\Lumiz Launcher\`
-
-- Base unique : `lumiz.db` (jeux, projets, notes, réglages, notifications, cache IGDB/SteamGridDB ; l'ancienne table `tracker_entries` est conservée sans usage depuis la suppression du Game Tracker en v0.7.0)
-- Jaquettes téléchargées : `GamingHub\Covers\`
-- Les anciens JSON sont conservés en `.bak` après migration, jamais supprimés.
-
-Les sauvegardes exportées sont des archives ZIP. Les clés API doivent rester dans les .NET User Secrets et ne doivent jamais être ajoutées au dépôt.
-
-## Structure
+Dossier de données de la version publique :
 
 ```text
-LumizLauncher/
-├── Core/                 # Contrats et services communs
-├── Infrastructure/       # Intégrations Windows
-├── Modules/
-│   ├── BackupManager/
-│   ├── FileManager/
-│   ├── GamingHub/
-│   ├── HardwareMonitor/
-│   ├── NetworkMonitor/
-│   ├── Notes/
-│   ├── ProjectManager/
-│   ├── SystemCleaner/
-│   └── Toolbox/
-├── UI/
-└── Assets/
+%LocalAppData%\Launcher\
+├── launcher.db            base unique (jeux, projets, notes, réglages,
+│                          notifications, cache de métadonnées)
+├── GamingHub\Covers\      jaquettes téléchargées
+└── BugReports\            rapports en file locale (si hors ligne)
 ```
 
-## Principes de développement
+Les sauvegardes de réinitialisation sont des dossiers datés à côté de
+`%LocalAppData%\Launcher\`. Les exports du Backup Manager sont des
+archives ZIP. Une mise à jour ne supprime jamais tes données.
 
-- Fonctionnement local en priorité.
-- Modules séparés et extensibles.
-- Les données utilisateur ne doivent pas être supprimées lors d'une mise à jour.
-- Les actions destructrices demandent une confirmation.
-- Les secrets ne sont jamais versionnés.
-- Les fichiers générés (`bin/`, `obj/`) restent hors du dépôt.
+---
 
-## Validation
+## Dépannage
 
-Une compilation Windows avec le SDK .NET 10 est automatisée via GitHub Actions pour la branche de développement.
+- **L'installateur ne télécharge rien / erreur de manifeste** : si l'URL
+  affichée contient `example.invalid`, c'est le placeholder — la
+  distribution publique n'est pas encore ouverte (voir en haut de page).
+  Sinon, vérifie ta connexion et que l'URL commence par `https://`.
+- **SmartScreen « éditeur inconnu »** : attendu pour un binaire récent
+  sans longue réputation. Ne continue que si le fichier vient du lien
+  officiel et que son SHA-256 correspond à l'empreinte publiée.
+- **Un jeu n'apparaît pas** : lance un nouveau scan depuis le Gaming Hub ;
+  s'il manque encore, ajoute-le à la main via Paramètres → Général
+  (exe, raccourci ou dossier). Un ajout manuel n'est jamais retiré par
+  les scans.
+- **Une jaquette est absente** : un placeholder propre s'affiche et la
+  récupération est retentée au scan suivant ; ce n'est jamais bloquant.
+- **Launcher semble déjà ouvert** : c'est l'instance unique — la fenêtre
+  existante revient au premier plan, y compris depuis la zone de
+  notification.
+- **Repartir de zéro sans perdre l'ancien** : Paramètres →
+  Réinitialiser l'app (sauvegarde datée conservée).
+
+---
+
+## Pour les développeurs
+
+### Structure du dépôt
+
+```text
+LumizLauncher/            application WPF (modules, services, UI)
+installer/
+  InstallLauncher/        installateur public en ligne (WinForms)
+  UninstallLauncher/      désinstallateur public autonome
+  packaging/              payload zip + manifeste (+ signature)
+  tests/                 tests isolés de l'installateur
+server/                   endpoint de distribution/rapports (privé)
+docs/                     contrats et plans de distribution
+tests/                    tests isolés du cœur de l'application
+```
+
+### Deux saveurs, choisies à la compilation
+
+L'application se compile en deux saveurs **à la compilation** (pas un
+masquage à l'exécution) :
+
+```powershell
+# Saveur publique : « Launcher », bouton « Signalez un bug »,
+# nom d'affichage personnalisable, données %LocalAppData%\Launcher
+dotnet build LumizLauncher/LumizLauncher.csproj -c Release -p:LauncherFlavor=Public
+
+# Saveur privée (défaut) : identité propre, aucun bouton de rapport
+# de bug dans le binaire, données séparées
+dotnet build LumizLauncher/LumizLauncher.csproj -c Release
+```
+
+Le nom d'exécutable, le produit, l'instance unique, le démarrage Windows,
+l'identifiant *user secrets* et les chemins de données suivent la
+saveur : les deux peuvent coexister sur la même machine sans se marcher
+dessus.
+
+Endpoint de rapports de bug de la saveur publique (HTTPS public
+uniquement, placeholder par défaut) :
+
+```powershell
+dotnet build -p:LauncherFlavor=Public -p:LauncherBugReportEndpoint=https://rapports.example.fr/launcher/bug-reports
+```
+
+### Installateur, payload, serveur
+
+- Installateur et désinstallateur publics : WinForms minimal, aucune
+  dépendance NuGet, publication win-x64 autonome en fichier unique.
+  Détails : [`installer/README.md`](installer/README.md).
+- Packaging du payload public (zip + manifeste SHA-256, signature ECDSA
+  optionnelle, refus de tout fichier portant une marque privée) :
+  `installer/packaging/package_payload.py`.
+- Contrat des rapports de bug :
+  [`docs/bug-report-contract.md`](docs/bug-report-contract.md).
+- État et options de distribution publique :
+  [`docs/DISTRIBUTION-PUBLIQUE.md`](docs/DISTRIBUTION-PUBLIQUE.md) ;
+  plan de serveur de distribution isolé (préparé, **non exécuté**,
+  autorisation explicite requise) :
+  [`docs/SERVEUR-DISTRIBUTION-ISOLE.md`](docs/SERVEUR-DISTRIBUTION-ISOLE.md).
+
+### Tests
+
+```sh
+dotnet test tests/LumizLauncher.Tests -c Release
+dotnet run --project installer/tests/Installer.Tests -c Release
+python3 -m unittest discover -s installer/packaging -p 'test_*.py' -v
+python3 -m unittest discover -s server -p 'test_*.py' -v
+```
+
+Ces tests isolés valident la logique (détection, reconnaissance,
+réinitialisation, dialogues, saveurs, manifeste, hash, serveur), mais ne
+remplacent pas le test réel sous Windows : première installation,
+premier lancement, raccourcis et désinstallation se valident sur une
+machine Windows.
+
+### Principes
+
+- Fonctionnement local en priorité ; aucune donnée utilisateur supprimée
+  lors d'une mise à jour.
+- Les actions destructrices demandent une confirmation, choix sûr par
+  défaut.
+- Les secrets ne sont jamais versionnés ; les fichiers générés
+  (`bin/`, `obj/`) restent hors du dépôt.
+- Animations et identité visuelle bleu-noir violet-cyan conservées à
+  chaque correctif.
