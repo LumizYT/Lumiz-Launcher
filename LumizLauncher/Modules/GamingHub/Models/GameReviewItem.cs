@@ -70,8 +70,16 @@ public enum IgdbFailureKind
     None,
     /// <summary>Igdb:ClientId / Igdb:ClientSecret absents des user secrets.</summary>
     MissingKeys,
-    /// <summary>Twitch/IGDB a refusé les clés (HTTP 400/401/403).</summary>
+    /// <summary>Twitch/IGDB a refusé les clés (ancien libellé v0.9.7, gardé).</summary>
     AuthenticationRejected,
+    /// <summary>v0.9.8 : Twitch a refusé le jeton (id.twitch.tv, clés invalides).</summary>
+    TwitchTokenRejected,
+    /// <summary>v0.9.8 : jeton Twitch obtenu mais API IGDB refusée (401/403).</summary>
+    IgdbApiRejected,
+    /// <summary>v0.9.8 : HTTP 400 paramètres de requête, PAS une auth refusée.</summary>
+    BadRequest,
+    /// <summary>v0.9.8 : format de clé implausible, aucun appel réseau fait.</summary>
+    InvalidFormat,
     /// <summary>Pas de connexion vers Twitch/IGDB (DNS, timeout, hors ligne).</summary>
     Network,
     /// <summary>Limite IGDB atteinte (HTTP 429).</summary>

@@ -23,8 +23,8 @@ public sealed record AppResetResult(string DataDirectory, string? BackupDirector
 /// est recréé à sa place. Au redémarrage, la base lumiz.db est recréée
 /// proprement, aucun premier scan n'est marqué, les jeux/projets/notes/
 /// réglages repartent à zéro et le premier enregistrement des jeux est
-/// à refaire. Les clés IGDB et SteamGridDB vivent en user secrets, hors
-/// de ce dossier : elles restent intactes.
+/// à refaire. Les clés IGDB et SteamGridDB (DPAPI, v0.9.8) sont recopiées
+/// depuis la sauvegarde : elles restent intactes.
 ///
 /// Ce service est volontairement sans dépendance WPF : la confirmation
 /// et le redémarrage du processus sont gérés par l'app, la logique de
@@ -55,8 +55,8 @@ public static class AppResetService
             "Rien n'est supprimé définitivement : l'ancien dossier de données " +
             $"sera renommé en « {backupName} » à côté de l'actuel, " +
             "tu pourras le remettre en place à la main si besoin.\n\n" +
-            "Tes clés IGDB et SteamGridDB (user secrets, hors du dossier " +
-            "de données) restent intactes, pas besoin de les refaire.\n\n" +
+            "Tes clés IGDB et SteamGridDB restent intactes (conservées " +
+            "chiffrées pour ton compte Windows), pas besoin de les refaire.\n\n" +
             "Continuer ?";
     }
 
@@ -129,6 +129,19 @@ public static class AppResetService
         // Dossier recréé vide : au redémarrage, base recréée proprement,
         // aucun premier scan marqué, comme à l'installation.
         Directory.CreateDirectory(full);
+        // Clés API intégrées (v0.9.8, DPAPI dans le dossier de
+        // données) : recopiées depuis la sauvegarde datée, comme
+        // promis à la confirmation — pas besoin de les ressaisir.
+        // L'original reste aussi dans la sauvegarde, jamais supprimé.
+        if (backupDirectory is not null)
+        {
+            string savedKeys = Path.Combine(
+                backupDirectory, ApiCredentialsStore.FileName);
+            if (File.Exists(savedKeys))
+                File.Copy(savedKeys,
+                    Path.Combine(full, ApiCredentialsStore.FileName),
+                    overwrite: true);
+        }
         return new AppResetResult(full, backupDirectory);
     }
 
@@ -169,7 +182,7 @@ public static class AppResetService
     /// d'ouvrir la base, la fenêtre, le tray ou le moindre scan
     /// (voir ApplyPendingReset et App.OnStartup). L'ancien processus
     /// a alors quitté : plus aucun handle de l'app sur les données.
-    /// Les clés user secrets, hors du dossier, restent intactes.
+    /// Les clés API sont recopiées depuis la sauvegarde (v0.9.8).
     /// </summary>
     public static string RequestResetOnRestart(
         string dataDirectory, DateTime? now = null)

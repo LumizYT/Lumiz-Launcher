@@ -323,6 +323,7 @@ public partial class SettingsView : UserControl
                      // quasi identiques).
                 AddBackgroundSettings(panel);
                 AddLibrarySection(panel);
+                AddApiCredentialsSection(panel);
                 AddSection(panel, "Version de l'application",
                     $"{DisplayNameService.Load(DataDirectory)} · {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}");
                 AddSection(panel, "Données locales", DataDirectory);
@@ -424,6 +425,207 @@ public partial class SettingsView : UserControl
         buttons.Children.Add(addFolder);
         stack.Children.Add(buttons);
         stack.Children.Add(status);
+        panel.Children.Add(CreateCard(stack));
+    }
+
+
+    /// <summary>
+    /// Configuration intégrée des clés API (v0.9.8, correctif racine
+    /// du refus d'authentification du 24/12) : IGDB Client ID/Secret
+    /// et SteamGridDB, champs masqués, nettoyage des guillemets/
+    /// espaces collés, stockage DPAPI CurrentUser propre à cette
+    /// saveur, appliqué sans redémarrage. Anciens user secrets des
+    /// deux saveurs lus en repli. Boutons de test avec cause exacte
+    /// (étape, HTTP, message serveur assaini), aucun secret affiché
+    /// ni journalisé. Après enregistrement/test réussi, caches
+    /// négatifs invalidés : scan = retry candidats + jaquettes.
+    /// </summary>
+    private void AddApiCredentialsSection(StackPanel panel)
+    {
+        var stack = new StackPanel();
+        stack.Children.Add(CreateText(
+            "Clés API (IGDB / SteamGridDB)", 12,
+            (Brush)FindResource("LumizText"), FontWeights.SemiBold));
+        var description = CreateText(
+            "IGDB reconnaît tes jeux (application confidentielle Twitch, " +
+            "dev.twitch.tv/console/apps), SteamGridDB fournit des " +
+            "jaquettes en repli (steamgriddb.com, profil → API). " +
+            "Colle les valeurs ici : elles restent sur cet ordinateur, " +
+            "chiffrées pour ton compte Windows, propres à cette " +
+            "version de l'app, et s'appliquent sans redémarrage. " +
+            "Ne les colle jamais dans un chat. Les anciennes clés " +
+            "user secrets sont encore lues en repli si un champ est vide.",
+            10, (Brush)FindResource("LumizSecondaryText"), FontWeights.Normal);
+        description.Margin = new Thickness(0, 6, 0, 12);
+        stack.Children.Add(description);
+
+        ApiCredentials current;
+        ApiCredentials stored;
+        try
+        {
+            current = GameMetadataServices.CurrentCredentials();
+            stored = GameMetadataServices.CredentialsStore.LoadStored();
+        }
+        catch (Exception)
+        {
+            current = ApiCredentials.Empty;
+            stored = ApiCredentials.Empty;
+        }
+
+        var status = CreateText("", 10,
+            (Brush)FindResource("LumizSecondaryText"), FontWeights.Normal);
+        status.Margin = new Thickness(0, 10, 0, 0);
+
+        string StateLine(string label, string? effective, string? integrated) =>
+            effective is null
+                ? $"{label} : absente."
+                : integrated is not null
+                    ? $"{label} : enregistrée ici (chiffrée)."
+                    : $"{label} : trouvée dans les anciens user secrets (repli).";
+
+        void RefreshStatus(string? prefix = null)
+        {
+            ApiCredentials eff = GameMetadataServices.CurrentCredentials();
+            ApiCredentials sto =
+                GameMetadataServices.CredentialsStore.LoadStored();
+            status.Text = (prefix is null ? string.Empty : prefix + "\n") +
+                StateLine("IGDB Client ID", eff.IgdbClientId, sto.IgdbClientId) + "\n" +
+                StateLine("IGDB Client Secret", eff.IgdbClientSecret, sto.IgdbClientSecret) + "\n" +
+                StateLine("SteamGridDB", eff.SteamGridDbApiKey, sto.SteamGridDbApiKey);
+        }
+
+        PasswordBox MakeField(string label, bool hasEffective)
+        {
+            var caption = CreateText(label, 10,
+                (Brush)FindResource("LumizSecondaryText"),
+                FontWeights.SemiBold);
+            caption.Margin = new Thickness(0, 8, 0, 4);
+            stack.Children.Add(caption);
+            var box = new PasswordBox
+            {
+                PasswordChar = '•',
+                FontSize = 12,
+                Padding = new Thickness(10, 8, 10, 8),
+                Background = (Brush)FindResource("LumizInset"),
+                Foreground = (Brush)FindResource("LumizText"),
+                BorderBrush = (Brush)FindResource("LumizBorder"),
+                BorderThickness = new Thickness(1),
+                ToolTip = hasEffective
+                    ? "Valeur déjà présente (masquée) : laisse vide pour la garder, colle une nouvelle valeur pour la remplacer."
+                    : "Colle la valeur ici (masquée)."
+            };
+            stack.Children.Add(box);
+            return box;
+        }
+
+        PasswordBox igdbId = MakeField(
+            "IGDB — Client ID (Twitch)", current.IgdbClientId is not null);
+        PasswordBox igdbSecret = MakeField(
+            "IGDB — Client Secret (Twitch)", current.IgdbClientSecret is not null);
+        PasswordBox steamGrid = MakeField(
+            "SteamGridDB — clé API", current.SteamGridDbApiKey is not null);
+
+        var hint = CreateText(
+            "Champ laissé vide = valeur actuelle gardée. Guillemets et " +
+            "espaces collés par erreur sont nettoyés automatiquement.",
+            10, (Brush)FindResource("LumizMutedText"), FontWeights.Normal);
+        hint.Margin = new Thickness(0, 8, 0, 12);
+        stack.Children.Add(hint);
+
+        // Valeur à enregistrer : saisie nettoyée si présente, sinon
+        // valeur intégrée actuelle (jamais le repli recopié en dur).
+        ApiCredentials PendingCredentials()
+        {
+            ApiCredentials sto =
+                GameMetadataServices.CredentialsStore.LoadStored();
+            string? Pick(PasswordBox box, string? kept) =>
+                CredentialCleaner.Clean(box.Password) ?? kept;
+            return new ApiCredentials(
+                Pick(igdbId, sto.IgdbClientId),
+                Pick(igdbSecret, sto.IgdbClientSecret),
+                Pick(steamGrid, sto.SteamGridDbApiKey));
+        }
+
+        bool SavePending()
+        {
+            try
+            {
+                GameMetadataServices.SaveCredentials(PendingCredentials());
+                igdbId.Clear(); igdbSecret.Clear(); steamGrid.Clear();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                status.Text = "Enregistrement impossible : " + ex.Message;
+                return false;
+            }
+        }
+
+        var buttons = new WrapPanel();
+        Button MakeButton(string label, bool primary = false)
+        {
+            var button = new Button
+            {
+                Content = label,
+                Style = (Style)FindResource(primary
+                    ? "LumizPrimaryButtonStyle" : "LumizButtonStyle"),
+                Margin = new Thickness(0, 0, 8, 8)
+            };
+            buttons.Children.Add(button);
+            return button;
+        }
+
+        Button save = MakeButton("Enregistrer les clés", primary: true);
+        save.Click += (_, _) =>
+        {
+            if (SavePending())
+                RefreshStatus(
+                    "Clés enregistrées et appliquées sans redémarrage. " +
+                    "Teste IGDB / SteamGridDB, puis refais un scan : " +
+                    "les candidats conservés seront retentés.");
+        };
+
+        Button testIgdb = MakeButton("Tester IGDB");
+        testIgdb.Click += async (_, _) =>
+        {
+            if (!SavePending()) return;
+            testIgdb.IsEnabled = false;
+            status.Text = "Test IGDB en cours (jeton Twitch, puis API IGDB)…";
+            try
+            {
+                ApiTestResult result = await GameMetadataServices
+                    .CreateIgdbService().TestConnectionAsync();
+                RefreshStatus(result.Message);
+            }
+            catch (Exception ex)
+            {
+                status.Text = "Test IGDB impossible : " + ex.Message;
+            }
+            finally { testIgdb.IsEnabled = true; }
+        };
+
+        Button testSteamGrid = MakeButton("Tester SteamGridDB");
+        testSteamGrid.Click += async (_, _) =>
+        {
+            if (!SavePending()) return;
+            testSteamGrid.IsEnabled = false;
+            status.Text = "Test SteamGridDB en cours…";
+            try
+            {
+                ApiTestResult result = await GameMetadataServices
+                    .CreateSteamGridDbService().TestConnectionAsync();
+                RefreshStatus(result.Message);
+            }
+            catch (Exception ex)
+            {
+                status.Text = "Test SteamGridDB impossible : " + ex.Message;
+            }
+            finally { testSteamGrid.IsEnabled = true; }
+        };
+
+        stack.Children.Add(buttons);
+        stack.Children.Add(status);
+        RefreshStatus();
         panel.Children.Add(CreateCard(stack));
     }
 
@@ -615,7 +817,7 @@ public partial class SettingsView : UserControl
             "projets, notes et réglages à zéro, premier enregistrement " +
             "des jeux à refaire. L'ancien dossier de données est renommé " +
             "en sauvegarde datée, jamais supprimé, et tes clés IGDB et " +
-            "SteamGridDB restent intactes.",
+            "SteamGridDB (chiffrées) restent intactes.",
             10, (Brush)FindResource("LumizSecondaryText"), FontWeights.Normal);
         description.Margin = new Thickness(0, 6, 0, 12);
         stack.Children.Add(description);

@@ -396,8 +396,8 @@ public sealed class BackgroundGameWatchService : IDisposable
                 _sink.Notify(
                     "Surveillance des jeux en pause",
                     "Les clés IGDB sont absentes : les nouveaux jeux ne peuvent pas être " +
-                    "reconnus automatiquement. Enregistre Igdb:ClientId et Igdb:ClientSecret " +
-                    "dans les user secrets, puis relance un scan manuel.",
+                    "reconnus automatiquement. Saisis le Client ID et le Client Secret " +
+                    "dans Paramètres → Général → Clés API, teste IGDB, puis relance un scan manuel.",
                     dedupeKey: "background:igdb-unconfigured",
                     showToast: true);
                 return BackgroundWatchResult.Skip("Clés IGDB absentes.");

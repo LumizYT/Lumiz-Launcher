@@ -7,16 +7,16 @@ bleu-noir, violet électrique vers cyan, pensée pour le confort : tout est
 automatique, rien à configurer pour démarrer, et l'application reste légère
 en arrière-plan.
 
-- **Version : 0.9.4** (installateur ; application 0.9.2)
+- **Version : 0.9.8** (installateur et application)
 - **Plateforme : Windows 10/11, 64 bits**
 - **Dépôt :** [github.com/LumizYT/Lumiz-Launcher](https://github.com/LumizYT/Lumiz-Launcher)
   *(le nom du dépôt est historique ; l'application publique s'appelle
   simplement « Launcher »)*
 
-> **Téléchargement officiel — v0.9.4**
+> **Téléchargement officiel — v0.9.8**
 >
-> Télécharge uniquement **[Install Launcher.exe](https://github.com/LumizYT/Lumiz-Launcher/releases/download/v0.9.4/Install%20Launcher.exe)**
-> depuis la [release v0.9.4](https://github.com/LumizYT/Lumiz-Launcher/releases/tag/v0.9.4),
+> Télécharge uniquement **[Install Launcher.exe](https://github.com/LumizYT/Lumiz-Launcher/releases/download/v0.9.8/Install%20Launcher.exe)**
+> depuis la [release v0.9.8](https://github.com/LumizYT/Lumiz-Launcher/releases/tag/v0.9.8),
 > puis lance-le : c'est une installation Windows classique. Il
 > télécharge l'application depuis GitHub Releases, vérifie son
 > empreinte SHA-256 et l'installe dans le dossier que tu choisis
@@ -30,8 +30,8 @@ en arrière-plan.
 > SmartScreen peut afficher « éditeur inconnu » — choisis
 > « Informations complémentaires » puis « Exécuter quand même » si tu
 > fais confiance à cette source.
-> SHA-256 de `Install Launcher.exe` v0.9.4 :
-> `460787bb06e0905f7db7d1d68885d2a5cfb3b4e91a91d60a60abfaa13f8a5639`.
+> SHA-256 de `Install Launcher.exe` v0.9.8 : voir `SHA256SUMS.txt`
+> de la release v0.9.8.
 
 ---
 
@@ -206,8 +206,9 @@ les outils sont ignorés en silence, et seuls les doutes réels te sont
 posés — une fois, jamais deux.
 
 Les jaquettes et métadonnées viennent d'IGDB (et de SteamGridDB en
-repli). Tes clés API restent sur ta machine, dans les *user secrets*
-.NET, hors du dossier de données et jamais dans un dépôt.
+repli). Tes clés API restent sur ta machine : saisies dans
+**Paramètres → Général → Clés API**, chiffrées pour ton compte
+Windows (DPAPI), jamais dans un dépôt ni un chat.
 
 ---
 
@@ -240,32 +241,31 @@ la reconnaissance automatique ne peut pas trancher.
 6. Enregistre l'application, ouvre **Manage**, note le **Client ID**,
    puis clique sur **New Secret** pour générer le **Client Secret**.
 
-Enregistre ensuite ces deux valeurs dans les *user secrets* .NET de
-Launcher. Ouvre PowerShell et remplace uniquement les textes entre
-guillemets par tes propres valeurs :
+Enregistre ensuite ces deux valeurs **dans l'application** (v0.9.8,
+plus aucune commande à taper) :
 
-```powershell
-dotnet user-secrets set "Igdb:ClientId" "TON_CLIENT_ID" --id 29da673b-0b05-46ca-896d-05aa1aa58d1a
-dotnet user-secrets set "Igdb:ClientSecret" "TON_CLIENT_SECRET" --id 29da673b-0b05-46ca-896d-05aa1aa58d1a
-```
+1. Ouvre **Paramètres → Général → Clés API (IGDB / SteamGridDB)**.
+2. Colle le **Client ID** et le **Client Secret** dans les champs
+   masqués (guillemets et espaces collés par erreur sont nettoyés).
+3. Clique **Enregistrer les clés**, puis **Tester IGDB** : le test
+   dit exactement si le jeton Twitch et l'API IGDB acceptent tes
+   clés, ou quelle étape refuse et pourquoi (HTTP, message assaini,
+   aucun secret affiché).
+4. Lance un scan depuis le **Gaming Hub** : les candidats conservés
+   sont retentés, sans redémarrage de l'application.
 
-> **Ne colle jamais ton Client Secret dans un chat, une capture d'écran,
-> un rapport de bug ou le code source.** Les commandes ci-dessus le
-> stockent dans ton profil Windows, hors du dossier de données de
-> Launcher et hors du dépôt GitHub. Si tu génères un nouveau secret dans
-> Twitch, l'ancien cesse de fonctionner : relance alors la deuxième
-> commande avec le nouveau secret.
+> **Ne colle jamais ton Client Secret dans un chat, une capture
+> d'écran, un rapport de bug ou le code source.** Il est stocké
+> chiffré pour ton compte Windows (DPAPI), dans le dossier de
+> données de cette version de l'app. Si tu génères un nouveau secret
+> dans Twitch, l'ancien cesse de fonctionner : ressaisis le nouveau
+> dans Paramètres et reteste.
 
-Ferme complètement Launcher, rouvre-le, puis lance un scan depuis le
-**Gaming Hub**. Une correspondance IGDB certaine est ajoutée
-automatiquement, un outil sans correspondance est ignoré en silence et
-seul un doute réel te pose une question. Ta réponse est ensuite
-mémorisée.
-
-Si PowerShell répond que `dotnet` est introuvable, installe le
-[SDK .NET](https://dotnet.microsoft.com/download) puis rouvre PowerShell.
-Le SDK sert ici uniquement à enregistrer les secrets ; Launcher installé
-n'en a pas besoin pour fonctionner au quotidien.
+Une correspondance IGDB certaine est ajoutée automatiquement, un
+outil sans correspondance est ignoré en silence et seul un doute
+réel te pose une question. Ta réponse est ensuite mémorisée.
+Les anciennes clés *user secrets* .NET restent lues en repli si un
+champ est vide : rien à refaire si elles fonctionnaient déjà.
 
 ### 2. Configurer SteamGridDB (optionnel, jaquettes supplémentaires)
 
@@ -276,15 +276,15 @@ placeholder propre lorsqu'aucune jaquette IGDB n'est disponible.
 1. Crée un compte sur [SteamGridDB](https://www.steamgriddb.com/).
 2. Ouvre les préférences de ton compte, section **API**, et génère une
    clé API.
-3. Enregistre-la dans les mêmes *user secrets* :
+3. Colle-la dans **Paramètres → Général → Clés API**, champ
+   **SteamGridDB — clé API**, clique **Enregistrer les clés** puis
+   **Tester SteamGridDB** (cause exacte si la clé est refusée,
+   limite 429, réseau ou erreur serveur).
 
-```powershell
-dotnet user-secrets set "SteamGridDb:ApiKey" "TA_CLE_STEAMGRIDDB" --id 29da673b-0b05-46ca-896d-05aa1aa58d1a
-```
-
-Comme le Client Secret IGDB, cette clé ne doit jamais être publiée ni
-collée dans un chat. Ferme puis rouvre Launcher et relance un scan : les
-jaquettes manquantes seront retentées.
+Comme le Client Secret IGDB, cette clé ne doit jamais être publiée
+ni collée dans un chat. Elle est chiffrée pour ton compte Windows.
+Relance ensuite un scan : les jaquettes manquantes seront retentées
+(placeholder propre en attendant, jamais bloquant).
 
 ### 3. Régler Launcher dans les Paramètres
 
@@ -410,8 +410,8 @@ Contrat technique complet : [`docs/bug-report-contract.md`](https://github.com/L
 **Paramètres → Réinitialiser l'app** repart de zéro sans rien détruire :
 après confirmation, l'application redémarre et l'ancien dossier de
 données est **renommé en sauvegarde datée** à côté du nouveau (jamais
-supprimé, jamais écrasé). Tes clés API en *user secrets*, hors du
-dossier, restent intactes. Si tu changes d'avis, l'ancienne sauvegarde
+supprimé, jamais écrasé). Tes clés API chiffrées (DPAPI) restent
+intactes, pas besoin de les ressaisir. Si tu changes d'avis, l'ancienne sauvegarde
 est toujours là.
 
 ---
@@ -456,7 +456,7 @@ confirmation administrateur.
   l'installateur (HTTPS, vérifié par SHA-256), jaquettes/métadonnées
   IGDB et SteamGridDB, et rapports de bug que **tu** envoies
   (texte + version seulement, voir ci-dessus).
-- **Clés API personnelles** en *user secrets* .NET, hors du dossier de
+- **Clés API personnelles** chiffrées DPAPI pour ton compte Windows, dans le dossier de
   données, jamais versionnées, jamais envoyées.
 - **Aucune adresse privée** n'est codée en dur dans l'application ni
   dans l'installateur ; les endpoints publics sont configurables et en
@@ -472,6 +472,7 @@ Dossier de données de la version publique :
 %LocalAppData%\Launcher\
 ├── launcher.db            base unique (jeux, projets, notes, réglages,
 │                          notifications, cache de métadonnées)
+├── api-credentials.dpapi.json  clés API chiffrées (DPAPI, ton compte)
 ├── GamingHub\Covers\      jaquettes téléchargées
 └── BugReports\            rapports en file locale (si hors ligne)
 ```
@@ -499,15 +500,13 @@ archives ZIP. Une mise à jour ne supprime jamais tes données.
   le payload ou le manifeste à la main pour contourner l'erreur :
   l'installateur doit vérifier le manifeste et le SHA-256 avant
   d'extraire quoi que ce soit.
-- **Les jeux ne sont pas reconnus automatiquement** : vérifie que les
-  deux commandes IGDB ci-dessus ont été lancées avec le bon identifiant
-  `--id`, puis ferme complètement Launcher, rouvre-le et relance un scan.
-  Ne régénère pas le Client Secret Twitch sans raison : cela invalide
-  l'ancien. Si tu l'as régénéré, enregistre le nouveau dans les
-  *user secrets*.
-- **`dotnet` est introuvable dans PowerShell** : installe le SDK .NET,
-  ferme puis rouvre PowerShell, et relance les commandes de secrets.
-  Cela ne réinstalle pas Launcher et ne touche pas à ses données.
+- **Les jeux ne sont pas reconnus automatiquement** : ouvre
+  **Paramètres → Général → Clés API**, vérifie l'état affiché, clique
+  **Tester IGDB** et lis la cause exacte (jeton Twitch refusé, API
+  IGDB refusée, réseau, limite…). Corrige la saisie si besoin,
+  enregistre, reteste, puis relance un scan : aucun redémarrage
+  nécessaire, les candidats conservés sont retentés. Ne régénère pas
+  le Client Secret Twitch sans raison : cela invalide l'ancien.
 - **SmartScreen « éditeur inconnu »** : attendu pour un binaire récent
   sans longue réputation. Ne continue que si le fichier vient du lien
   officiel et que son SHA-256 correspond à l'empreinte publiée.

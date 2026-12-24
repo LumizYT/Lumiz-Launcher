@@ -351,6 +351,26 @@ public sealed class LumizDatabase
         }
     }
 
+    /// <summary>
+    /// Supprime les réponses négatives en cache d'un fournisseur
+    /// (v0.9.8, changement/test de clé réussi) et retourne leur
+    /// nombre. Positifs conservés.
+    /// </summary>
+    public int ClearNegativeMetadataCache(string provider)
+    {
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText =
+                "DELETE FROM metadata_cache WHERE provider=$p " +
+                "AND TRIM(payload_json) IN ('[]','{}');";
+            cmd.Parameters.AddWithValue("$p", provider);
+            return cmd.ExecuteNonQuery();
+        }
+    }
+
     // ---------- Migration depuis les JSON historiques ----------
 
     private string LegacyPath(params string[] parts) =>

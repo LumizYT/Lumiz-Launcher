@@ -156,7 +156,7 @@ public sealed class V085Tests : IDisposable
     {
         string coversDir = Path.Combine(_root, "Covers");
         var sgdb = new SteamGridDbApiService(
-            new SteamGridDbOptions("fake-key"), coversDir,
+            new SteamGridDbOptions("fake-steamgrid-key-0001"), coversDir,
             new HttpClient(new FailingSteamGridHandler()));
         // L'IOException simulée ne remonte plus : null, placeholder.
         Assert.Null(await sgdb.DownloadCoverAsync("what the golf?"));
@@ -188,7 +188,7 @@ public sealed class V085Tests : IDisposable
             Path.Combine(_root, "Covers"),
             http: new HttpClient(new ImageHandler()));
         var recognition = new GameRecognitionService(
-            new IgdbApiService(new IgdbOptions("fake-id", "fake-secret"),
+            new IgdbApiService(new IgdbOptions("fake-client-id-0001", "fake-client-secret-0001"),
                 new HttpClient(new ImageHandler())),
             covers: covers);
         int repaired = await recognition.RepairMissingCoversAsync(library);
@@ -224,9 +224,9 @@ public sealed class V085Tests : IDisposable
         // dossier aligné en 0.9.0 à l'intégration finale).
         string text = File.ReadAllText(Path.Combine(repoRoot,
             "LumizLauncher/LumizLauncher.csproj"));
-        Assert.Contains("<Version>0.9.7</Version>", text);
-        Assert.Contains("<AssemblyVersion>0.9.7.0</AssemblyVersion>", text);
-        Assert.Contains("<FileVersion>0.9.7.0</FileVersion>", text);
+        Assert.Contains("<Version>0.9.8</Version>", text);
+        Assert.Contains("<AssemblyVersion>0.9.8.0</AssemblyVersion>", text);
+        Assert.Contains("<FileVersion>0.9.8.0</FileVersion>", text);
     }
 
     private static string FindRepoRoot()

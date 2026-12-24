@@ -111,7 +111,7 @@ public sealed class V083Tests : IDisposable
     private static GameRecognitionService Recognition(
         FakeIgdbHandler handler, CoverCacheService? covers = null) =>
         new(new IgdbApiService(
-                new IgdbOptions("fake-id", "fake-secret"),
+                new IgdbOptions("fake-client-id-0001", "fake-client-secret-0001"),
                 new HttpClient(handler)),
             covers: covers);
 
@@ -347,7 +347,7 @@ public sealed class V083Tests : IDisposable
         var handler = new FakeIgdbHandler();
         var sgdbHandler = new FakeSteamGridHandler();
         var sgdb = new SteamGridDbApiService(
-            new SteamGridDbOptions("fake-key"), Path.Combine(_root, "Covers"),
+            new SteamGridDbOptions("fake-steamgrid-key-0001"), Path.Combine(_root, "Covers"),
             new HttpClient(sgdbHandler));
         var covers = new CoverCacheService(
             Path.Combine(_root, "Covers"), sgdb, new HttpClient(handler));
@@ -485,9 +485,9 @@ public sealed class V083Tests : IDisposable
         })
         {
             string text = File.ReadAllText(Path.Combine(root, csproj));
-            Assert.Contains("<Version>0.9.7</Version>", text);
-            Assert.Contains("<AssemblyVersion>0.9.7.0</AssemblyVersion>", text);
-            Assert.Contains("<FileVersion>0.9.7.0</FileVersion>", text);
+            Assert.Contains("<Version>0.9.8</Version>", text);
+            Assert.Contains("<AssemblyVersion>0.9.8.0</AssemblyVersion>", text);
+            Assert.Contains("<FileVersion>0.9.8.0</FileVersion>", text);
         }
         // Découverte multi-sources en lecture seule.
         string discovery = File.ReadAllText(Path.Combine(root,

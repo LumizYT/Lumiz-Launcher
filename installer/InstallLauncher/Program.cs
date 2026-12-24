@@ -99,7 +99,7 @@ internal static class Program
             Directory.CreateDirectory(directory);
             var entry = new StringBuilder()
                 .AppendLine("---- " + DateTimeOffset.Now.ToString("o"))
-                .AppendLine("Version : 0.9.4")
+                .AppendLine("Version : " + (typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "?"))
                 .AppendLine(Scrub(ex.ToString()))
                 .AppendLine();
             File.AppendAllText(logPath, entry.ToString(), Encoding.UTF8);

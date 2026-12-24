@@ -60,7 +60,7 @@ public sealed class MetadataTests : IDisposable
         var db = new LumizDatabase(_root);
         var handler = IgdbHandler();
         var igdb = new IgdbApiService(
-            new IgdbOptions("fake-id", "fake-secret"),
+            new IgdbOptions("fake-client-id-0001", "fake-client-secret-0001"),
             new HttpClient(handler), new DatabaseMetadataCache(db));
 
         var games = await igdb.SearchGamesAsync("Minecraft");
@@ -84,8 +84,8 @@ public sealed class MetadataTests : IDisposable
         var ex = await Assert.ThrowsAsync<IgdbUnavailableException>(
             () => igdb.SearchGamesAsync("Minecraft"));
         Assert.Equal(IgdbFailureKind.MissingKeys, ex.Kind);
-        Assert.Contains("Igdb:ClientId", ex.Message);
-        Assert.Contains("user-secrets set", ex.Message);
+        Assert.Contains("Paramètres", ex.Message);
+        Assert.Contains("Tester IGDB", ex.Message);
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public sealed class MetadataTests : IDisposable
             return "fake-image-bytes";
         });
         var sgdb = new SteamGridDbApiService(
-            new SteamGridDbOptions("fake-key"), Path.Combine(_root, "Covers"),
+            new SteamGridDbOptions("fake-steamgrid-key-0001"), Path.Combine(_root, "Covers"),
             new HttpClient(handler));
 
         var artwork = await sgdb.FindCoverAsync("Minecraft");
@@ -126,7 +126,7 @@ public sealed class MetadataTests : IDisposable
     public async Task Reconnaissance_exacte_steam_confirmee()
     {
         var igdb = new IgdbApiService(
-            new IgdbOptions("fake-id", "fake-secret"), new HttpClient(IgdbHandler()));
+            new IgdbOptions("fake-client-id-0001", "fake-client-secret-0001"), new HttpClient(IgdbHandler()));
         var recognition = new GameRecognitionService(igdb);
         var app = new GameEntry
         {

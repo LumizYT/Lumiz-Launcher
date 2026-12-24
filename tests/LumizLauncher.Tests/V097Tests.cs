@@ -73,7 +73,7 @@ public sealed class V097Tests : IDisposable
             "</IncludeNativeLibrariesForSelfExtract>", csproj);
         Assert.Contains("<PublishTrimmed>false</PublishTrimmed>", csproj);
         Assert.DoesNotContain("<PublishTrimmed>true</PublishTrimmed>", csproj);
-        Assert.Contains("<Version>0.9.7</Version>", csproj);
+        Assert.Contains("<Version>0.9.8</Version>", csproj);
     }
 
     [Fact]
@@ -120,10 +120,10 @@ public sealed class V097Tests : IDisposable
         Assert.Equal(2, counters.Unavailable);
         Assert.Equal(IgdbFailureKind.MissingKeys, counters.UnavailableKind);
         Assert.Contains("Clés IGDB absentes", counters.UnavailableHelp);
-        Assert.Contains("dotnet user-secrets set \"Igdb:ClientId\"",
-            counters.UnavailableHelp);
-        Assert.Contains("dotnet user-secrets set \"Igdb:ClientSecret\"",
-            counters.UnavailableHelp);
+        // v0.9.8 : configuration intégrée Paramètres, plus de
+        // commandes user-secrets à taper.
+        Assert.Contains("Paramètres", counters.UnavailableHelp);
+        Assert.Contains("Tester IGDB", counters.UnavailableHelp);
         Assert.Empty(library.Data.Decisions); // conservés, retry prochain scan
     }
 
@@ -135,16 +135,16 @@ public sealed class V097Tests : IDisposable
             Respond = _ => Status(HttpStatusCode.Unauthorized)
         };
         var recognition = new GameRecognitionService(new IgdbApiService(
-            new IgdbOptions("fake-id", "fake-secret"), new HttpClient(handler)));
+            new IgdbOptions("fake-client-id-0001", "fake-client-secret-0001"), new HttpClient(handler)));
         var apps = new[] { App("Minecraft"), App("Roblox"), App("Stumble Guys") };
         var results = await recognition.RecognizeApplicationsAsync(apps);
         Assert.All(results, r =>
             Assert.Equal(
-                IgdbFailureKind.AuthenticationRejected, r.Recognition.UnavailableKind));
+                IgdbFailureKind.TwitchTokenRejected, r.Recognition.UnavailableKind));
         // Plus 173 appels voués au même refus : un seul appel jeton.
         Assert.Equal(1, handler.Calls);
-        Assert.Contains("Authentification Twitch/IGDB refusée",
-            IgdbApiService.HelpMessage(IgdbFailureKind.AuthenticationRejected));
+        Assert.Contains("Authentification Twitch refusée",
+            IgdbApiService.HelpMessage(IgdbFailureKind.TwitchTokenRejected));
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public sealed class V097Tests : IDisposable
             Respond = _ => throw new HttpRequestException("DNS introuvable")
         };
         var igdb = new IgdbApiService(
-            new IgdbOptions("fake-id", "fake-secret"), new HttpClient(handler));
+            new IgdbOptions("fake-client-id-0001", "fake-client-secret-0001"), new HttpClient(handler));
         var ex = await Assert.ThrowsAsync<IgdbUnavailableException>(
             () => igdb.SearchGamesAsync("Minecraft"));
         Assert.Equal(IgdbFailureKind.Network, ex.Kind);
@@ -164,9 +164,9 @@ public sealed class V097Tests : IDisposable
     }
 
     [Theory]
-    [InlineData(400, IgdbFailureKind.AuthenticationRejected)]
-    [InlineData(401, IgdbFailureKind.AuthenticationRejected)]
-    [InlineData(403, IgdbFailureKind.AuthenticationRejected)]
+    [InlineData(400, IgdbFailureKind.TwitchTokenRejected)]
+    [InlineData(401, IgdbFailureKind.TwitchTokenRejected)]
+    [InlineData(403, IgdbFailureKind.TwitchTokenRejected)]
     [InlineData(429, IgdbFailureKind.RateLimited)]
     [InlineData(500, IgdbFailureKind.ServerError)]
     [InlineData(503, IgdbFailureKind.ServerError)]

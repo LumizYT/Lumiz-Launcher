@@ -87,7 +87,7 @@ public sealed class V082Tests : IDisposable
     private static GameRecognitionService Recognition(
         FakeIgdbHandler handler, IMetadataCache? cache = null) =>
         new(new IgdbApiService(
-            new IgdbOptions("fake-id", "fake-secret"),
+            new IgdbOptions("fake-client-id-0001", "fake-client-secret-0001"),
             new HttpClient(handler), cache));
 
     private static GameEntry App(string name, string exe, string? publisher = null) => new()
@@ -415,9 +415,9 @@ public sealed class V082Tests : IDisposable
         })
         {
             string text = File.ReadAllText(Path.Combine(root, csproj));
-            Assert.Contains("<Version>0.9.7</Version>", text);
-            Assert.Contains("<AssemblyVersion>0.9.7.0</AssemblyVersion>", text);
-            Assert.Contains("<FileVersion>0.9.7.0</FileVersion>", text);
+            Assert.Contains("<Version>0.9.8</Version>", text);
+            Assert.Contains("<AssemblyVersion>0.9.8.0</AssemblyVersion>", text);
+            Assert.Contains("<FileVersion>0.9.8.0</FileVersion>", text);
         }
         // Découverte complète : vues registre explicites, lecture seule.
         string discovery = File.ReadAllText(Path.Combine(root,

@@ -87,7 +87,7 @@ public sealed class V084Tests : IDisposable
 
     private static GameRecognitionService Recognition(FakeIgdbHandler handler) =>
         new(new IgdbApiService(
-            new IgdbOptions("fake-id", "fake-secret"), new HttpClient(handler)));
+            new IgdbOptions("fake-client-id-0001", "fake-client-secret-0001"), new HttpClient(handler)));
 
     private static GameEntry App(
         string name, string exe, string? publisher = null, string? source = "Registre") => new()
@@ -419,9 +419,9 @@ public sealed class V084Tests : IDisposable
         })
         {
             string text = File.ReadAllText(Path.Combine(root, csproj));
-            Assert.Contains("<Version>0.9.7</Version>", text);
-            Assert.Contains("<AssemblyVersion>0.9.7.0</AssemblyVersion>", text);
-            Assert.Contains("<FileVersion>0.9.7.0</FileVersion>", text);
+            Assert.Contains("<Version>0.9.8</Version>", text);
+            Assert.Contains("<AssemblyVersion>0.9.8.0</AssemblyVersion>", text);
+            Assert.Contains("<FileVersion>0.9.8.0</FileVersion>", text);
         }
         // Bouton manuel caché dans Paramètres > Bibliothèque.
         string settings = File.ReadAllText(Path.Combine(root,
