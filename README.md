@@ -40,6 +40,7 @@ en arrière-plan.
 - [Ce que fait Launcher](#ce-que-fait-launcher)
 - [Installation avec Install Launcher](#installation-avec-install-launcher)
 - [Premier lancement](#premier-lancement)
+- [Configurer l'application](#configurer-lapplication)
 - [Personnaliser le nom affiché](#personnaliser-le-nom-affiché)
 - [Signalez un bug](#signalez-un-bug)
 - [Réinitialiser l'application](#réinitialiser-lapplication)
@@ -195,16 +196,143 @@ d'environnement `LAUNCHER_MANIFEST_URL`, fichier `installer.config.json`
 ## Premier lancement
 
 Au premier lancement, Launcher crée son dossier de données, affiche un
-message de bienvenue (une seule fois) et lance la première détection de
-tes jeux, avec progression visible jusqu'à la fin. Rien à sélectionner,
-rien à configurer : les jeux reconnus avec certitude sont ajoutés, les
-outils sont ignorés en silence, et seuls les doutes réels te sont posés —
-une fois, jamais deux.
+message de bienvenue (une seule fois) et prépare la première détection de
+tes jeux, avec progression visible jusqu'à la fin. Pour que la
+reconnaissance automatique puisse identifier les jeux, configure d'abord
+tes clés IGDB comme expliqué dans
+[Configurer l'application](#configurer-lapplication), puis relance un
+scan depuis le Gaming Hub. Les jeux reconnus avec certitude sont ajoutés,
+les outils sont ignorés en silence, et seuls les doutes réels te sont
+posés — une fois, jamais deux.
 
 Les jaquettes et métadonnées viennent d'IGDB (et de SteamGridDB en
-repli). Si tu configures tes propres clés API, elles restent sur ta
-machine, dans les *user secrets* .NET, hors du dossier de données et
-jamais dans un dépôt.
+repli). Tes clés API restent sur ta machine, dans les *user secrets*
+.NET, hors du dossier de données et jamais dans un dépôt.
+
+---
+
+## Configurer l'application
+
+Launcher fonctionne sans compte Launcher. La configuration utile se fait
+en trois endroits : les clés IGDB pour reconnaître automatiquement les
+jeux, la clé SteamGridDB optionnelle pour davantage de jaquettes, et les
+**Paramètres** de l'application pour le comportement au quotidien.
+
+### 1. Configurer IGDB (reconnaissance automatique des jeux)
+
+IGDB sert à identifier les applications détectées, décider lesquelles
+sont des jeux, récupérer leurs métadonnées et leurs jaquettes. Sans ces
+clés, Launcher s'ouvre normalement et l'ajout manuel reste possible, mais
+la reconnaissance automatique ne peut pas trancher.
+
+1. Connecte-toi à Twitch, puis ouvre la
+   [console développeur Twitch](https://dev.twitch.tv/console/apps).
+   Twitch peut demander l'authentification à deux facteurs avant de
+   permettre la création d'une application.
+2. Clique sur **Register Your Application** / **Enregistrer votre
+   application**.
+3. Donne-lui un nom de ton choix, par exemple `Launcher personnel`.
+4. Dans **OAuth Redirect URLs**, saisis `https://localhost`.
+   Cette adresse n'est pas utilisée par Launcher pour te connecter : elle
+   est simplement demandée par le formulaire Twitch.
+5. Choisis une catégorie, par exemple **Game Integration**, puis
+   **Client Type : Confidential**.
+6. Enregistre l'application, ouvre **Manage**, note le **Client ID**,
+   puis clique sur **New Secret** pour générer le **Client Secret**.
+
+Enregistre ensuite ces deux valeurs dans les *user secrets* .NET de
+Launcher. Ouvre PowerShell et remplace uniquement les textes entre
+guillemets par tes propres valeurs :
+
+```powershell
+dotnet user-secrets set "Igdb:ClientId" "TON_CLIENT_ID" --id 29da673b-0b05-46ca-896d-05aa1aa58d1a
+dotnet user-secrets set "Igdb:ClientSecret" "TON_CLIENT_SECRET" --id 29da673b-0b05-46ca-896d-05aa1aa58d1a
+```
+
+> **Ne colle jamais ton Client Secret dans un chat, une capture d'écran,
+> un rapport de bug ou le code source.** Les commandes ci-dessus le
+> stockent dans ton profil Windows, hors du dossier de données de
+> Launcher et hors du dépôt GitHub. Si tu génères un nouveau secret dans
+> Twitch, l'ancien cesse de fonctionner : relance alors la deuxième
+> commande avec le nouveau secret.
+
+Ferme complètement Launcher, rouvre-le, puis lance un scan depuis le
+**Gaming Hub**. Une correspondance IGDB certaine est ajoutée
+automatiquement, un outil sans correspondance est ignoré en silence et
+seul un doute réel te pose une question. Ta réponse est ensuite
+mémorisée.
+
+Si PowerShell répond que `dotnet` est introuvable, installe le
+[SDK .NET](https://dotnet.microsoft.com/download) puis rouvre PowerShell.
+Le SDK sert ici uniquement à enregistrer les secrets ; Launcher installé
+n'en a pas besoin pour fonctionner au quotidien.
+
+### 2. Configurer SteamGridDB (optionnel, jaquettes supplémentaires)
+
+SteamGridDB est un repli pour les jaquettes : IGDB est essayé d'abord.
+Sans clé SteamGridDB, Launcher fonctionne toujours et affiche un
+placeholder propre lorsqu'aucune jaquette IGDB n'est disponible.
+
+1. Crée un compte sur [SteamGridDB](https://www.steamgriddb.com/).
+2. Ouvre les préférences de ton compte, section **API**, et génère une
+   clé API.
+3. Enregistre-la dans les mêmes *user secrets* :
+
+```powershell
+dotnet user-secrets set "SteamGridDb:ApiKey" "TA_CLE_STEAMGRIDDB" --id 29da673b-0b05-46ca-896d-05aa1aa58d1a
+```
+
+Comme le Client Secret IGDB, cette clé ne doit jamais être publiée ni
+collée dans un chat. Ferme puis rouvre Launcher et relance un scan : les
+jaquettes manquantes seront retentées.
+
+### 3. Régler Launcher dans les Paramètres
+
+Ouvre **Paramètres → Général**. Chaque réglage est enregistré et appliqué
+immédiatement, sans redémarrage de l'application :
+
+- **Démarrer avec Windows** : après le premier enregistrement des jeux,
+  Launcher démarre réduit dans la zone de notification. Décoche-le si tu
+  préfères l'ouvrir toi-même.
+- **Surveiller les nouveaux jeux en arrière-plan** : vérifie
+  périodiquement et au retour de veille si de nouveaux jeux sont
+  installés. Un jeu certain est ajouté automatiquement ; un doute crée
+  une notification sans ajout automatique.
+- **Intervalle de vérification** : choisis **15 min**, **30 min**,
+  **1 h** ou **2 h**. Le nouvel intervalle est relu et appliqué tout de
+  suite.
+- **Notifications** : dans la catégorie Notifications, règle les alertes
+  internes et Windows selon ce que tu veux voir.
+- **Bibliothèque et reconnaissance** : les jeux déjà enregistrés et tes
+  réponses sont conservés sans réindexation complète à chaque scan.
+
+### 4. Ajouter un jeu manuellement
+
+Si un jeu portable ou hors magasin n'apparaît pas après un scan :
+
+1. Ouvre **Paramètres → Général → Bibliothèque et reconnaissance**.
+2. Clique sur **Ajouter un jeu…** pour choisir son `.exe`, son raccourci
+   `.lnk`/`.url` ou son lanceur `.bat`/`.cmd`, ou sur
+   **Ajouter depuis un dossier…** pour choisir son dossier.
+3. Vérifie ou corrige le nom proposé, puis confirme l'ajout.
+
+Launcher cherche une jaquette IGDB, refuse les doublons sans écraser
+l'entrée existante et marque le jeu comme manuel : aucun scan ultérieur
+ne le retirera. L'ajout manuel complète la détection automatique, il ne
+la remplace pas.
+
+### 5. Vérifier que tout est configuré
+
+Après avoir enregistré les clés et rouvert Launcher :
+
+1. Lance un scan depuis le **Gaming Hub** et laisse la progression aller
+   jusqu'au bout.
+2. Vérifie les compteurs affichés : applications inspectées, jeux
+   ajoutés, ignorées et doutes réels.
+3. Ouvre un jeu ajouté et clique sur **Lancer** : le vrai exécutable du
+   jeu doit démarrer, jamais son icône ou sa jaquette.
+4. Si une jaquette manque, relance un scan plus tard : la récupération
+   est retentée et un échec d'image n'est jamais bloquant.
 
 ---
 
@@ -248,12 +376,12 @@ machine, aucun chemin de fichier, aucun journal, aucune liste de jeux,
 aucun identifiant d'installation, aucune clé API. N'écris donc pas
 d'information personnelle dans le texte si tu ne veux pas la partager.
 
-Envois limités côté application (1 par minute, 5 par jour). Hors ligne,
-le rapport reste en file locale sur ta machine et part au prochain
-démarrage avec connexion. Tant que le serveur de rapports public n'est
-pas ouvert, l'endpoint est un placeholder (`example.invalid`) : les
-rapports restent en file locale et **aucun serveur n'est contacté**.
-Contrat technique complet : [`docs/bug-report-contract.md`](docs/bug-report-contract.md).
+Envois limités côté application (1 par minute, 5 par jour). Le rapport
+part en HTTPS vers le serveur de rapports intégré à la version publique.
+Hors ligne ou si ce serveur est injoignable, il reste en file locale sur
+ta machine et un nouvel essai a lieu au prochain démarrage avec
+connexion.
+Contrat technique complet : [`docs/bug-report-contract.md`](https://github.com/LumizYT/Lumiz-Launcher/blob/lumiz/final-version/docs/bug-report-contract.md).
 
 ---
 
@@ -336,10 +464,21 @@ archives ZIP. Une mise à jour ne supprime jamais tes données.
 
 ## Dépannage
 
-- **L'installateur ne télécharge rien / erreur de manifeste** : si l'URL
-  affichée contient `example.invalid`, c'est le placeholder — la
-  distribution publique n'est pas encore ouverte (voir en haut de page).
-  Sinon, vérifie ta connexion et que l'URL commence par `https://`.
+- **L'installateur ne télécharge rien / erreur de manifeste** : vérifie
+  ta connexion, puis que l'URL du manifeste affichée commence par
+  `https://` et pointe vers la dernière release GitHub. Ne télécharge pas
+  le payload ou le manifeste à la main pour contourner l'erreur :
+  l'installateur doit vérifier le manifeste et le SHA-256 avant
+  d'extraire quoi que ce soit.
+- **Les jeux ne sont pas reconnus automatiquement** : vérifie que les
+  deux commandes IGDB ci-dessus ont été lancées avec le bon identifiant
+  `--id`, puis ferme complètement Launcher, rouvre-le et relance un scan.
+  Ne régénère pas le Client Secret Twitch sans raison : cela invalide
+  l'ancien. Si tu l'as régénéré, enregistre le nouveau dans les
+  *user secrets*.
+- **`dotnet` est introuvable dans PowerShell** : installe le SDK .NET,
+  ferme puis rouvre PowerShell, et relance les commandes de secrets.
+  Cela ne réinstalle pas Launcher et ne touche pas à ses données.
 - **SmartScreen « éditeur inconnu »** : attendu pour un binaire récent
   sans longue réputation. Ne continue que si le fichier vient du lien
   officiel et que son SHA-256 correspond à l'empreinte publiée.
@@ -404,17 +543,17 @@ dotnet build -p:LauncherFlavor=Public -p:LauncherBugReportEndpoint=https://rappo
 
 - Installateur et désinstallateur publics : WinForms minimal, aucune
   dépendance NuGet, publication win-x64 autonome en fichier unique.
-  Détails : [`installer/README.md`](installer/README.md).
+  Détails : [`installer/README.md`](https://github.com/LumizYT/Lumiz-Launcher/blob/lumiz/final-version/installer/README.md).
 - Packaging du payload public (zip + manifeste SHA-256, signature ECDSA
   optionnelle, refus de tout fichier portant une marque privée) :
   `installer/packaging/package_payload.py`.
 - Contrat des rapports de bug :
-  [`docs/bug-report-contract.md`](docs/bug-report-contract.md).
+  [`docs/bug-report-contract.md`](https://github.com/LumizYT/Lumiz-Launcher/blob/lumiz/final-version/docs/bug-report-contract.md).
 - État et options de distribution publique :
-  [`docs/DISTRIBUTION-PUBLIQUE.md`](docs/DISTRIBUTION-PUBLIQUE.md) ;
+  [`docs/DISTRIBUTION-PUBLIQUE.md`](https://github.com/LumizYT/Lumiz-Launcher/blob/lumiz/final-version/docs/DISTRIBUTION-PUBLIQUE.md) ;
   plan de serveur de distribution isolé (préparé, **non exécuté**,
   autorisation explicite requise) :
-  [`docs/SERVEUR-DISTRIBUTION-ISOLE.md`](docs/SERVEUR-DISTRIBUTION-ISOLE.md).
+  [`docs/SERVEUR-DISTRIBUTION-ISOLE.md`](https://github.com/LumizYT/Lumiz-Launcher/blob/lumiz/final-version/docs/SERVEUR-DISTRIBUTION-ISOLE.md).
 
 ### Tests
 
