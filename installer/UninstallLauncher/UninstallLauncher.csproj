@@ -26,16 +26,16 @@
     <ApplicationIcon>Assets\uninstaller.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <!-- Publication super légère : fichier unique autonome, trimmed,
-         compressé, bibliothèques natives incluses (auto-extraction).
-         WinForms + trimming demande la suppression explicite de
-         l'erreur SDK ; à valider au premier lancement Windows réel. -->
+    <!-- Publication : fichier unique autonome, compressé,
+         bibliothèques natives incluses (auto-extraction).
+         PublishTrimmed=false VOLONTAIREMENT (v0.9.4, même correctif
+         que l'installateur) : WinForms ne supporte pas le trimming,
+         qui pouvait fermer le programme silencieusement au
+         double-clic. Ne jamais réactiver le trimming ici. -->
     <PublishSingleFile>true</PublishSingleFile>
-    <PublishTrimmed>true</PublishTrimmed>
+    <PublishTrimmed>false</PublishTrimmed>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <_SuppressWinFormsTrimError>true</_SuppressWinFormsTrimError>
-    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>

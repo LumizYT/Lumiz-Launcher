@@ -7,16 +7,16 @@ bleu-noir, violet électrique vers cyan, pensée pour le confort : tout est
 automatique, rien à configurer pour démarrer, et l'application reste légère
 en arrière-plan.
 
-- **Version : 0.9.3** (installateur ; application 0.9.2)
+- **Version : 0.9.4** (installateur ; application 0.9.2)
 - **Plateforme : Windows 10/11, 64 bits**
 - **Dépôt :** [github.com/LumizYT/Lumiz-Launcher](https://github.com/LumizYT/Lumiz-Launcher)
   *(le nom du dépôt est historique ; l'application publique s'appelle
   simplement « Launcher »)*
 
-> **Téléchargement officiel — v0.9.3**
+> **Téléchargement officiel — v0.9.4**
 >
-> Télécharge uniquement **[Install Launcher.exe](https://github.com/LumizYT/Lumiz-Launcher/releases/download/v0.9.3/Install%20Launcher.exe)**
-> depuis la [release v0.9.3](https://github.com/LumizYT/Lumiz-Launcher/releases/tag/v0.9.3),
+> Télécharge uniquement **[Install Launcher.exe](https://github.com/LumizYT/Lumiz-Launcher/releases/download/v0.9.4/Install%20Launcher.exe)**
+> depuis la [release v0.9.4](https://github.com/LumizYT/Lumiz-Launcher/releases/tag/v0.9.4),
 > puis lance-le : c'est une installation Windows classique. Il
 > télécharge l'application depuis GitHub Releases, vérifie son
 > empreinte SHA-256 et l'installe dans le dossier que tu choisis
@@ -30,8 +30,8 @@ en arrière-plan.
 > SmartScreen peut afficher « éditeur inconnu » — choisis
 > « Informations complémentaires » puis « Exécuter quand même » si tu
 > fais confiance à cette source.
-> SHA-256 de `Install Launcher.exe` v0.9.3 :
-> `591c24ba36d8ebbfd67c626aefef16109f8c47fb79d4fcc87dbb0116ffde0ea0`.
+> SHA-256 de `Install Launcher.exe` v0.9.4 :
+> `460787bb06e0905f7db7d1d68885d2a5cfb3b4e91a91d60a60abfaa13f8a5639`.
 
 ---
 
@@ -338,14 +338,34 @@ Après avoir enregistré les clés et rouvert Launcher :
 
 ## Personnaliser le nom affiché
 
-La version publique peut porter **ton** nom. Depuis un terminal
-(PowerShell ou Invite de commandes), dans le dossier d'installation :
+La version publique peut porter **ton** nom. Ouvre **PowerShell**
+(menu Démarrer → tape « PowerShell » → Entrée), puis va **dans le
+dossier d'installation** de Launcher. Par défaut (installation pour
+ton compte), ce dossier est :
+
+```text
+%LocalAppData%\Programs\Launcher
+```
+
+Copie-colle ces commandes dans PowerShell, une par une :
 
 ```powershell
+cd "$env:LocalAppData\Programs\Launcher"
 .\Launcher.exe --set-display-name "Mon Nom"
 .\Launcher.exe --get-display-name
 .\Launcher.exe --reset-display-name
 ```
+
+Si tu as installé Launcher pour **tous les utilisateurs** (dossier
+`C:\Program Files\Launcher`), remplace la première commande par :
+
+```powershell
+cd "C:\Program Files\Launcher"
+```
+
+puis lance les mêmes commandes `.\Launcher.exe …` ci-dessus. Si tu
+as choisi un autre dossier à l'installation, fais `cd` vers ce
+dossier-là à la place.
 
 - `--set-display-name "Mon Nom"` enregistre le nom (1 à 40 caractères,
   sans caractère de chemin ni de contrôle).
@@ -464,6 +484,15 @@ archives ZIP. Une mise à jour ne supprime jamais tes données.
 
 ## Dépannage
 
+- **Double-clic sur `Install Launcher.exe` : aucune fenêtre** :
+  la fenêtre doit s'ouvrir immédiatement, avant tout téléchargement.
+  Si Windows affiche SmartScreen, choisis **Informations
+  complémentaires → Exécuter quand même** (fichier du lien officiel,
+  SHA-256 conforme). Si un antivirus analyse le fichier, attends
+  quelques secondes puis réessaie. En cas d'erreur, l'installateur
+  affiche un message et écrit le détail dans
+  `%LocalAppData%\Launcher\installer-error.log` : joins ce fichier à
+  ton rapport de bug.
 - **L'installateur ne télécharge rien / erreur de manifeste** : vérifie
   ta connexion, puis que l'URL du manifeste affichée commence par
   `https://` et pointe vers la dernière release GitHub. Ne télécharge pas

@@ -1,6 +1,6 @@
-# Install Launcher — installation Windows classique (v0.9.3)
+# Install Launcher — installation Windows classique (v0.9.4)
 
-Installateur Windows léger pour la version publique de Launcher.
+Installateur Windows pour la version publique de Launcher.
 L'utilisateur télécharge **un seul fichier, `Install Launcher.exe`**,
 mis en avant dans le README et les notes de release. L'installateur
 ne contient pas l'application : il télécharge un manifeste HTTPS,
@@ -20,8 +20,10 @@ manifeste puis le payload.
 
 Aucune marque du laboratoire dans cette version publique : noms,
 icônes, textes et métadonnées sont débrandés. L'installateur est en
-0.9.3 ; l'application et le désinstallateur inclus dans le payload
-restent en 0.9.2 (payload inchangé). Dialogues propres bleu-noir violet-cyan partout,
+0.9.4 ; l'application incluse dans le payload reste en 0.9.2
+(payload repackagé en v0.9.4 uniquement pour y mettre le
+désinstallateur recompilé sans trimming, voir ci-dessous ;
+`Launcher.exe` et les bibliothèques sont inchangés). Dialogues propres bleu-noir violet-cyan partout,
 aucune boîte de dialogue système Windows (`Core/LauncherDialog.cs`,
 partagé avec le désinstallateur), animations de l'application
 intactes.
@@ -86,6 +88,15 @@ intactes.
   registre) sont reconnues : l'ancien désinstallateur et les fichiers
   obsolètes de l'ancienne trace sont nettoyés, la nouvelle entrée
   registre est créée.
+- **Fenêtre immédiate au double-clic (v0.9.4)** : aucun réseau,
+  aucun manifeste lu avant le clic « Installer » ; les valeurs par
+  défaut sont protégées (erreur affichée en statut, jamais
+  bloquante). Toute exception inattendue est interceptée
+  (`Application.ThreadException`, `AppDomain.UnhandledException`),
+  affichée dans le dialogue propre violet-cyan et journalisée dans
+  `%LocalAppData%\Launcher\installer-error.log` sans information
+  personnelle (profil et nom d'utilisateur masqués). Plus jamais de
+  fermeture silencieuse sans fenêtre ni message.
 - HTTPS obligatoire pour le manifeste et le payload (boucle locale
   tolérée pour les tests). SHA-256 vérifié avant extraction.
   Contenu du zip contrôlé avant écriture (`Launcher.exe` et
@@ -132,9 +143,18 @@ L'URL utilisée est visible et modifiable dans l'interface.
 ## Publication (build)
 
 ```powershell
-dotnet publish InstallLauncher -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PublishTrimmed=true -p:EnableCompressionInSingleFile=true
-dotnet publish UninstallLauncher -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PublishTrimmed=true -p:EnableCompressionInSingleFile=true
+dotnet publish InstallLauncher -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PublishTrimmed=false -p:EnableCompressionInSingleFile=true
+dotnet publish UninstallLauncher -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PublishTrimmed=false -p:EnableCompressionInSingleFile=true
 ```
+
+**`PublishTrimmed=false` est volontaire et définitif** pour les
+deux programmes WinForms : WinForms ne supporte pas le trimming, et
+la v0.9.3 trimmed (avec `_SuppressWinFormsTrimError`) pouvait se
+fermer silencieusement au double-clic, sans fenêtre ni message.
+Ne jamais réactiver le trimming ici, même pour réduire la taille :
+l'installateur autonome non trimmé pèse ~69 Mo, c'est le prix
+d'une ouverture fiable. Des tests de régression verrouillent ce
+réglage dans les deux `.csproj`.
 
 Le désinstallateur publié (`Uninstaller.exe`) est ensuite passé à
 `packaging/package_payload.py --uninstaller-exe` pour être inclus

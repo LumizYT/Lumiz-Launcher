@@ -6,7 +6,7 @@ using InstallLauncher.Core;
 namespace InstallLauncher;
 
 /// <summary>
-/// Interface de l'installateur classique (v0.9.3) : fond bleu-noir,
+/// Interface de l'installateur classique (v0.9.4) : fond bleu-noir,
 /// dégradé violet électrique vers cyan (identité visuelle de
 /// l'application), destination au choix (défaut dossiers
 /// utilisateur, aucun admin ; Program Files = tous les utilisateurs
@@ -193,10 +193,22 @@ internal sealed class MainForm : Form
     /// </summary>
     private void UpdateScopeLabel()
     {
-        string destination =
-            DestinationPolicy.ResolveDestination(_destinationBox.Text);
-        InstallScope scope = DestinationPolicy.ClassifyScope(
-            destination, CurrentFolders());
+        // Jamais d'exception ici : ce libellé est recalculé à chaque
+        // frappe et dès l'ouverture de la fenêtre.
+        string destination;
+        InstallScope scope;
+        try
+        {
+            destination =
+                DestinationPolicy.ResolveDestination(_destinationBox.Text);
+            scope = DestinationPolicy.ClassifyScope(
+                destination, CurrentFolders());
+        }
+        catch
+        {
+            _scopeLabel.Text = string.Empty;
+            return;
+        }
         _scopeLabel.Text = scope == InstallScope.Machine
             ? "Installation pour tous les utilisateurs : Windows " +
               "demandera une confirmation administrateur avant le " +
@@ -205,32 +217,65 @@ internal sealed class MainForm : Form
               "administrateur. Entrée dans Paramètres → Applications.";
     }
 
+    /// <summary>
+    /// Valeurs par défaut à l'ouverture : AUCUN réseau, aucun
+    /// manifeste téléchargé ici — la fenêtre doit apparaître
+    /// immédiatement au double-clic, même hors ligne ou si la
+    /// release est absente. Le manifeste n'est lu qu'au clic
+    /// « Installer ». Toute erreur de configuration locale est
+    /// affichée dans le statut, jamais bloquante.
+    /// </summary>
     private void LoadDefaults()
     {
-        _destinationBox.Text = _launchArguments.Destination
-            ?? DestinationPolicy.DefaultDestination(CurrentFolders());
-        if (_launchArguments.CreateDesktopShortcut is { } desktop)
-            _desktopShortcut.Checked = desktop;
         try
         {
-            string exeDir = Path.GetDirectoryName(Environment.ProcessPath ?? string.Empty)
-                ?? string.Empty;
-            InstallerConfig config = InstallerConfig.Load(_args, exeDir);
-            _manifestBox.Text = config.ManifestUrl.ToString();
+            _destinationBox.Text = _launchArguments.Destination
+                ?? DestinationPolicy.DefaultDestination(CurrentFolders());
+            if (_launchArguments.CreateDesktopShortcut is { } desktop)
+                _desktopShortcut.Checked = desktop;
+            try
+            {
+                string exeDir = Path.GetDirectoryName(Environment.ProcessPath ?? string.Empty)
+                    ?? string.Empty;
+                InstallerConfig config = InstallerConfig.Load(_args, exeDir);
+                _manifestBox.Text = config.ManifestUrl.ToString();
+            }
+            catch (Exception ex)
+            {
+                _manifestBox.Text = InstallerConfig.DefaultManifestUrl;
+                SetStatus(ex.Message, error: true);
+            }
+            if (_launchArguments.ManifestUrl is { } manifestUrl)
+                _manifestBox.Text = manifestUrl;
+            UpdateScopeLabel();
+            if (_launchArguments.ElevatedInstall)
+            {
+                // Relance élevée après UAC : on continue l'installation
+                // demandée, sans refaire choisir l'utilisateur.
+                Shown += (_, _) => OnInstall(this, EventArgs.Empty);
+            }
         }
-        catch (InvalidDataException ex)
+        catch (Exception ex)
         {
-            _manifestBox.Text = InstallerConfig.DefaultManifestUrl;
-            SetStatus(ex.Message, error: true);
-        }
-        if (_launchArguments.ManifestUrl is { } manifestUrl)
-            _manifestBox.Text = manifestUrl;
-        UpdateScopeLabel();
-        if (_launchArguments.ElevatedInstall)
-        {
-            // Relance élevée après UAC : on continue l'installation
-            // demandée, sans refaire choisir l'utilisateur.
-            Shown += (_, _) => OnInstall(this, EventArgs.Empty);
+            // Dernier filet : la fenêtre s'ouvre quand même, avec
+            // l'erreur en statut et des valeurs sûres par défaut.
+            try
+            {
+                if (string.IsNullOrWhiteSpace(_destinationBox.Text))
+                    _destinationBox.Text =
+                        DestinationPolicy.DefaultDestination(CurrentFolders());
+                if (string.IsNullOrWhiteSpace(_manifestBox.Text))
+                    _manifestBox.Text = InstallerConfig.DefaultManifestUrl;
+            }
+            catch
+            {
+                // Même les défauts échouent : statut seul.
+            }
+            SetStatus(
+                "Configuration par défaut illisible (" + ex.Message
+                + "). Vérifie le dossier et la source, puis clique "
+                + "sur Installer.",
+                error: true);
         }
     }
 

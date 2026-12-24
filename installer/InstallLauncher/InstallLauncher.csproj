@@ -4,7 +4,7 @@
     Installateur public en ligne, super léger : WinForms minimal,
     aucune dépendance NuGet, payload téléchargé (jamais embarqué).
     Publication : voir ../README.md (win-x64 self-contained,
-    single-file, trimmed, compressé).
+    single-file, NON trimmed, compressé).
     Aucune marque du laboratoire dans cette version publique.
   -->
   <PropertyGroup>
@@ -19,22 +19,23 @@
     <Product>Install Launcher</Product>
     <Description>Installateur en ligne de Launcher : téléchargement vérifié par SHA-256, extraction dans le dossier choisi, raccourcis et désinstallateur.</Description>
     <Company>Launcher</Company>
-    <Version>0.9.3</Version>
-    <AssemblyVersion>0.9.3.0</AssemblyVersion>
-    <FileVersion>0.9.3.0</FileVersion>
+    <Version>0.9.4</Version>
+    <AssemblyVersion>0.9.4.0</AssemblyVersion>
+    <FileVersion>0.9.4.0</FileVersion>
     <ApplicationIcon>Assets\installer.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <!-- Publication super légère : fichier unique autonome, trimmed,
-         compressé, bibliothèques natives incluses (auto-extraction).
-         WinForms + trimming demande la suppression explicite de
-         l'erreur SDK ; à valider au premier lancement Windows réel. -->
+    <!-- Publication : fichier unique autonome, compressé,
+         bibliothèques natives incluses (auto-extraction).
+         PublishTrimmed=false VOLONTAIREMENT (v0.9.4) : WinForms ne
+         supporte pas le trimming ; la v0.9.3 trimmed pouvait se
+         fermer silencieusement au double-clic, sans fenêtre ni
+         message. Ne jamais réactiver le trimming ici, même avec
+         _SuppressWinFormsTrimError. -->
     <PublishSingleFile>true</PublishSingleFile>
-    <PublishTrimmed>true</PublishTrimmed>
+    <PublishTrimmed>false</PublishTrimmed>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <_SuppressWinFormsTrimError>true</_SuppressWinFormsTrimError>
-    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>

@@ -401,6 +401,89 @@ Check("ancienne trace v0.9.1 lisible (perUser, nom historique)",
     && legacyRecord.UninstallerFileName == "Uninstall Launcher.exe"
     && legacyRecord.Files.Contains("Uninstall Launcher.exe"));
 
+
+// ---- Régression v0.9.4 : double-clic sans fenêtre + README ----
+// La v0.9.3 (WinForms + PublishTrimmed + suppression de l'erreur
+// SDK) pouvait se fermer silencieusement au double-clic. Ces tests
+// lisent les sources du dépôt et verrouillent le correctif.
+string? repoRoot = null;
+foreach (string start in new[]
+         { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+{
+    string? dir = start;
+    while (dir is not null && repoRoot is null)
+    {
+        if (File.Exists(Path.Combine(
+                dir, "installer", "InstallLauncher",
+                "InstallLauncher.csproj")))
+            repoRoot = dir;
+        dir = Directory.GetParent(dir)?.FullName;
+    }
+}
+Check("racine du dépôt retrouvée pour les tests de régression",
+    repoRoot is not null);
+if (repoRoot is not null)
+{
+    string ReadRepo(params string[] parts) =>
+        File.ReadAllText(Path.Combine(new[] { repoRoot }.Concat(parts).ToArray()));
+
+    string installerCsproj = ReadRepo(
+        "installer", "InstallLauncher", "InstallLauncher.csproj");
+    string uninstallerCsproj = ReadRepo(
+        "installer", "UninstallLauncher", "UninstallLauncher.csproj");
+    Check("installateur : PublishTrimmed=false (WinForms non trimmé)",
+        installerCsproj.Contains("<PublishTrimmed>false</PublishTrimmed>"));
+    Check("installateur : aucun _SuppressWinFormsTrimError",
+        !installerCsproj.Contains("_SuppressWinFormsTrimError>true"));
+    Check("installateur : single-file compressé conservé",
+        installerCsproj.Contains("<PublishSingleFile>true</PublishSingleFile>")
+        && installerCsproj.Contains(
+            "<EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>"));
+    Check("désinstallateur : PublishTrimmed=false aussi",
+        uninstallerCsproj.Contains("<PublishTrimmed>false</PublishTrimmed>")
+        && !uninstallerCsproj.Contains("_SuppressWinFormsTrimError>true"));
+
+    string program = ReadRepo(
+        "installer", "InstallLauncher", "Program.cs");
+    Check("handlers globaux ThreadException + UnhandledException",
+        program.Contains("Application.ThreadException")
+        && program.Contains("AppDomain.CurrentDomain.UnhandledException")
+        && program.Contains("UnhandledExceptionMode.CatchException"));
+    Check("erreur fatale : dialogue propre + journal installer-error.log",
+        program.Contains("LauncherDialog.Show")
+        && program.Contains("installer-error.log"));
+
+    string mainForm = ReadRepo(
+        "installer", "InstallLauncher", "MainForm.cs");
+    int loadStart = mainForm.IndexOf("private void LoadDefaults()");
+    int loadEnd = mainForm.IndexOf("private void OnBrowse");
+    string loadDefaults = loadStart >= 0 && loadEnd > loadStart
+        ? mainForm[loadStart..loadEnd] : string.Empty;
+    Check("LoadDefaults : aucun réseau/manifeste à l'ouverture",
+        loadDefaults.Length > 0
+        && !loadDefaults.Contains("HttpClient")
+        && !loadDefaults.Contains("InstallAsync")
+        && !loadDefaults.Contains("Download"));
+    Check("LoadDefaults : exceptions capturées, statut affiché",
+        loadDefaults.Contains("catch (Exception")
+        && loadDefaults.Contains("SetStatus"));
+    Check("manifeste lu seulement après clic Installer (OnInstall)",
+        mainForm.IndexOf("engine.InstallAsync")
+            > mainForm.IndexOf("private async void OnInstall"));
+
+    string readme = ReadRepo("README.md");
+    Check("README : chemin par défaut exact %LocalAppData%\\Programs\\Launcher",
+        readme.Contains(@"%LocalAppData%\Programs\Launcher"));
+    Check("README : commande cd PowerShell dossier par défaut",
+        readme.Contains(@"cd ""$env:LocalAppData\Programs\Launcher"""));
+    Check("README : variante Program Files exacte",
+        readme.Contains(@"cd ""C:\Program Files\Launcher"""));
+    Check("README : commandes nom affiché complètes",
+        readme.Contains(@".\Launcher.exe --set-display-name ""Mon Nom""")
+        && readme.Contains(@".\Launcher.exe --get-display-name")
+        && readme.Contains(@".\Launcher.exe --reset-display-name"));
+}
+
 Console.WriteLine();
 Console.WriteLine($"{passed} réussis, {failed} échoués");
 return failed == 0 ? 0 : 1;
