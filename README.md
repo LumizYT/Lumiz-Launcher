@@ -347,12 +347,17 @@ ton compte), ce dossier est :
 %LocalAppData%\Programs\Launcher
 ```
 
-Copie-colle ces commandes dans PowerShell, une par une :
+Copie-colle cette commandes dans PowerShell :
 
 ```powershell
 cd "$env:LocalAppData\Programs\Launcher"
 .\Launcher.exe --set-display-name "Mon Nom"
-.\Launcher.exe --get-display-name
+```
+
+Pour annuler :
+
+```powershell
+cd "$env:LocalAppData\Programs\Launcher"
 .\Launcher.exe --reset-display-name
 ```
 
