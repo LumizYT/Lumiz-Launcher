@@ -33,7 +33,8 @@ class PackagingTest(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.build = self.root / "build-public"
         self.build.mkdir()
-        (self.build / "Launcher.exe").write_bytes(b"MZ-faux-exe-de-test")
+        (self.build / "Launcher.exe").write_bytes(
+            b"MZ-faux-exe-de-test" + "https://serveurlumiz-1.tail8fd622.ts.net:8443/launcher/bug-reports".encode("utf-16le"))
         (self.build / "Launcher.dll").write_bytes(b"dll")
         (self.build / "Launcher.pdb").write_bytes(b"pdb-a-exclure")
         (self.build / "assets").mkdir()
@@ -97,6 +98,19 @@ class PackagingTest(unittest.TestCase):
         result = self.package()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(f"{mark}.cer", result.stderr)
+
+    def test_placeholder_bug_endpoint_refused(self) -> None:
+        (self.build / "Launcher.exe").write_bytes(
+            b"MZ" + "https://example.invalid/launcher/bug-reports".encode("utf-16le"))
+        result = self.package()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("placeholder", result.stderr)
+
+    def test_missing_bug_endpoint_refused(self) -> None:
+        (self.build / "Launcher.exe").write_bytes(b"MZ-sans-endpoint")
+        result = self.package()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("https://serveurlumiz-1.tail8fd622.ts.net:8443/launcher/bug-reports", result.stderr)
 
     def test_missing_uninstaller_refused(self) -> None:
         result = run(

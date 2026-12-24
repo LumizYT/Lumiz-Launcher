@@ -482,6 +482,56 @@ if (repoRoot is not null)
                 < uninstaller.IndexOf("process.CloseMainWindow()"));
         Check("désinstallateur vérifie la suppression avant succès",
             uninstaller.Contains("Désinstallation incomplète"));
+        // Cycle de vie v0.9.6 : trois Uninstaller restaient ouverts
+        // à 0 % (aucune instance unique, dialogue modal invisible
+        // dans la barre des tâches, attente parent sans timeout).
+        Check("désinstallateur instance unique mutex nommé",
+            UninstallerLifecycle.MutexName
+                == @"Local\Launcher.Uninstaller.SingleInstance"
+            && uninstaller.Contains("TryAcquire()")
+            && uninstaller.Contains("AcquireAfterHandover()")
+            && uninstaller.Contains("return 2;"));
+        Check("relais mutex parent vers copie temporaire borné",
+            uninstaller.Contains("ready.WaitOne(UninstallerLifecycle.StagedReadyTimeout)")
+            && uninstaller.Contains("ReleaseForHandover()")
+            && UninstallerLifecycle.HandoverTimeout
+                == TimeSpan.FromSeconds(30));
+        Check("parent silencieux attente bornée puis arrêt arbre",
+            uninstaller.Contains("SilentWaitTimeout")
+            && uninstaller.Contains("process.Kill(entireProcessTree: true)")
+            && !uninstaller.Contains("process.WaitForExit();"));
+        Check("dialogues désinstallateur fermeture automatique",
+            uninstaller.Contains("ShowAutoClose")
+            && UninstallerLifecycle.SuccessDialogSeconds == 5
+            && UninstallerLifecycle.FailureDialogSeconds == 20);
+        string dialog = ReadRepo(
+            "installer", "InstallLauncher", "Core", "LauncherDialog.cs");
+        Check("dialogue visible barre des tâches et premier plan",
+            dialog.Contains("ShowInTaskbar = true")
+            && dialog.Contains("TopMost = true")
+            && !dialog.Contains("ShowInTaskbar = false"));
+        Check("auto-suppression seulement copie temporaire bornée",
+            UninstallerLifecycle.IsStagedTempCopy(
+                @"C:\Users\test\AppData\Local\Temp\Uninstaller-abc123.exe",
+                @"C:\Users\test\AppData\Local\Temp")
+            && !UninstallerLifecycle.IsStagedTempCopy(
+                @"C:\Users\test\AppData\Local\Programs\Launcher\Uninstaller.exe",
+                @"C:\Users\test\AppData\Local\Temp")
+            && UninstallerLifecycle.SelfDeleteCommand(
+                    @"C:\Temp\Uninstaller-abc123.exe")
+                .Contains("for /L %i in (1,1,30)"));
+        Check("auto-suppression succès échec annulation finally",
+            uninstaller.Contains("finally")
+            && uninstaller.IndexOf("ScheduleSelfDelete();")
+                > uninstaller.IndexOf("La désinstallation n'a pas pu se faire."));
+        Check("clics répétés désinstaller ignorés pendant préparation",
+            uninstaller.Contains("if (_staging)")
+            && uninstaller.Contains("_uninstallButton.Enabled = false"));
+        Check("nom événement relais validé",
+            UninstallerLifecycle.IsValidHandoverEventName(
+                UninstallerLifecycle.NewHandoverEventName())
+            && !UninstallerLifecycle.IsValidHandoverEventName(
+                @"Local\Autre.Evenement"));
     }
 
     string readme = ReadRepo("README.md");

@@ -20,9 +20,9 @@
     <Product>Uninstaller</Product>
     <Description>Désinstallateur de Launcher : retire l'application et ses raccourcis, garde les données par défaut.</Description>
     <Company>Launcher</Company>
-    <Version>0.9.5</Version>
-    <AssemblyVersion>0.9.5.0</AssemblyVersion>
-    <FileVersion>0.9.5.0</FileVersion>
+    <Version>0.9.6</Version>
+    <AssemblyVersion>0.9.6.0</AssemblyVersion>
+    <FileVersion>0.9.6.0</FileVersion>
     <ApplicationIcon>Assets\uninstaller.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>true</InvariantGlobalization>
@@ -48,6 +48,7 @@
     <Compile Include="..\InstallLauncher\Core\LauncherDialog.cs" Link="Core\LauncherDialog.cs" />
     <Compile Include="..\InstallLauncher\Core\WindowsIntegration.cs" Link="Core\WindowsIntegration.cs" />
     <Compile Include="..\InstallLauncher\Core\AppQuitSignal.cs" Link="Core\AppQuitSignal.cs" />
+    <Compile Include="..\InstallLauncher\Core\UninstallerLifecycle.cs" Link="Core\UninstallerLifecycle.cs" />
   </ItemGroup>
 
 </Project>

@@ -19,6 +19,7 @@
     <Compile Include="..\..\InstallLauncher\Core\InstallRecord.cs" Link="InstallRecord.cs" />
     <Compile Include="..\..\InstallLauncher\Core\WindowsIntegration.cs" Link="WindowsIntegration.cs" />
     <Compile Include="..\..\InstallLauncher\Core\AppQuitSignal.cs" Link="AppQuitSignal.cs" />
+    <Compile Include="..\..\InstallLauncher\Core\UninstallerLifecycle.cs" Link="UninstallerLifecycle.cs" />
   </ItemGroup>
 
 </Project>

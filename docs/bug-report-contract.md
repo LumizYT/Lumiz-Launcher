@@ -5,9 +5,11 @@ Client : `LumizLauncher/Core/Services/BugReportService.cs`
 Formulaire : Paramètres → « Signalez un bug » (saveur publique uniquement ;
 le bouton et le code n'existent pas dans la saveur Liam).
 
-Le serveur n'est pas encore déployé (autre chantier). Tant que
-l'endpoint n'est pas configuré, le client garde les rapports en file
-locale et ne contacte aucun serveur.
+Le serveur public est déployé via Tailscale Funnel 8443. Depuis
+la v0.9.6, l'endpoint réel `https://serveurlumiz-1.tail8fd622.ts.net:8443/launcher/bug-reports` est intégré par défaut : un build
+public ordinaire envoie immédiatement, sans configuration locale.
+En cas d'échec réseau ou serveur, le rapport reste en file locale
+et est réessayé au prochain démarrage.
 
 ## Configuration de l'endpoint (client)
 
@@ -20,14 +22,16 @@ Par ordre de priorité :
    ```
 2. Valeur embarquée au build :
    `dotnet build -p:LauncherFlavor=Public -p:LauncherBugReportEndpoint=https://rapports.example.fr/launcher/bug-reports`
-3. Placeholder neutre `https://example.invalid/launcher/bug-reports`
-   (domaine réservé RFC 2606 : aucun envoi réel, file locale seule).
+3. Endpoint public réel intégré par défaut :
+   `https://serveurlumiz-1.tail8fd622.ts.net:8443/launcher/bug-reports`.
+   Un ancien placeholder `.invalid` embarqué ou configuré est
+   ignoré au profit de cet endpoint.
 
 Règles client : **HTTPS obligatoire**, aucun identifiant dans l'URL,
 aucune adresse IP privée/loopback/link-local, aucun hôte `.local`.
 Seule exception : `http://localhost:…` pour le développement du
 serveur. Aucune adresse privée ni aucun secret n'est codé en dur
-dans le client.
+dans le client ; seule l'URL publique Funnel ci-dessus est intégrée.
 
 ## Requête
 

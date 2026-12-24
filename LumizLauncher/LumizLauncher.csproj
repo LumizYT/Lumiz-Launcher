@@ -13,14 +13,14 @@
     Le symbole PUBLIC_LAUNCHER / LIAM_LAUNCHER, le nom d'exécutable, le
     produit et l'identifiant user secrets suivent la saveur : ce n'est
     pas un masquage à l'exécution. Voir Core/Services/AppIdentity.cs.
-    Endpoint bug report public (optionnel, HTTPS public uniquement) :
+    Endpoint bug report public (HTTPS public uniquement) :
       -p:LauncherBugReportEndpoint=https://exemple.fr/launcher/bug-reports
-    Sans valeur, placeholder neutre example.invalid (file locale).
+    Sans valeur, endpoint Funnel réel intégré : https://serveurlumiz-1.tail8fd622.ts.net:8443/launcher/bug-reports
     Contrat : docs/bug-report-contract.md.
   -->
   <PropertyGroup>
     <LauncherFlavor Condition="'$(LauncherFlavor)'==''">Liam</LauncherFlavor>
-    <LauncherBugReportEndpoint Condition="'$(LauncherBugReportEndpoint)'==''">https://example.invalid/launcher/bug-reports</LauncherBugReportEndpoint>
+    <LauncherBugReportEndpoint Condition="'$(LauncherBugReportEndpoint)'==''">https://serveurlumiz-1.tail8fd622.ts.net:8443/launcher/bug-reports</LauncherBugReportEndpoint>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -31,9 +31,9 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon Condition="Exists('Assets\Icône.ico')">Assets\Icône.ico</ApplicationIcon>
-    <Version>0.9.5</Version>
-    <AssemblyVersion>0.9.5.0</AssemblyVersion>
-    <FileVersion>0.9.5.0</FileVersion>
+    <Version>0.9.6</Version>
+    <AssemblyVersion>0.9.6.0</AssemblyVersion>
+    <FileVersion>0.9.6.0</FileVersion>
   </PropertyGroup>
 
   <!-- Saveur Liam (défaut) -->

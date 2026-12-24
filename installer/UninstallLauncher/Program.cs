@@ -43,10 +43,100 @@ internal static class Program
     internal const string RoamingDataArgument = "--donnees-roaming";
     internal const string DialogTitle = "Désinstaller Launcher";
 
+    // Garde d'instance unique de l'opération en cours (voir
+    // UninstallerLifecycle) : détenue par le processus d'origine,
+    // relayée à la copie temporaire, relâchée à la sortie.
+    private static UninstallerInstanceGuard? _instanceGuard;
+
     [STAThread]
     private static int Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+        Application.SetUnhandledExceptionMode(
+            UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) =>
+            FatalError(e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            FatalError(e.ExceptionObject as Exception
+                ?? new InvalidOperationException("Erreur inconnue."));
+
+        bool staged = args.Contains(StagedArgument);
+        string? handoverEvent = ParseValue(
+            args, UninstallerLifecycle.HandoverArgument);
+        if (staged
+            && UninstallerLifecycle.IsValidHandoverEventName(handoverEvent))
+        {
+            // Copie temporaire relayée : signaler « prête » pour que
+            // le processus d'origine relâche le mutex, puis
+            // l'acquérir avec une attente bornée.
+            try
+            {
+                using var ready = new EventWaitHandle(
+                    false, EventResetMode.ManualReset, handoverEvent);
+                ready.Set();
+            }
+            catch
+            {
+                // Le parent attendra son timeout borné puis sortira ;
+                // l'acquisition ci-dessous reste bornée aussi.
+            }
+            _instanceGuard =
+                UninstallerInstanceGuard.AcquireAfterHandover();
+        }
+        else
+        {
+            _instanceGuard = UninstallerInstanceGuard.TryAcquire();
+        }
+        if (!_instanceGuard.IsOwned)
+        {
+            // Une désinstallation est déjà en cours : ce lancement
+            // sort immédiatement, sans fenêtre ni processus résiduel
+            // (bug réel : trois Uninstaller ouverts à 0 %).
+            _instanceGuard.Dispose();
+            _instanceGuard = null;
+            return 2;
+        }
+
+        try
+        {
+            return Run(args, staged);
+        }
+        finally
+        {
+            _instanceGuard?.Dispose();
+            _instanceGuard = null;
+        }
+    }
+
+    private static void FatalError(Exception exception)
+    {
+        try
+        {
+            File.AppendAllText(
+                Path.Combine(Path.GetTempPath(), "uninstaller-error.log"),
+                DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " "
+                + exception + Environment.NewLine);
+        }
+        catch
+        {
+        }
+        try
+        {
+            LauncherDialog.ShowAutoClose(
+                DialogTitle,
+                "La désinstallation s'est arrêtée sur une erreur : "
+                + exception.Message,
+                error: true,
+                UninstallerLifecycle.FailureDialogSeconds);
+        }
+        catch
+        {
+        }
+        Environment.Exit(1);
+    }
+
+    private static int Run(string[] args, bool staged)
+    {
 
         string? installDirectory = ParseValue(args, InstallDirectoryArgument)
             ?? Path.GetDirectoryName(Environment.ProcessPath ?? string.Empty);
@@ -56,13 +146,14 @@ internal static class Program
         {
             if (!silent)
             {
-                LauncherDialog.Show(
+                LauncherDialog.ShowAutoClose(
                     DialogTitle,
                     "Impossible de déterminer le dossier d'installation. " +
                     "Lance le désinstallateur depuis le dossier de " +
                     "l'application ou depuis Paramètres Windows → " +
                     "Applications installées.",
-                    error: true);
+                    error: true,
+                    UninstallerLifecycle.FailureDialogSeconds);
             }
             return 1;
         }
@@ -71,7 +162,7 @@ internal static class Program
         string appName = record?.AppName ?? DestinationPolicy.DefaultAppName;
         InstallScope scope = UninstallEngine.DetermineScope(installDirectory, record);
 
-        if (args.Contains(StagedArgument))
+        if (staged)
         {
             bool deleteData = args.Contains(DeleteDataArgument);
             try
@@ -82,26 +173,37 @@ internal static class Program
                     ParseValue(args, RoamingDataArgument));
                 if (!silent)
                 {
-                    LauncherDialog.Show(
+                    // Fermeture automatique : le processus ne reste
+                    // jamais ouvert en attendant un OK.
+                    LauncherDialog.ShowAutoClose(
                         DialogTitle,
                         $"{appName} a été désinstallé." +
                         (deleteData
                             ? " Les données ont aussi été supprimées."
-                            : " Tes données ont été gardées."));
+                            : " Tes données ont été gardées."),
+                        error: false,
+                        UninstallerLifecycle.SuccessDialogSeconds);
                 }
-                ScheduleSelfDelete();
                 return 0;
             }
             catch (Exception ex)
             {
                 if (!silent)
                 {
-                    LauncherDialog.Show(
+                    LauncherDialog.ShowAutoClose(
                         DialogTitle,
                         "La désinstallation n'a pas pu se faire.\n" + ex.Message,
-                        error: true);
+                        error: true,
+                        UninstallerLifecycle.FailureDialogSeconds);
                 }
                 return 1;
+            }
+            finally
+            {
+                // Succès, échec ou annulation : la copie temporaire
+                // programme toujours son auto-suppression bornée,
+                // sans bloquer la fermeture de ce processus.
+                ScheduleSelfDelete();
             }
         }
 
@@ -136,12 +238,18 @@ internal static class Program
         string? self = Environment.ProcessPath;
         if (string.IsNullOrEmpty(self))
             return 1;
+        string? tempCopy = null;
+        bool childStarted = false;
         try
         {
-            string tempCopy = Path.Combine(
+            tempCopy = Path.Combine(
                 Path.GetTempPath(),
                 "Uninstaller-" + Guid.NewGuid().ToString("N") + ".exe");
             File.Copy(self, tempCopy, overwrite: true);
+            string handoverEvent =
+                UninstallerLifecycle.NewHandoverEventName();
+            using var ready = new EventWaitHandle(
+                false, EventResetMode.ManualReset, handoverEvent);
             var start = new ProcessStartInfo
             {
                 FileName = tempCopy,
@@ -150,6 +258,8 @@ internal static class Program
             if (scope == InstallScope.Machine && !AdminCheck.IsAdministrator())
                 start.Verb = "runas";
             start.ArgumentList.Add(StagedArgument);
+            start.ArgumentList.Add(UninstallerLifecycle.HandoverArgument);
+            start.ArgumentList.Add(handoverEvent);
             start.ArgumentList.Add(InstallDirectoryArgument);
             start.ArgumentList.Add(installDirectory);
             if (deleteData)
@@ -165,23 +275,48 @@ internal static class Program
             using Process? process = Process.Start(start);
             if (process is null)
                 return 1;
-            if (waitForExit)
-            {
-                process.WaitForExit();
+            childStarted = true;
+
+            // Relais d'instance unique : attendre (borné) que la
+            // copie signale qu'elle est prête, puis relâcher le
+            // mutex pour qu'elle le détienne jusqu'à sa sortie.
+            // Même si le signal n'arrive pas, on relâche : la copie
+            // acquiert avec sa propre attente bornée, et ce
+            // processus ne reste jamais bloqué.
+            ready.WaitOne(UninstallerLifecycle.StagedReadyTimeout);
+            _instanceGuard?.ReleaseForHandover();
+
+            if (!waitForExit)
+                return 0;
+
+            // Parent silencieux : attente bornée, jamais infinie.
+            // Au-delà du délai, la copie est arrêtée proprement
+            // (arbre entier) et le parent sort en échec.
+            if (process.WaitForExit(
+                    (int)UninstallerLifecycle.SilentWaitTimeout
+                        .TotalMilliseconds))
                 return process.ExitCode;
+            try
+            {
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit(10_000);
             }
-            return 0;
+            catch
+            {
+            }
+            return 1;
         }
         catch (Win32Exception)
         {
             // Confirmation administrateur refusée (UAC) : rien supprimé.
             if (!silent)
             {
-                LauncherDialog.Show(
+                LauncherDialog.ShowAutoClose(
                     DialogTitle,
                     "Confirmation administrateur refusée : rien n'a " +
                     "été désinstallé.",
-                    error: true);
+                    error: true,
+                    UninstallerLifecycle.FailureDialogSeconds);
             }
             return 1;
         }
@@ -189,13 +324,25 @@ internal static class Program
         {
             if (!silent)
             {
-                LauncherDialog.Show(
+                LauncherDialog.ShowAutoClose(
                     DialogTitle,
                     "Relance temporaire impossible (" + ex.Message + "). " +
                     "Ferme l'application puis réessaie.",
-                    error: true);
+                    error: true,
+                    UninstallerLifecycle.FailureDialogSeconds);
             }
             return 1;
+        }
+        finally
+        {
+            // Copie jamais lancée (UAC refusée, erreur de copie) :
+            // supprimée tout de suite, pas d'accumulation dans %TEMP%.
+            // Copie lancée : elle programme sa propre suppression.
+            if (!childStarted && tempCopy is not null)
+            {
+                try { File.Delete(tempCopy); }
+                catch { }
+            }
         }
     }
 
@@ -209,18 +356,25 @@ internal static class Program
         return null;
     }
 
-    /// <summary>La copie temporaire se supprime après sa fermeture.</summary>
+    /// <summary>
+    /// La copie temporaire programme sa suppression après sa
+    /// fermeture : processus cmd séparé, réessais bornés (~30 s),
+    /// jamais bloquant pour ce processus. Ne vise que la copie
+    /// %TEMP%\Uninstaller-&lt;guid&gt;.exe, jamais l'exécutable
+    /// installé.
+    /// </summary>
     private static void ScheduleSelfDelete()
     {
         string? self = Environment.ProcessPath;
-        if (string.IsNullOrEmpty(self))
+        if (!UninstallerLifecycle.IsStagedTempCopy(
+                self, Path.GetTempPath()))
             return;
         try
         {
-            Process.Start(new ProcessStartInfo
+            using Process? deleter = Process.Start(new ProcessStartInfo
             {
                 FileName = "cmd.exe",
-                Arguments = $"/c ping -n 3 127.0.0.1 >nul & del /f /q \"{self}\"",
+                Arguments = UninstallerLifecycle.SelfDeleteCommand(self!),
                 CreateNoWindow = true,
                 UseShellExecute = false,
             });
@@ -237,6 +391,9 @@ internal sealed class MainForm : Form
     private readonly string _installDirectory;
     private readonly InstallScope _scope;
     private readonly CheckBox _keepData = new();
+    private Button? _uninstallButton;
+    private Button? _cancelButton;
+    private bool _staging;
 
     public MainForm(
         string installDirectory, InstallRecord? record, InstallScope scope)
@@ -306,6 +463,7 @@ internal sealed class MainForm : Form
         };
         uninstall.FlatAppearance.BorderSize = 0;
         uninstall.Click += OnUninstall;
+        _uninstallButton = uninstall;
         Controls.Add(uninstall);
 
         var cancel = new Button
@@ -321,19 +479,56 @@ internal sealed class MainForm : Form
         };
         cancel.FlatAppearance.BorderSize = 0;
         cancel.Click += (_, _) => Close();
+        _cancelButton = cancel;
         Controls.Add(cancel);
     }
 
     private void OnUninstall(object? sender, EventArgs e)
     {
-        // Données supprimées seulement sur choix explicite (case
-        // décochée) ; défaut = gardées.
-        bool deleteData = !_keepData.Checked;
-        int result = Program.StageAndRun(
-            _installDirectory, _scope, deleteData,
-            silent: false, waitForExit: false);
-        if (result == 0)
-            Close();
+        // Un seul clic effectif : la copie de 70 Mo dans %TEMP% et
+        // le relais peuvent prendre quelques secondes (antivirus),
+        // les clics répétés ne créent plus de processus en double.
+        if (_staging)
+            return;
+        _staging = true;
+        if (_uninstallButton is not null)
+        {
+            _uninstallButton.Enabled = false;
+            _uninstallButton.Text = "Préparation…";
+        }
+        if (_cancelButton is not null)
+            _cancelButton.Enabled = false;
+        _keepData.Enabled = false;
+        Cursor = Cursors.WaitCursor;
+        try
+        {
+            // Données supprimées seulement sur choix explicite (case
+            // décochée) ; défaut = gardées.
+            bool deleteData = !_keepData.Checked;
+            int result = Program.StageAndRun(
+                _installDirectory, _scope, deleteData,
+                silent: false, waitForExit: false);
+            if (result == 0)
+            {
+                Close();
+                return;
+            }
+        }
+        finally
+        {
+            Cursor = Cursors.Default;
+        }
+        // Échec ou UAC refusée : fenêtre réutilisable, fermeture
+        // propre par Annuler ou la croix.
+        _staging = false;
+        if (_uninstallButton is not null)
+        {
+            _uninstallButton.Enabled = true;
+            _uninstallButton.Text = "Désinstaller";
+        }
+        if (_cancelButton is not null)
+            _cancelButton.Enabled = true;
+        _keepData.Enabled = true;
     }
 }
 
@@ -389,41 +584,59 @@ internal static class UninstallEngine
         // l'événement « quitte proprement » de son instance unique,
         // comme le désinstallateur personnel.
         string processName = Path.GetFileNameWithoutExtension(exeName);
-        Process[] FindRunning() => Process.GetProcessesByName(processName)
-            .Where(p =>
+        int CountRunning()
+        {
+            int count = 0;
+            foreach (Process process in
+                     Process.GetProcessesByName(processName))
             {
-                try
+                using (process)
                 {
-                    return string.Equals(
-                        p.MainModule?.FileName, exePath,
-                        StringComparison.OrdinalIgnoreCase);
+                    try
+                    {
+                        if (string.Equals(
+                                process.MainModule?.FileName, exePath,
+                                StringComparison.OrdinalIgnoreCase))
+                            count++;
+                    }
+                    catch
+                    {
+                        // Processus inaccessible ou déjà terminé.
+                    }
                 }
-                catch
-                {
-                    return false;
-                }
-            })
-            .ToArray();
-        if (FindRunning().Length > 0)
+            }
+            return count;
+        }
+        if (CountRunning() > 0)
         {
             AppQuitSignal.Signal();
             var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
-            while (FindRunning().Length > 0 && DateTime.UtcNow < deadline)
+            while (CountRunning() > 0 && DateTime.UtcNow < deadline)
                 Thread.Sleep(250);
-            if (FindRunning().Length > 0)
+            if (CountRunning() > 0)
             {
                 // Repli ancienne version sans événement : fermeture
                 // fenêtre, puis attente courte.
-                foreach (Process process in FindRunning())
+                foreach (Process process in
+                         Process.GetProcessesByName(processName))
                 {
-                    try { process.CloseMainWindow(); }
-                    catch { }
+                    using (process)
+                    {
+                        try
+                        {
+                            if (string.Equals(
+                                    process.MainModule?.FileName, exePath,
+                                    StringComparison.OrdinalIgnoreCase))
+                                process.CloseMainWindow();
+                        }
+                        catch { }
+                    }
                 }
                 deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
-                while (FindRunning().Length > 0 && DateTime.UtcNow < deadline)
+                while (CountRunning() > 0 && DateTime.UtcNow < deadline)
                     Thread.Sleep(250);
             }
-            if (FindRunning().Length > 0)
+            if (CountRunning() > 0)
             {
                 throw new InvalidOperationException(
                     $"{appName} est encore ouvert. Ferme-le complètement " +

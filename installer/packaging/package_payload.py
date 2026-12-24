@@ -19,6 +19,8 @@ Garde-fous :
 - l'exécutable principal doit être à la racine du dossier de build ;
 - aucun nom de fichier ne doit contenir la marque du laboratoire
   (version publique débrandée) : sinon échec avec la liste ;
+- Launcher.exe doit contenir l'endpoint réel de rapports et ne pas
+  contenir l'ancien placeholder example.invalid (régression v0.9.5) ;
 - les .pdb sont exclus par défaut ;
 - zip déterministe (entrées triées, dates fixes) pour un hash stable.
 
@@ -60,6 +62,8 @@ from pathlib import Path
 FORBIDDEN_MARK = "lum" + "iz"
 
 FIXED_DATE = (2020, 1, 1, 0, 0, 0)
+BUG_REPORT_ENDPOINT = "https://serveurlumiz-1.tail8fd622.ts.net:8443/launcher/bug-reports"
+BUG_REPORT_PLACEHOLDER = "https://example.invalid/launcher/bug-reports"
 
 
 def sha256_file(path: Path) -> str:
@@ -88,6 +92,28 @@ def check_no_forbidden_mark(build_dir: Path, files: list[Path]) -> list[str]:
         if FORBIDDEN_MARK in relative.lower():
             offenders.append(relative)
     return offenders
+
+
+def check_bug_report_endpoint(exe_path: Path) -> str | None:
+    """Refuse un payload public sans endpoint réel intégré.
+
+    Les chaînes .NET peuvent apparaître en UTF-8 (métadonnées) ou
+    UTF-16LE (littéraux) dans l'exécutable single-file : les deux
+    encodages sont acceptés, le placeholder est refusé dans les deux.
+    """
+    data = exe_path.read_bytes()
+    for text, label in ((BUG_REPORT_PLACEHOLDER, "placeholder"),
+                        (BUG_REPORT_ENDPOINT, "endpoint réel")):
+        present = text.encode() in data or text.encode("utf-16le") in data
+        if label == "placeholder" and present:
+            return ("Distribution publique refusée : Launcher.exe contient "
+                    "encore le placeholder de rapports de bug "
+                    f"{BUG_REPORT_PLACEHOLDER}.")
+        if label == "endpoint réel" and not present:
+            return ("Distribution publique refusée : Launcher.exe ne "
+                    "contient pas l'endpoint réel de rapports de bug "
+                    f"{BUG_REPORT_ENDPOINT}.")
+    return None
 
 
 def write_payload_zip(
@@ -211,6 +237,10 @@ def main() -> int:
         return 1
     base_url = args.base_url if args.base_url.endswith("/") else args.base_url + "/"
 
+    endpoint_error = check_bug_report_endpoint(build_dir / args.exe_name)
+    if endpoint_error:
+        print(endpoint_error, file=sys.stderr)
+        return 1
     files = collect_files(build_dir, args.keep_pdb)
     offenders = check_no_forbidden_mark(build_dir, files)
     if offenders:

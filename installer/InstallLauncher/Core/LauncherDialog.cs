@@ -24,6 +24,34 @@ internal static class LauncherDialog
     }
 
     /// <summary>
+    /// Information à fermeture automatique bornée (désinstallateur) :
+    /// le processus ne reste jamais ouvert en arrière-plan en
+    /// attendant un OK perdu derrière une autre fenêtre. Visible
+    /// dans la barre des tâches et au premier plan.
+    /// </summary>
+    internal static void ShowAutoClose(
+        string title, string message, bool error, int seconds)
+    {
+        using var form = new DialogForm(title, message, error, confirm: null);
+        using var timer = new System.Windows.Forms.Timer
+        {
+            Interval = Math.Max(1, seconds) * 1000
+        };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            form.DialogResult = DialogResult.OK;
+            form.Close();
+        };
+        form.Shown += (_, _) =>
+        {
+            form.Activate();
+            timer.Start();
+        };
+        form.ShowDialog();
+    }
+
+    /// <summary>
     /// Confirmation à deux choix. Le choix sûr (refus) est focalisé
     /// par défaut ; Échap ou fermeture vaut refus.
     /// </summary>
@@ -63,7 +91,11 @@ internal static class LauncherDialog
             Font = new Font("Segoe UI", 10.5f);
             MaximizeBox = false;
             MinimizeBox = false;
-            ShowInTaskbar = false;
+            // Visible dans la barre des tâches : un dialogue modal
+            // invisible laissait des processus « zombies » à 0 %
+            // (bug réel 2026-12-24, trois Uninstaller ouverts).
+            ShowInTaskbar = true;
+            TopMost = true;
 
             var header = new Panel { Dock = DockStyle.Top, Height = 64 };
             header.Paint += (_, e) =>

@@ -176,7 +176,7 @@ public sealed class V090Tests : IDisposable
         Assert.Contains("LIAM_LAUNCHER", csproj);
         Assert.Contains("<AssemblyName>Launcher</AssemblyName>", csproj);
         Assert.Contains("<AssemblyName>LumizLauncher</AssemblyName>", csproj);
-        Assert.Contains("<Version>0.9.5</Version>", csproj);
+        Assert.Contains("<Version>0.9.6</Version>", csproj);
         // Secrets distincts par saveur.
         Assert.Contains("971992a4-7e6a-44c4-b568-7336591d5983", csproj);
         Assert.Contains("29da673b-0b05-46ca-896d-05aa1aa58d1a", csproj);
@@ -347,16 +347,59 @@ public sealed class V090Tests : IDisposable
     }
 
     [Fact]
-    public async Task Bug_report_placeholder_file_sans_envoi()
+    public async Task Bug_report_endpoint_reel_par_defaut_envoi_immediat()
     {
+        // Régression v0.9.6 : le payload v0.9.5 contenait encore
+        // example.invalid, donc aucun envoi malgré Funnel actif.
         var handler = new RecordingHandler();
         var service = NewBugService(handler);
-        var result = await service.SubmitAsync("Bug sans serveur");
-        Assert.Equal(BugReportOutcome.QueuedNotConfigured, result.Outcome);
-        Assert.Empty(handler.Requests);
-        Assert.Equal(1, service.QueuedCount);
+        var result = await service.SubmitAsync("Bug serveur réel");
+        Assert.Equal(BugReportOutcome.Sent, result.Outcome);
+        Assert.Single(handler.Requests);
+        Assert.Equal("https://serveurlumiz-1.tail8fd622.ts.net:8443/launcher/bug-reports", handler.Requests[0].Url);
+        Assert.Equal(0, service.QueuedCount);
         Assert.Equal(BugReportService.DefaultEndpoint,
             service.ResolveEndpoint());
+        Assert.Equal(BugReportService.DefaultEndpoint,
+            service.ResolveEndpoint(
+                "https://example.invalid/launcher/bug-reports"));
+    }
+
+    [Fact]
+    public async Task Bug_report_file_existante_reessayee_au_demarrage()
+    {
+        var handler = new RecordingHandler { Throw = true };
+        var now = new DateTimeOffset(2026, 12, 24, 17, 13, 0,
+            TimeSpan.Zero);
+        var service = NewBugService(handler, () => now);
+        var queued = await service.SubmitAsync("Rapport déjà en file");
+        Assert.Equal(BugReportOutcome.QueuedOffline, queued.Outcome);
+        Assert.Contains("Pas de connexion", queued.UserMessage);
+        Assert.Equal(1, service.QueuedCount);
+
+        // Nouveau démarrage simulé : même dossier, connexion revenue,
+        // aucun endpoint passé explicitement (défaut réel intégré).
+        handler.Throw = false;
+        now = now.AddMinutes(2);
+        var restarted = NewBugService(handler, () => now);
+        Assert.Equal(1, await restarted.FlushQueueAsync());
+        Assert.Equal("https://serveurlumiz-1.tail8fd622.ts.net:8443/launcher/bug-reports", handler.Requests.Single().Url);
+        Assert.Equal(0, restarted.QueuedCount);
+    }
+
+    [Fact]
+    public async Task Bug_report_erreur_serveur_message_sans_connexion()
+    {
+        var handler = new RecordingHandler
+        {
+            Status = HttpStatusCode.InternalServerError
+        };
+        var service = NewBugService(handler);
+        var result = await service.SubmitAsync("Bug refusé serveur");
+        Assert.Equal(BugReportOutcome.QueuedServerError, result.Outcome);
+        Assert.DoesNotContain("Pas de connexion", result.UserMessage);
+        Assert.Contains("serveur de rapports", result.UserMessage);
+        Assert.Equal(1, service.QueuedCount);
     }
 
     [Fact]
@@ -425,9 +468,9 @@ public sealed class V090Tests : IDisposable
                  })
         {
             string csproj = ReadRepo(parts);
-            Assert.Contains("<Version>0.9.5</Version>", csproj);
-            Assert.Contains("<AssemblyVersion>0.9.5.0</AssemblyVersion>", csproj);
-            Assert.Contains("<FileVersion>0.9.5.0</FileVersion>", csproj);
+            Assert.Contains("<Version>0.9.6</Version>", csproj);
+            Assert.Contains("<AssemblyVersion>0.9.6.0</AssemblyVersion>", csproj);
+            Assert.Contains("<FileVersion>0.9.6.0</FileVersion>", csproj);
         }
 
         // Aucune boîte système Windows dans l'installateur ni le
@@ -451,7 +494,7 @@ public sealed class V090Tests : IDisposable
         Assert.Contains("uninstaller.ico", uninstallCsproj);
 
         // README public : installation, nom d'affichage, bug sans
-        // info personnelle, désinstallation, placeholder honnête.
+        // info personnelle, désinstallation, endpoint réel.
         string readme = ReadRepo("README.md");
         Assert.Contains("Install Launcher", readme);
         Assert.Contains("%LocalAppData%\\Programs\\Launcher", readme);
@@ -459,7 +502,7 @@ public sealed class V090Tests : IDisposable
         Assert.Contains("Rechercher dans Mon Nom", readme);
         Assert.Contains("Signalez un bug", readme);
         Assert.Contains("Uninstall Launcher.exe", readme);
-        Assert.Contains("example.invalid", readme);
+        Assert.Contains("https://serveurlumiz-1.tail8fd622.ts.net:8443/launcher/bug-reports", readme);
         Assert.Contains("0.9.0", readme);
     }
 

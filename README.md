@@ -562,7 +562,8 @@ saveur : les deux peuvent coexister sur la même machine sans se marcher
 dessus.
 
 Endpoint de rapports de bug de la saveur publique (HTTPS public
-uniquement, placeholder par défaut) :
+uniquement, endpoint Funnel réel intégré par défaut :
+`https://serveurlumiz-1.tail8fd622.ts.net:8443/launcher/bug-reports` ; remplacement explicite possible) :
 
 ```powershell
 dotnet build -p:LauncherFlavor=Public -p:LauncherBugReportEndpoint=https://rapports.example.fr/launcher/bug-reports

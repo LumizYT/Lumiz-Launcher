@@ -19,9 +19,10 @@ namespace LumizLauncher.Core.Services;
 /// d'envoi. Aucun nom d'utilisateur, nom de machine, chemin, log,
 /// liste de jeux ou identifiant d'installation n'est lu ni envoyé.
 ///
-/// Envoi HTTPS vers un endpoint configurable (jamais d'adresse
-/// privée codée en dur) ; hors ligne ou endpoint non configuré, le
-/// rapport est mis en file locale et réessayé au démarrage suivant.
+/// Envoi HTTPS immédiat vers l'endpoint public Funnel configuré
+/// par défaut (remplaçable au build ou par bug-report.json) ; en cas
+/// d'échec réseau ou serveur, le rapport est mis en file locale et
+/// réessayé au démarrage suivant.
 /// Rate-limit côté client : 1 envoi par minute, 5 par jour maximum.
 /// Logique pure (HttpMessageHandler injectable), testable hors Windows.
 /// </summary>
@@ -37,7 +38,7 @@ public enum BugReportOutcome
 {
     Sent,
     QueuedOffline,
-    QueuedNotConfigured,
+    QueuedServerError,
     RateLimited
 }
 
@@ -52,14 +53,14 @@ public sealed class BugReportService
     public const string ConfigFileName = "bug-report.json";
 
     /// <summary>
-    /// Placeholder neutre tant que le serveur public n'existe pas :
-    /// domaine .invalid (RFC 2606), aucun envoi réel possible, les
-    /// rapports restent en file locale. À remplacer au build par
-    /// -p:LauncherBugReportEndpoint=https://… ou par le fichier de
-    /// configuration bug-report.json dans le dossier de données.
+    /// Endpoint public réel (Tailscale Funnel 8443 vers le service
+    /// isolé de rapports). Il est intégré par défaut pour qu'un build
+    /// public ordinaire ne puisse plus partir avec un placeholder ;
+    /// -p:LauncherBugReportEndpoint=https://… ou bug-report.json
+    /// peuvent toujours le remplacer explicitement.
     /// </summary>
     public const string DefaultEndpoint =
-        "https://example.invalid/launcher/bug-reports";
+        "https://serveurlumiz-1.tail8fd622.ts.net:8443/launcher/bug-reports";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -134,8 +135,9 @@ public sealed class BugReportService
     /// <summary>
     /// Endpoint effectif : fichier de configuration local
     /// (bug-report.json : {"endpoint":"https://…"}) prioritaire,
-    /// sinon valeur embarquée au build, sinon placeholder neutre.
-    /// Un endpoint invalide est ignoré (placeholder), jamais suivi.
+    /// sinon valeur embarquée au build, sinon endpoint public réel.
+    /// Un endpoint invalide (dont l'ancien placeholder .invalid)
+    /// est ignoré au profit de l'endpoint public, jamais suivi.
     /// </summary>
     public string ResolveEndpoint(string? embeddedEndpoint = null)
     {
@@ -187,9 +189,7 @@ public sealed class BugReportService
         if (IPAddress.TryParse(uri.Host, out IPAddress? ip) && IsPrivateOrLocal(ip))
             return false;
         if (uri.Host.EndsWith(".local", StringComparison.OrdinalIgnoreCase)
-            || uri.Host.EndsWith(".invalid", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(uri.Host, "example.invalid",
-                    StringComparison.OrdinalIgnoreCase))
+            || uri.Host.EndsWith(".invalid", StringComparison.OrdinalIgnoreCase))
             return false;
         endpoint = uri.ToString();
         return true;
@@ -210,9 +210,6 @@ public sealed class BugReportService
         return ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal
             || (b.Length == 16 && (b[0] & 0xFE) == 0xFC);
     }
-
-    public static bool IsPlaceholderEndpoint(string endpoint) =>
-        string.Equals(endpoint, DefaultEndpoint, StringComparison.OrdinalIgnoreCase);
 
     // ---- Rate-limit client persistant (1/min, 5/jour) ----
 
@@ -301,27 +298,29 @@ public sealed class BugReportService
         Enqueue(payload);
 
         string endpoint = ResolveEndpoint(embeddedEndpoint);
-        if (IsPlaceholderEndpoint(endpoint))
-            return new BugReportResult(
-                BugReportOutcome.QueuedNotConfigured, payload.ReportId,
-                "Rapport enregistré sur cet ordinateur. Le serveur de " +
-                "rapports n'est pas encore configuré : il partira " +
-                "automatiquement dès qu'il le sera.");
         if (RateLimitBlockReason() is string reason)
             return new BugReportResult(
                 BugReportOutcome.RateLimited, payload.ReportId,
                 reason + " Ton rapport est conservé et partira ensuite.");
 
-        bool sent = await TrySendQueuedAsync(
+        SendAttempt attempt = await TrySendQueuedAsync(
             payload, endpoint, cancellationToken).ConfigureAwait(false);
-        return sent
-            ? new BugReportResult(BugReportOutcome.Sent, payload.ReportId,
-                "Merci ! Ton rapport a été envoyé.")
-            : new BugReportResult(BugReportOutcome.QueuedOffline,
-                payload.ReportId,
+        return attempt switch
+        {
+            SendAttempt.Sent => new BugReportResult(
+                BugReportOutcome.Sent, payload.ReportId,
+                "Merci ! Ton rapport a été envoyé."),
+            SendAttempt.NetworkError => new BugReportResult(
+                BugReportOutcome.QueuedOffline, payload.ReportId,
                 "Pas de connexion pour le moment : ton rapport est " +
                 "conservé sur cet ordinateur et partira au prochain " +
-                "démarrage avec une connexion.");
+                "démarrage avec une connexion."),
+            _ => new BugReportResult(
+                BugReportOutcome.QueuedServerError, payload.ReportId,
+                "Le serveur de rapports n'a pas accepté l'envoi pour " +
+                "le moment : ton rapport est conservé sur cet " +
+                "ordinateur et sera réessayé au prochain démarrage.")
+        };
     }
 
     /// <summary>
@@ -333,7 +332,7 @@ public sealed class BugReportService
         CancellationToken cancellationToken = default)
     {
         string endpoint = ResolveEndpoint(embeddedEndpoint);
-        if (IsPlaceholderEndpoint(endpoint) || !Directory.Exists(QueueDirectory))
+        if (!Directory.Exists(QueueDirectory))
             return 0;
         int sent = 0;
         foreach (string path in Directory
@@ -356,15 +355,22 @@ public sealed class BugReportService
                 continue; // fichier illisible : conservé, jamais bloquant
             }
             if (payload is null) continue;
-            if (!await TrySendQueuedAsync(payload, endpoint, cancellationToken)
-                    .ConfigureAwait(false))
+            if (await TrySendQueuedAsync(payload, endpoint, cancellationToken)
+                    .ConfigureAwait(false) != SendAttempt.Sent)
                 break; // hors ligne / serveur en erreur : on réessaiera
             sent++;
         }
         return sent;
     }
 
-    private async Task<bool> TrySendQueuedAsync(
+    private enum SendAttempt
+    {
+        Sent,
+        NetworkError,
+        ServerError
+    }
+
+    private async Task<SendAttempt> TrySendQueuedAsync(
         BugReportPayload payload, string endpoint,
         CancellationToken cancellationToken)
     {
@@ -383,17 +389,24 @@ public sealed class BugReportService
                 "Idempotency-Key", payload.ReportId);
             using HttpResponseMessage response = await _http
                 .SendAsync(request, cancellationToken).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode) return false;
+            if (!response.IsSuccessStatusCode)
+                return SendAttempt.ServerError;
             RecordSent(_clock());
             string queued = QueuePathFor(payload.ReportId);
             if (File.Exists(queued)) File.Delete(queued);
-            return true;
+            return SendAttempt.Sent;
         }
         catch (Exception ex) when (
-            ex is HttpRequestException or TaskCanceledException
-                or IOException or UnauthorizedAccessException)
+            ex is HttpRequestException or TaskCanceledException)
         {
-            return false;
+            // DNS, TLS, refus de connexion ou timeout : seul cas où
+            // le message utilisateur peut parler de connexion.
+            return SendAttempt.NetworkError;
+        }
+        catch (Exception ex) when (
+            ex is IOException or UnauthorizedAccessException)
+        {
+            return SendAttempt.ServerError;
         }
     }
 }
