@@ -25,6 +25,11 @@
     <ApplicationIcon>Assets\installer.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Allègement sûr v1.0.0 : l'interface est en français, inutile
+         d'embarquer les ressources satellites .NET/WinForms de toutes
+         les langues dans l'installateur autonome. Mesuré : environ
+         5,3 Mo de moins, sans trimming et sans dépendance runtime. -->
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
     <!-- Publication : fichier unique autonome, compressé,
          bibliothèques natives incluses (auto-extraction).
          PublishTrimmed=false VOLONTAIREMENT (v0.9.4) : WinForms ne
