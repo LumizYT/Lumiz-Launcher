@@ -77,7 +77,11 @@ remplacer par ton propre nom (voir
 - **Jaquettes** téléchargées et mises en cache (IGDB, puis SteamGridDB en
   repli) ; un échec de jaquette n'est jamais bloquant, jamais de fenêtre
   d'erreur pour une image.
-- **Plaquettes épurées (v10.0)** : plus de bouton « Retirer » sur les
+- **Plaquettes épurées (v10.0)** : titre stylé en bas de la jaquette,
+  sur dégradé lisible, avec plateforme en accent ; bouton **Lancer**
+  gardé et bouton **Épingler** pour garder un jeu en haut de la
+  bibliothèque (épinglage persistant, badge « Épinglé »). Plus de
+  temps de jeu affiché ni suivi. Plus de bouton « Retirer » sur les
   jeux ; le retrait se fait dans **Paramètres → Général → Retirer un
   jeu…** (liste des jeux, clic, confirmation, réponse durable).
 - **Écran Gaming Hub (v10.0)** : la grande manette ne s'affiche que
@@ -575,7 +579,7 @@ archives ZIP. Une mise à jour ne supprime jamais tes données.
 - **Minecraft apparaît en double** (Microsoft Store + Minecraft
   Launcher) : depuis la v0.9.9, un scan fusionne les deux accès en un
   seul jeu « Minecraft », lancé par le Minecraft Launcher, jaquette et
-  temps de jeu conservés. Launcher ne s'ajoute pas non plus lui-même.
+  épinglage conservé. Launcher ne s'ajoute pas non plus lui-même.
 - **Launcher semble déjà ouvert** : c'est l'instance unique — la fenêtre
   existante revient au premier plan, y compris depuis la zone de
   notification.

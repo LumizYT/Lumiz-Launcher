@@ -93,8 +93,7 @@ public static class DuplicateGameRules
 
     /// <summary>
     /// Fusionne le doublon écarté dans l'entrée gardée : jaquette
-    /// (locale d'abord, sinon URL), temps de jeu et dernière session
-    /// les plus avancés, ajout manuel et métadonnées manquantes
+    /// (locale d'abord, sinon URL), épinglage, ajout manuel et métadonnées manquantes
     /// repris. Le nom gardé devient le titre propre « Minecraft »
     /// et le chemin de lancement reste celui de l'entrée préférée.
     /// </summary>
@@ -112,6 +111,7 @@ public static class DuplicateGameRules
             (kept.LastPlayed is null || played > kept.LastPlayed))
             kept.LastPlayed = played;
         kept.IsManuallyAdded = kept.IsManuallyAdded || duplicate.IsManuallyAdded;
+        kept.IsPinned = kept.IsPinned || duplicate.IsPinned;
         kept.Description ??= duplicate.Description;
         kept.Developer ??= duplicate.Developer;
         kept.Publisher ??= duplicate.Publisher;

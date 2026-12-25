@@ -62,7 +62,8 @@ public partial class GamingHubView : UserControl
     private void RefreshGamesAndReviews()
     {
         Games.Clear();
-        foreach (var game in _libraryService.Data.Games)
+        // Épinglés toujours en haut (v10.0).
+        foreach (var game in _libraryService.GamesForDisplay())
             Games.Add(game);
         ReviewItems.Clear();
         foreach (var review in _libraryService.DeferredReviews)
@@ -194,6 +195,14 @@ public partial class GamingHubView : UserControl
         RefreshGamesAndReviews();
     }
 
+    private void TogglePin_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: GameEntry game })
+            return;
+        _libraryService.TogglePinned(game.Id);
+        RefreshGamesAndReviews();
+    }
+
     private void LaunchGame_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: GameEntry game })
@@ -242,47 +251,14 @@ public partial class GamingHubView : UserControl
                             ? Environment.CurrentDirectory
                             : Path.GetDirectoryName(launchPath) ?? Environment.CurrentDirectory
                 };
-            var process = Process.Start(startInfo);
-
-            game.LastPlayed = DateTime.Now;
-            _libraryService.UpdateGame(game);
-
-            if (process is not null)
-                _ = TrackPlayTimeAsync(process, game, DateTime.Now);
+            Process.Start(startInfo);
+            // Temps de jeu supprimé (v10.0 modifiée) : aucun suivi,
+            // aucune écriture après lancement.
         }
         catch (Exception ex)
         {
             AppDialog.ShowError(Window.GetWindow(this),
                 $"Impossible de lancer {game.Name}", ex.Message);
-        }
-    }
-
-    private async Task TrackPlayTimeAsync(Process process, GameEntry game, DateTime startedAt)
-    {
-        using (process)
-        {
-            try
-            {
-                await process.WaitForExitAsync();
-                var elapsed = DateTime.Now - startedAt;
-                if (elapsed > TimeSpan.Zero)
-                {
-                    game.PlayTime += elapsed;
-                    _libraryService.UpdateGame(game);
-                }
-            }
-            catch (InvalidOperationException)
-            {
-                // Certains lanceurs externes ne fournissent pas de processus suivi.
-            }
-            catch (System.ComponentModel.Win32Exception)
-            {
-                // Le jeu peut être lancé via un processus intermédiaire non suivable.
-            }
-            catch (Exception)
-            {
-                // Le suivi du temps ne doit jamais interrompre le fonctionnement du launcher.
-            }
         }
     }
 
@@ -379,8 +355,7 @@ public partial class GamingHubView : UserControl
             "Réindexer complètement depuis zéro ?\n\n" +
             "La base des jeux indexés automatiquement et toutes les " +
             "jaquettes (covers) seront SUPPRIMÉES, puis toutes les " +
-            "applications installées seront ré-analysées. Le temps de " +
-            "jeu des jeux indexés sera perdu.\n\n" +
+            "applications installées seront ré-analysées.\n\n" +
             "Préservés : tes jeux ajoutés manuellement (jaquette " +
             "retéléchargée), tes réponses « non » et « ignorer » " +
             "(jamais reproposées), tes réglages, projets, notes et " +

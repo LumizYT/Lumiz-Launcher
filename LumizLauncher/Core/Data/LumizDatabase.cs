@@ -17,7 +17,7 @@ namespace LumizLauncher.Core.Data;
 /// </summary>
 public sealed class LumizDatabase
 {
-    public const int CurrentSchemaVersion = 5;
+    public const int CurrentSchemaVersion = 6;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -93,6 +93,7 @@ public sealed class LumizDatabase
             if (version < 3) CreateSchemaV3(connection, tx);
             if (version < 4) CreateSchemaV4(connection, tx);
             if (version < 5) CreateSchemaV5(connection, tx);
+            if (version < 6) CreateSchemaV6(connection, tx);
             using (var cmd = connection.CreateCommand())
             {
                 cmd.Transaction = tx;
@@ -282,6 +283,33 @@ public sealed class LumizDatabase
         cmd.Transaction = tx;
         cmd.CommandText =
             "ALTER TABLE games ADD COLUMN is_manually_added INTEGER NOT NULL DEFAULT 0;";
+        cmd.ExecuteNonQuery();
+    }
+
+    private static void CreateSchemaV6(SqliteConnection c, SqliteTransaction tx)
+    {
+        // v10.0 modifiée — épinglage des plaquettes : colonne ajoutée
+        // sans perte, jeux existants non épinglés par défaut.
+        bool hasGames = false;
+        bool hasColumn = false;
+        using (var check = c.CreateCommand())
+        {
+            check.Transaction = tx;
+            check.CommandText =
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='games';";
+            hasGames = Convert.ToInt64(check.ExecuteScalar() ?? 0L,
+                CultureInfo.InvariantCulture) > 0;
+            if (!hasGames) return;
+            check.CommandText = "PRAGMA table_info(games);";
+            using var reader = check.ExecuteReader();
+            while (reader.Read())
+                if (reader.GetString(1) == "is_pinned") hasColumn = true;
+        }
+        if (hasColumn) return;
+        using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText =
+            "ALTER TABLE games ADD COLUMN is_pinned INTEGER NOT NULL DEFAULT 0;";
         cmd.ExecuteNonQuery();
     }
 
@@ -494,7 +522,7 @@ public sealed class LumizDatabase
             var data = new GameLibraryData();
             using (var cmd = c.CreateCommand())
             {
-                cmd.CommandText = "SELECT * FROM games ORDER BY sort_order, name;";
+                cmd.CommandText = "SELECT * FROM games ORDER BY is_pinned DESC, sort_order, name;";
                 using var r = cmd.ExecuteReader();
                 while (r.Read()) data.Games.Add(ReadGame(r));
             }
@@ -854,10 +882,10 @@ public sealed class LumizDatabase
               installed_publisher,installed_display_version,description,developer,publisher,genres,
               release_date,release_year,community_rating,community_rating_count,max_players,release_type,
               esrb,video_url,website_url,cover_image_path,cover_image_url,platform,platform_game_id,
-              verification_source,metadata_last_updated,last_played,play_time_ticks,sort_order,is_manually_added)
+              verification_source,metadata_last_updated,last_played,play_time_ticks,sort_order,is_manually_added,is_pinned)
             VALUES($id,$name,$exe,$install,$exename,$installed,$ipub,$iver,$desc,$dev,$pub,$genres,
               $rdate,$ryear,$rating,$rcount,$players,$rtype,$esrb,$video,$web,$coverp,$coveru,$platform,
-              $pgid,$vsrc,$meta,$last,$play,$order,$manual);
+              $pgid,$vsrc,$meta,$last,$play,$order,$manual,$pinned);
             """;
         if (string.IsNullOrWhiteSpace(g.Id)) g.Id = Guid.NewGuid().ToString();
         void P(string n, object? v) => cmd.Parameters.AddWithValue(n, v ?? DBNull.Value);
@@ -876,6 +904,7 @@ public sealed class LumizDatabase
         P("$vsrc", g.VerificationSource); P("$meta", Format(g.MetadataLastUpdated));
         P("$last", Format(g.LastPlayed)); P("$play", g.PlayTime.Ticks); P("$order", order);
         P("$manual", g.IsManuallyAdded ? 1 : 0);
+        P("$pinned", g.IsPinned ? 1 : 0);
         cmd.ExecuteNonQuery();
     }
 
@@ -907,7 +936,9 @@ public sealed class LumizDatabase
             LastPlayed = Parse(S("last_played")),
             PlayTime = TimeSpan.FromTicks(Convert.ToInt64(r["play_time_ticks"], CultureInfo.InvariantCulture)),
             IsManuallyAdded = r["is_manually_added"] is not DBNull &&
-                Convert.ToInt64(r["is_manually_added"], CultureInfo.InvariantCulture) != 0
+                Convert.ToInt64(r["is_manually_added"], CultureInfo.InvariantCulture) != 0,
+            IsPinned = r["is_pinned"] is not DBNull &&
+                Convert.ToInt64(r["is_pinned"], CultureInfo.InvariantCulture) != 0
         };
     }
 

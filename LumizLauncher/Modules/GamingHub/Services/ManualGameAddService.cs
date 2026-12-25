@@ -149,7 +149,7 @@ public static class ManualGameAddService
         if (existing is not null)
         {
             // Déjà là : le marquer manuel le protège des nettoyages,
-            // sans toucher à son nom, sa jaquette ni son temps de jeu.
+            // sans toucher à son nom, sa jaquette ni son épinglage.
             if (!existing.IsManuallyAdded)
             {
                 existing.IsManuallyAdded = true;

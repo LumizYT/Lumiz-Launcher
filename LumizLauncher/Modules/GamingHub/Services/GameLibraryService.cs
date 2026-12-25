@@ -55,7 +55,7 @@ public class GameLibraryService
 
         // Doublon d'accès (v0.9.9 : Minecraft Store + Minecraft
         // Launcher) : un seul jeu reste, l'entrée au lancement le
-        // plus fiable est gardée, jaquette/temps de jeu fusionnés,
+        // plus fiable est gardée, jaquette et épinglage fusionnés,
         // et le chemin écarté est ignoré pour ne jamais revenir.
         var duplicate = Data.Games.FirstOrDefault(existing =>
             DuplicateGameRules.AreDuplicates(existing, game));
@@ -67,7 +67,7 @@ public class GameLibraryService
             if (ReferenceEquals(kept, game))
             {
                 // Le nouvel accès lance mieux : il remplace l'ancien
-                // en gardant son Id (temps de jeu déjà fusionné).
+                // en gardant son Id (épinglage déjà fusionné).
                 game.Id = duplicate.Id;
                 int index = Data.Games.IndexOf(duplicate);
                 Data.Games[index] = game;
@@ -98,8 +98,7 @@ public class GameLibraryService
 
     /// <summary>
     /// Réindexation complète : met à jour un jeu déjà connu avec les
-    /// métadonnées fraîches (en préservant Id, temps de jeu et dernière
-    /// session), ou l'ajoute s'il est nouveau.
+    /// métadonnées fraîches (en préservant Id et épinglage), ou l'ajoute s'il est nouveau.
     /// </summary>
     /// <returns>true si le jeu vient d'être ajouté.</returns>
     public bool AddOrUpdateGame(GameEntry game)
@@ -113,6 +112,8 @@ public class GameLibraryService
         game.Id = existing.Id;
         // Un ajout manuel le reste, même après réindexation (v0.8.4).
         game.IsManuallyAdded = game.IsManuallyAdded || existing.IsManuallyAdded;
+        game.IsPinned = game.IsPinned || existing.IsPinned;
+        // Champs historiques préservés tels quels, plus alimentés.
         game.PlayTime = existing.PlayTime;
         game.LastPlayed = existing.LastPlayed;
         // Une réindexation ne doit jamais effacer une jaquette déjà là.
@@ -195,7 +196,7 @@ public class GameLibraryService
     /// Minecraft Microsoft Store + Minecraft Launcher comptés deux
     /// fois chez Liam). Pour chaque famille doublon, l'entrée au
     /// lancement le plus fiable est gardée, l'autre est fusionnée
-    /// (jaquette, temps de jeu) puis retirée et ignorée pour ne
+    /// (jaquette, épinglage) puis retirée et ignorée pour ne
     /// jamais revenir au scan. Un doublon ajouté manuellement n'est
     /// fusionné que dans l'entrée gardée (son statut manuel suit),
     /// jamais perdu silencieusement. Retourne le nombre retiré.
@@ -229,6 +230,29 @@ public class GameLibraryService
             Data.LastSaved = DateTime.Now;
         return removed;
     }
+
+    /// <summary>
+    /// Épingle/désépingle un jeu (v10.0) et persiste immédiatement.
+    /// Retourne le nouvel état, ou null si le jeu est introuvable.
+    /// </summary>
+    public bool? TogglePinned(string gameId)
+    {
+        var game = Data.Games.FirstOrDefault(g => g.Id == gameId);
+        if (game is null) return null;
+        game.IsPinned = !game.IsPinned;
+        _database.UpsertGame(game);
+        Data.LastSaved = DateTime.Now;
+        return game.IsPinned;
+    }
+
+    /// <summary>Ordre d'affichage : épinglés en haut, puis ordre enregistré.</summary>
+    public IReadOnlyList<GameEntry> GamesForDisplay() =>
+        Data.Games
+            .Select((game, index) => (game, index))
+            .OrderByDescending(item => item.game.IsPinned)
+            .ThenBy(item => item.index)
+            .Select(item => item.game)
+            .ToList();
 
     public void UpdateGame(GameEntry updatedGame)
     {

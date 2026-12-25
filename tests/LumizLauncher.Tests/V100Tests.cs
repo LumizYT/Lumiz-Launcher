@@ -43,6 +43,49 @@ public sealed class V100Tests : IDisposable
     }
 
     [Fact]
+    public void Pin_PersistsAndSortsFirst_ThenUnpin()
+    {
+        Directory.CreateDirectory(_root);
+        var library = new GameLibraryService(new LumizDatabase(
+            Path.Combine(_root, "pin.db")));
+        library.Load();
+        var alpha = new GameEntry { Name = "Alpha", ExecutablePath = @"C:\Games\Alpha\Alpha.exe" };
+        var zeta = new GameEntry { Name = "Zeta", ExecutablePath = @"C:\Games\Zeta\Zeta.exe" };
+        Assert.True(library.AddGame(alpha));
+        Assert.True(library.AddGame(zeta));
+        Assert.Equal(true, library.TogglePinned(zeta.Id));
+        Assert.Equal("📌 Épinglé", zeta.PinButtonText);
+        Assert.Equal(new[] { "Zeta", "Alpha" },
+            library.GamesForDisplay().Select(g => g.Name).ToArray());
+        library.Load();
+        Assert.True(library.Data.Games.Single(g => g.Name == "Zeta").IsPinned);
+        Assert.Equal("Zeta", library.GamesForDisplay()[0].Name);
+        Assert.Equal(false, library.TogglePinned(zeta.Id));
+        library.Load();
+        Assert.False(library.Data.Games.Single(g => g.Name == "Zeta").IsPinned);
+    }
+
+    [Fact]
+    public void Plaquette_TitleGradientPinLaunch_NoPlayTime()
+    {
+        string root = FindRepoRoot();
+        string xaml = File.ReadAllText(Path.Combine(root,
+            "LumizLauncher/Modules/GamingHub/Views/GamingHubView.xaml"));
+        string code = File.ReadAllText(Path.Combine(root,
+            "LumizLauncher/Modules/GamingHub/Views/GamingHubView.xaml.cs"));
+        Assert.Contains("PinButtonText", xaml);
+        Assert.Contains("TogglePin_Click", xaml);
+        Assert.Contains("📌 ÉPINGLÉ", xaml);
+        Assert.Contains("LinearGradientBrush", xaml);
+        Assert.Contains("Content=\"Lancer\"", xaml);
+        Assert.DoesNotContain("Temps :", xaml);
+        Assert.DoesNotContain("PlayTime", xaml);
+        Assert.DoesNotContain("Dernière session", xaml);
+        Assert.DoesNotContain("TrackPlayTime", code);
+        Assert.Contains("GamesForDisplay()", code);
+    }
+
+    [Fact]
     public void UiGuards_V100()
     {
         string root = FindRepoRoot();

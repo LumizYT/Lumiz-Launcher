@@ -194,9 +194,12 @@
                         <Border Background="{StaticResource LumizCard}"
                                 BorderBrush="{StaticResource LumizBorder}"
                                 BorderThickness="1" CornerRadius="16"
-                                Margin="7" Padding="12">
+                                Margin="7" Padding="10">
                             <StackPanel>
-                                <Border Height="175" CornerRadius="11" ClipToBounds="True">
+                                <!-- Plaquette v10.0 : jaquette pleine, titre
+                                     stylé en bas sur dégradé lisible,
+                                     plateforme en accent cyan. -->
+                                <Border Height="198" CornerRadius="12" ClipToBounds="True">
                                     <Border.Background>
                                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                                             <GradientStop Color="#2A2350" Offset="0"/>
@@ -204,9 +207,6 @@
                                         </LinearGradientBrush>
                                     </Border.Background>
                                     <Grid>
-                                        <!-- Placeholder propre si aucune jaquette :
-                                             dégradé violet-cyan + initiale, jamais
-                                             de carte noire vide (Genshin v0.8.2). -->
                                         <TextBlock Text="{Binding CoverInitial, Mode=OneWay}"
                                                    FontSize="64" FontWeight="Bold"
                                                    Foreground="{StaticResource LumizAccentLight}"
@@ -215,29 +215,67 @@
                                                    Opacity="0.85"/>
                                         <Image Source="{Binding DisplayCoverSource, Mode=OneWay}"
                                                Stretch="UniformToFill"/>
+                                        <!-- Badge épinglé -->
+                                        <Border HorizontalAlignment="Right"
+                                                VerticalAlignment="Top"
+                                                Margin="9" Padding="8,4"
+                                                CornerRadius="9"
+                                                Background="#D9141830"
+                                                BorderBrush="{StaticResource LumizAccentBorder}"
+                                                BorderThickness="1">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsPinned, Mode=OneWay}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="📌 ÉPINGLÉ" FontSize="8"
+                                                       FontWeight="Bold"
+                                                       Foreground="{StaticResource LumizAccentLight}"/>
+                                        </Border>
+                                        <!-- Dégradé bas + titre -->
+                                        <Border VerticalAlignment="Bottom" Padding="13,34,13,12">
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                    <GradientStop Color="#000A0C14" Offset="0"/>
+                                                    <GradientStop Color="#B30A0C14" Offset="0.45"/>
+                                                    <GradientStop Color="#F20A0C14" Offset="1"/>
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                            <StackPanel>
+                                                <Border Width="34" Height="3" CornerRadius="2"
+                                                        Background="{StaticResource LumizAccentGradient}"
+                                                        HorizontalAlignment="Left"
+                                                        Margin="0,0,0,8"/>
+                                                <TextBlock Text="{Binding Name, Mode=OneWay}"
+                                                           FontFamily="{StaticResource LumizDisplayFontFamily}"
+                                                           Foreground="{StaticResource LumizText}"
+                                                           FontSize="17" FontWeight="Bold"
+                                                           LineHeight="20"
+                                                           TextWrapping="Wrap"
+                                                           MaxHeight="42"/>
+                                                <TextBlock Text="{Binding Platform, Mode=OneWay}"
+                                                           Foreground="{StaticResource LumizAccentAlt}"
+                                                           FontSize="9" FontWeight="Bold"
+                                                           Margin="0,5,0,0"
+                                                           TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </Border>
                                     </Grid>
                                 </Border>
-                                <TextBlock Text="{Binding Name, Mode=OneWay}"
-                                           Foreground="{StaticResource LumizText}"
-                                           FontSize="14" FontWeight="SemiBold"
-                                           Margin="2,13,2,4"
-                                           TextWrapping="Wrap"/>
-                                <TextBlock Text="{Binding Platform, Mode=OneWay}"
-                                           Foreground="{StaticResource LumizAccentAlt}"
-                                           FontSize="10" FontWeight="Bold"
-                                           Margin="2,0,2,10"/>
-                                <Border Style="{StaticResource LumizDividerStyle}"
-                                        Margin="0,0,0,10"/>
-                                <TextBlock Text="{Binding PlayTime, Mode=OneWay, StringFormat='Temps : {0}'}"
-                                           Foreground="{StaticResource LumizSecondaryText}"
-                                           FontSize="11" Margin="2,0,2,4"/>
-                                <TextBlock Text="{Binding LastPlayed, Mode=OneWay, StringFormat='Dernière session : {0:dd/MM/yyyy}', TargetNullValue='Jamais lancé'}"
-                                           Foreground="{StaticResource LumizSecondaryText}"
-                                           FontSize="11" Margin="2,0,2,2"/>
-                                <StackPanel Orientation="Horizontal" Margin="0,13,0,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                     <Button Content="Lancer" Click="LaunchGame_Click" Tag="{Binding}"
                                             Style="{StaticResource LumizPrimaryButtonStyle}"
                                             Padding="16,7" Margin="0,0,8,0"/>
+                                    <Button Content="{Binding PinButtonText, Mode=OneWay}"
+                                            Click="TogglePin_Click" Tag="{Binding}"
+                                            ToolTip="Épingler ce jeu en haut de la bibliothèque, ou le désépingler."
+                                            Style="{StaticResource LumizGhostButtonStyle}"
+                                            Padding="13,7"/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>

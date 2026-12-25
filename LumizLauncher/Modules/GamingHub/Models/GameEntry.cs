@@ -78,7 +78,18 @@ public class GameEntry
     /// </summary>
     public bool IsManuallyAdded { get; set; }
 
-    // Statistiques
+    /// <summary>
+    /// Épinglé en haut de la bibliothèque (v10.0, demande de Liam).
+    /// Persisté en base ; le tri place toujours les épinglés d'abord.
+    /// </summary>
+    public bool IsPinned { get; set; }
+
+    /// <summary>Libellé du bouton d'épinglage de la plaquette.</summary>
+    public string PinButtonText => IsPinned ? "📌 Épinglé" : "📌 Épingler";
+
+    // Champs historiques conservés en base pour ne casser aucune donnée
+    // existante. Depuis la v10.0 modifiée, le temps de jeu n'est plus
+    // affiché ni suivi ; ces valeurs ne sont plus alimentées.
     public DateTime? LastPlayed { get; set; }
     public TimeSpan PlayTime { get; set; }
 }
