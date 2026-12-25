@@ -100,6 +100,34 @@ public sealed class V100Tests : IDisposable
         Assert.Contains("TopActionsPanel", xaml);
         Assert.Contains("Games.Count > 0", code);
         Assert.Contains("INDEXER LES JAQUETTES", code);
+        // Bibliothèque vide : boutons en WrapPanel pleine colonne,
+        // jamais coupés (photo Liam 25/12, bouton « IN » dépassant).
+        Assert.Contains("HeroActionsPanel", xaml);
+        Assert.Contains("MinHeight=\"352\"", xaml);
+        Assert.DoesNotContain(" Height=\"352\"", xaml);
+        Assert.Contains("private WrapPanel? _actionButtons;", code);
+        Assert.Contains("_actionButtons = new WrapPanel", code);
+        Assert.DoesNotContain("new StackPanel { Orientation = Orientation.Horizontal }", code);
+        Assert.Contains("TextWrapping = TextWrapping.Wrap", code);
+        Assert.Contains("_coverIndexButton.Visibility = hasGames", code);
+        // Icône fiable : ApplicationIcon inconditionnel, fenêtre et
+        // tray chargent la ressource embarquée, pas le cache Windows.
+        Assert.True(File.Exists(Path.Combine(root,
+            "LumizLauncher/Assets/Icône.ico")));
+        string csproj = File.ReadAllText(Path.Combine(root,
+            "LumizLauncher/LumizLauncher.csproj"));
+        Assert.Contains("<ApplicationIcon>Assets\\Icône.ico</ApplicationIcon>", csproj);
+        Assert.Contains("<Resource Include=\"Assets\\Icône.ico\" />", csproj);
+        Assert.DoesNotContain("Exists(", csproj);
+        string mainWindow = File.ReadAllText(Path.Combine(root,
+            "LumizLauncher/MainWindow.xaml"));
+        Assert.Contains("Icon=\"/Assets/Icône.ico\"", mainWindow);
+        string tray = File.ReadAllText(Path.Combine(root,
+            "LumizLauncher/Infrastructure/Windows/SystemTrayService.cs"));
+        Assert.Contains("pack://application:,,,/Assets/Icône.ico", tray);
+        string app = File.ReadAllText(Path.Combine(root,
+            "LumizLauncher/App.xaml.cs"));
+        Assert.Contains("SetCurrentProcessExplicitAppUserModelID", app);
         Assert.Contains("Retirer un jeu…", settings);
         Assert.Contains("AppDialog.Choose", settings);
         Assert.Contains("Développeur\", \"Laboratoire Lumiz\"", settings);

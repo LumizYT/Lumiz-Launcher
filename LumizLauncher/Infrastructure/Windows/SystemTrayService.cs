@@ -61,6 +61,22 @@ public class SystemTrayService : IDisposable
 
     private static Icon LoadApplicationIcon()
     {
+        // Ressource embarquée d'abord : indépendante du cache
+        // d'icônes Windows et de l'extraction depuis l'exe
+        // single-file, causes d'icône tray parfois générique/absente.
+        try
+        {
+            var resource = Application.GetResourceStream(
+                new Uri("pack://application:,,,/Assets/Icône.ico"));
+            if (resource is not null)
+            {
+                using var stream = resource.Stream;
+                using var embedded = new Icon(stream);
+                return (Icon)embedded.Clone();
+            }
+        }
+        catch { /* repli extraction exe ci-dessous */ }
+
         var exePath = Environment.ProcessPath;
 
         if (!string.IsNullOrWhiteSpace(exePath))

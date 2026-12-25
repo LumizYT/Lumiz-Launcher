@@ -30,7 +30,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
-    <ApplicationIcon Condition="Exists('Assets\Icône.ico')">Assets\Icône.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\Icône.ico</ApplicationIcon>
     <Version>1.0.0</Version>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
@@ -79,6 +79,10 @@
     <Error Condition="'$(LauncherFlavor)'!='Liam' and '$(LauncherFlavor)'!='Public'"
            Text="LauncherFlavor doit valoir Liam ou Public (reçu : $(LauncherFlavor))." />
   </Target>
+
+  <ItemGroup>
+    <Resource Include="Assets\Icône.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />

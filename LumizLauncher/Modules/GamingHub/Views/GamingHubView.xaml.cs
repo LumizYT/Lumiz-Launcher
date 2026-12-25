@@ -28,8 +28,8 @@ public partial class GamingHubView : UserControl
     private Button? _scanButton;
     private Button? _reindexButton;
     private Button? _coverIndexButton;
-    private StackPanel? _actionButtons;
-    private StackPanel? _heroActionHost;
+    private WrapPanel? _actionButtons;
+    private WrapPanel? _heroActionHost;
     private bool _initialized;
     private bool _scanInProgress;
 
@@ -109,7 +109,13 @@ public partial class GamingHubView : UserControl
         bool hasGames = Games.Count > 0;
         HeroPanel.Visibility = hasGames ? Visibility.Collapsed : Visibility.Visible;
         TopActionsPanel.Visibility = hasGames ? Visibility.Visible : Visibility.Collapsed;
+        // « Indexer les jaquettes » n'a aucun sens sans jeu :
+        // caché bibliothèque vide, visible dès le premier jeu.
+        if (_coverIndexButton is not null)
+            _coverIndexButton.Visibility = hasGames
+                ? Visibility.Visible : Visibility.Collapsed;
         if (_actionButtons is null) return;
+        _actionButtons.MaxWidth = hasGames ? double.PositiveInfinity : 430;
         if (_actionButtons.Parent is Panel oldParent)
             oldParent.Children.Remove(_actionButtons);
         if (hasGames)
@@ -123,13 +129,16 @@ public partial class GamingHubView : UserControl
         if (_scanButton != null)
             return;
 
-        if (LibraryStatusText.Parent is not StackPanel panel)
-            return;
-        _heroActionHost = panel;
+        _heroActionHost = HeroActionsPanel;
 
         Button MakeButton(string content, string toolTip) => new()
         {
-            Content = content,
+            Content = new TextBlock
+            {
+                Text = content,
+                TextWrapping = TextWrapping.Wrap,
+                TextAlignment = TextAlignment.Center
+            },
             ToolTip = toolTip,
             Margin = new Thickness(0, 12, 8, 0),
             Padding = new Thickness(14, 8, 14, 8),
@@ -162,7 +171,14 @@ public partial class GamingHubView : UserControl
             "Cherche uniquement les jaquettes manquantes des plaquettes de jeux (IGDB puis SteamGridDB), une par une.");
         _coverIndexButton.Click += async (_, _) => await IndexMissingCoversAsync();
 
-        _actionButtons = new StackPanel { Orientation = Orientation.Horizontal };
+        // WrapPanel (jamais StackPanel horizontal) : le troisième
+        // bouton passe à la ligne suivante au lieu de dépasser
+        // et d'être coupé dans la scène bibliothèque vide.
+        _actionButtons = new WrapPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
         _actionButtons.Children.Add(_scanButton);
         _actionButtons.Children.Add(_reindexButton);
         _actionButtons.Children.Add(_coverIndexButton);

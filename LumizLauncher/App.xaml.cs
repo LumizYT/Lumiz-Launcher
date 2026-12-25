@@ -28,6 +28,10 @@ public partial class App : Application
 
     public bool IsExiting { get; private set; }
 
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SetCurrentProcessExplicitAppUserModelID(
+        string appId);
+
     protected override void OnStartup(StartupEventArgs e)
     {
         // Filet de sécurité démarrage (v0.9.7) : un échec de
@@ -38,6 +42,20 @@ public partial class App : Application
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
             WriteStartupErrorLog(args.ExceptionObject as Exception);
+
+        // Identité barre des tâches stable : sans AppUserModelID,
+        // Windows peut regrouper/afficher l'icône de façon
+        // incohérente selon le raccourci ou le cache d'icônes.
+        try
+        {
+            SetCurrentProcessExplicitAppUserModelID(
+#if PUBLIC_LAUNCHER
+                "Launcher.App");
+#else
+                "LaboratoireLumiz.LumizLauncher");
+#endif
+        }
+        catch { /* icône fenêtre/tray explicites restent le repli */ }
 
         base.OnStartup(e);
 

@@ -1,6 +1,7 @@
 <Window x:Class="LumizLauncher.Modules.GamingHub.Views.GameConfirmationWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="/Assets/Icône.ico"
         Title="Intelligence"
         SizeToContent="Height" Width="500" MinWidth="500" MaxHeight="760"
         WindowStartupLocation="CenterScreen"

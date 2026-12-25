@@ -28,7 +28,7 @@
     <Version>1.0.0</Version>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
-    <ApplicationIcon Condition="Exists('..\LumizLauncher\Assets\Icône.ico')">..\LumizLauncher\Assets\Icône.ico</ApplicationIcon>
+    <ApplicationIcon>..\LumizLauncher\Assets\Icône.ico</ApplicationIcon>
     <!-- asInvoker : aucun droit administrateur requis (HKCU et dossiers
          utilisateur uniquement), et pas de détection d'installeur UAC
          malgré le nom « Uninstall ». -->
