@@ -294,41 +294,32 @@ public static class GameLibraryDiscoveryRules
     }
 
     /// <summary>
-    /// Fusionne les sources en dédupliquant par exe réel : la source
-    /// boutique (Steam/Epic/GOG/HoYoPlay/dossier jeux) gagne sur le
-    /// registre et les raccourcis, l'éditeur registre complète si absent.
+    /// Fusionne les sources découvertes en dédupliquant
+    /// généralement (v1.1) : même exe, même titre/identité par
+    /// Steam, registre, raccourci, dossier ou autre boutique = un
+    /// seul candidat, celui de la source la plus fiable. Avant, seul
+    /// l'exe exact était dédupliqué : le même jeu avec un exe
+    /// lanceur et un exe jeu créait deux candidats puis deux
+    /// plaquettes. Homonymes/éditions distinctes restent séparés.
     /// </summary>
     public static List<GameEntry> MergeSources(
         IEnumerable<GameEntry> applications)
     {
-        var byExe = new Dictionary<string, GameEntry>(StringComparer.OrdinalIgnoreCase);
-        foreach (var application in applications)
+        var candidates = applications
+            .Where(a => !string.IsNullOrWhiteSpace(a.ExecutablePath))
+            .ToList();
+        var merged = new List<GameEntry>();
+        foreach (var group in DuplicateGameRules.GroupDuplicates(candidates))
         {
-            if (string.IsNullOrWhiteSpace(application.ExecutablePath))
-                continue;
-            string key = application.ExecutablePath.Trim();
-            if (!byExe.TryGetValue(key, out var existing))
-            {
-                byExe[key] = application;
-                continue;
-            }
-            bool newTrusted = NonGameSignalRules.IsTrustedGameSource(
-                application.DiscoverySource);
-            bool existingTrusted = NonGameSignalRules.IsTrustedGameSource(
-                existing.DiscoverySource);
-            if (newTrusted && !existingTrusted)
-            {
-                application.InstalledPublisher ??= existing.InstalledPublisher;
-                application.InstalledDisplayVersion ??= existing.InstalledDisplayVersion;
-                byExe[key] = application;
-            }
-            else
-            {
-                existing.InstalledPublisher ??= application.InstalledPublisher;
-                existing.InstalledDisplayVersion ??= application.InstalledDisplayVersion;
-            }
+            var ordered = group
+                .OrderByDescending(DuplicateGameRules.LaunchPreferenceScore)
+                .ToList();
+            var kept = ordered[0];
+            foreach (var duplicate in ordered.Skip(1))
+                DuplicateGameRules.MergeInto(kept, duplicate);
+            merged.Add(kept);
         }
-        return byExe.Values.ToList();
+        return merged;
     }
 
     // Chemins Windows manipulés en texte : le code tourne sous Windows,

@@ -17,7 +17,7 @@ namespace LumizLauncher.Core.Data;
 /// </summary>
 public sealed class LumizDatabase
 {
-    public const int CurrentSchemaVersion = 6;
+    public const int CurrentSchemaVersion = 7;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -94,6 +94,7 @@ public sealed class LumizDatabase
             if (version < 4) CreateSchemaV4(connection, tx);
             if (version < 5) CreateSchemaV5(connection, tx);
             if (version < 6) CreateSchemaV6(connection, tx);
+            if (version < 7) CreateSchemaV7(connection, tx);
             using (var cmd = connection.CreateCommand())
             {
                 cmd.Transaction = tx;
@@ -313,6 +314,56 @@ public sealed class LumizDatabase
         cmd.ExecuteNonQuery();
     }
 
+    private static void CreateSchemaV7(SqliteConnection c, SqliteTransaction tx)
+    {
+        // v1.1 — déduplication générale : l'identifiant IGDB obtient
+        // sa propre colonne, séparée de l'identifiant boutique
+        // (appid Steam, AppName Epic…). Migration sans perte ; les
+        // anciennes valeurs ambiguës de platform_game_id sont
+        // conservées telles quelles et interprétées prudemment par
+        // DuplicateGameRules.
+        bool hasGames = false;
+        bool hasColumn = false;
+        using (var check = c.CreateCommand())
+        {
+            check.Transaction = tx;
+            check.CommandText =
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='games';";
+            hasGames = Convert.ToInt64(check.ExecuteScalar() ?? 0L,
+                CultureInfo.InvariantCulture) > 0;
+            if (!hasGames) return;
+            check.CommandText = "PRAGMA table_info(games);";
+            using var reader = check.ExecuteReader();
+            while (reader.Read())
+                if (reader.GetString(1) == "igdb_game_id") hasColumn = true;
+        }
+        using (var cmd = c.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText =
+                (hasColumn ? "" : "ALTER TABLE games ADD COLUMN igdb_game_id TEXT;") +
+                """
+                CREATE TABLE IF NOT EXISTS seen_game_registry(
+                  normalized_path TEXT PRIMARY KEY,
+                  canonical_title TEXT NOT NULL,
+                  executable_path TEXT NOT NULL,
+                  display_name TEXT,
+                  kept_executable_path TEXT,
+                  state TEXT NOT NULL DEFAULT 'present'
+                    CHECK(state IN ('present','duplicate','removed')),
+                  install_path TEXT, publisher TEXT, developer TEXT,
+                  installed_publisher TEXT, release_year INTEGER,
+                  platform TEXT, platform_game_id TEXT, igdb_game_id TEXT,
+                  cover_image_url TEXT,
+                  is_manually_added INTEGER NOT NULL DEFAULT 0,
+                  first_seen_at TEXT, last_seen_at TEXT);
+                CREATE INDEX IF NOT EXISTS ix_seen_game_registry_title
+                  ON seen_game_registry(canonical_title);
+                """;
+            cmd.ExecuteNonQuery();
+        }
+    }
+
     /// <summary>
     /// Chemin normalisé pour comparer les exécutables : barres obliques
     /// converties, barres finales retirées, casse ignorée (Windows).
@@ -527,6 +578,7 @@ public sealed class LumizDatabase
                 while (r.Read()) data.Games.Add(ReadGame(r));
             }
             data.Decisions = LoadDecisions(c, null);
+            data.SeenGames = LoadSeenGames(c, null);
             foreach (var decision in data.Decisions)
             {
                 switch (decision.Decision)
@@ -565,6 +617,108 @@ public sealed class LumizDatabase
                 DisplayName = r.IsDBNull(3) ? null : r.GetString(3)
             });
         return list;
+    }
+
+
+    /// <summary>Registre caché des titres vus (v1.1), jamais affiché.</summary>
+    private static List<SeenGameRecord> LoadSeenGames(
+        SqliteConnection c, SqliteTransaction? tx)
+    {
+        using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "SELECT * FROM seen_game_registry ORDER BY canonical_title, executable_path;";
+        using var r = cmd.ExecuteReader();
+        string? S(string col) => r[col] is DBNull ? null : (string)r[col];
+        var list = new List<SeenGameRecord>();
+        while (r.Read())
+            list.Add(new SeenGameRecord
+            {
+                CanonicalTitle = S("canonical_title") ?? string.Empty,
+                ExecutablePath = S("executable_path") ?? string.Empty,
+                DisplayName = S("display_name"),
+                KeptExecutablePath = S("kept_executable_path"),
+                State = S("state") ?? "present",
+                InstallPath = S("install_path"),
+                Publisher = S("publisher"),
+                Developer = S("developer"),
+                InstalledPublisher = S("installed_publisher"),
+                ReleaseYear = r["release_year"] is DBNull ? null
+                    : Convert.ToInt32(r["release_year"], CultureInfo.InvariantCulture),
+                Platform = S("platform"),
+                PlatformGameId = S("platform_game_id"),
+                IgdbGameId = S("igdb_game_id"),
+                CoverImageUrl = S("cover_image_url"),
+                IsManuallyAdded = r["is_manually_added"] is not DBNull &&
+                    Convert.ToInt64(r["is_manually_added"], CultureInfo.InvariantCulture) != 0
+            });
+        return list;
+    }
+
+    /// <summary>
+    /// Note un titre/accès vu dans le registre caché (v1.1). Une ligne
+    /// par chemin d'accès ; l'état present/duplicate/removed dit si
+    /// c'est la plaquette gardée, une copie écartée ou un retrait
+    /// explicite de l'utilisateur.
+    /// </summary>
+    public void UpsertSeenGame(SeenGameRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        if (string.IsNullOrWhiteSpace(record.ExecutablePath) ||
+            string.IsNullOrWhiteSpace(record.CanonicalTitle))
+            return;
+        Initialize();
+        lock (_gate)
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            string now = Format(DateTime.UtcNow);
+            cmd.CommandText = """
+                INSERT INTO seen_game_registry(
+                  normalized_path,canonical_title,executable_path,display_name,
+                  kept_executable_path,state,install_path,publisher,developer,
+                  installed_publisher,release_year,platform,platform_game_id,
+                  igdb_game_id,cover_image_url,is_manually_added,
+                  first_seen_at,last_seen_at)
+                VALUES($norm,$title,$exe,$name,$kept,$state,$install,$pub,$dev,
+                  $ipub,$year,$platform,$pgid,$igdbid,$cover,$manual,$now,$now)
+                ON CONFLICT(normalized_path) DO UPDATE SET
+                  canonical_title=excluded.canonical_title,
+                  executable_path=excluded.executable_path,
+                  display_name=COALESCE(excluded.display_name, display_name),
+                  kept_executable_path=excluded.kept_executable_path,
+                  state=excluded.state,
+                  install_path=COALESCE(excluded.install_path, install_path),
+                  publisher=COALESCE(excluded.publisher, publisher),
+                  developer=COALESCE(excluded.developer, developer),
+                  installed_publisher=COALESCE(excluded.installed_publisher, installed_publisher),
+                  release_year=COALESCE(excluded.release_year, release_year),
+                  platform=COALESCE(excluded.platform, platform),
+                  platform_game_id=COALESCE(excluded.platform_game_id, platform_game_id),
+                  igdb_game_id=COALESCE(excluded.igdb_game_id, igdb_game_id),
+                  cover_image_url=COALESCE(excluded.cover_image_url, cover_image_url),
+                  is_manually_added=MAX(is_manually_added, excluded.is_manually_added),
+                  last_seen_at=excluded.last_seen_at;
+                """;
+            void P(string n, object? v) => cmd.Parameters.AddWithValue(n, v ?? DBNull.Value);
+            P("$norm", NormalizePath(record.ExecutablePath));
+            P("$title", record.CanonicalTitle);
+            P("$exe", record.ExecutablePath.Trim());
+            P("$name", record.DisplayName);
+            P("$kept", record.KeptExecutablePath);
+            P("$state", record.State);
+            P("$install", record.InstallPath);
+            P("$pub", record.Publisher);
+            P("$dev", record.Developer);
+            P("$ipub", record.InstalledPublisher);
+            P("$year", record.ReleaseYear);
+            P("$platform", record.Platform);
+            P("$pgid", record.PlatformGameId);
+            P("$igdbid", record.IgdbGameId);
+            P("$cover", record.CoverImageUrl);
+            P("$manual", record.IsManuallyAdded ? 1 : 0);
+            P("$now", now);
+            cmd.ExecuteNonQuery();
+        }
     }
 
     /// <summary>Toutes les décisions durables enregistrées.</summary>
@@ -797,6 +951,14 @@ public sealed class LumizDatabase
             Exec("UPDATE games SET cover_image_path=NULL " +
                  "WHERE is_manually_added<>0;");
             int cache = Exec("DELETE FROM metadata_cache;");
+            // Registre caché des titres vus : les lignes des jeux
+            // indexés purgés partent avec eux (réindexation depuis
+            // zéro), celles des jeux manuels et les retraits
+            // explicites de l'utilisateur restent.
+            Exec("""
+                DELETE FROM seen_game_registry
+                WHERE state <> 'removed' AND is_manually_added = 0;
+                """);
             Exec("DELETE FROM notification_dedupe_keys " +
                  "WHERE dedupe_key LIKE 'game-review:%' " +
                  "OR dedupe_key LIKE 'game-added:%';");
@@ -882,10 +1044,10 @@ public sealed class LumizDatabase
               installed_publisher,installed_display_version,description,developer,publisher,genres,
               release_date,release_year,community_rating,community_rating_count,max_players,release_type,
               esrb,video_url,website_url,cover_image_path,cover_image_url,platform,platform_game_id,
-              verification_source,metadata_last_updated,last_played,play_time_ticks,sort_order,is_manually_added,is_pinned)
+              verification_source,metadata_last_updated,last_played,play_time_ticks,sort_order,is_manually_added,is_pinned,igdb_game_id)
             VALUES($id,$name,$exe,$install,$exename,$installed,$ipub,$iver,$desc,$dev,$pub,$genres,
               $rdate,$ryear,$rating,$rcount,$players,$rtype,$esrb,$video,$web,$coverp,$coveru,$platform,
-              $pgid,$vsrc,$meta,$last,$play,$order,$manual,$pinned);
+              $pgid,$vsrc,$meta,$last,$play,$order,$manual,$pinned,$igdbid);
             """;
         if (string.IsNullOrWhiteSpace(g.Id)) g.Id = Guid.NewGuid().ToString();
         void P(string n, object? v) => cmd.Parameters.AddWithValue(n, v ?? DBNull.Value);
@@ -905,6 +1067,7 @@ public sealed class LumizDatabase
         P("$last", Format(g.LastPlayed)); P("$play", g.PlayTime.Ticks); P("$order", order);
         P("$manual", g.IsManuallyAdded ? 1 : 0);
         P("$pinned", g.IsPinned ? 1 : 0);
+        P("$igdbid", g.IgdbGameId);
         cmd.ExecuteNonQuery();
     }
 
@@ -931,6 +1094,7 @@ public sealed class LumizDatabase
             VideoUrl = S("video_url"), WebsiteUrl = S("website_url"),
             CoverImagePath = S("cover_image_path"), CoverImageUrl = S("cover_image_url"),
             Platform = S("platform"), PlatformGameId = S("platform_game_id"),
+            IgdbGameId = S("igdb_game_id"),
             VerificationSource = S("verification_source"),
             MetadataLastUpdated = Parse(S("metadata_last_updated")),
             LastPlayed = Parse(S("last_played")),

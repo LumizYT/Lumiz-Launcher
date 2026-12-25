@@ -25,7 +25,121 @@ public class GameLibraryService
     public GameLibraryService(LumizDatabase database) => _database = database;
 
     /// <summary>Restaure l'état depuis la base (aucune réindexation).</summary>
-    public void Load() => Data = _database.LoadLibrary();
+    public void Load()
+    {
+        Data = _database.LoadLibrary();
+        // Registre caché des titres vus (v1.1) : les jeux déjà en
+        // bibliothèque y sont notés, pour reconnaître une deuxième
+        // copie du même titre dès le prochain scan, même si elle
+        // arrive par une autre source avec un autre exe.
+        foreach (var game in Data.Games)
+            RegisterSeenGame(game, "present", game.ExecutablePath);
+    }
+
+    /// <summary>Note un jeu/accès dans le registre caché des titres vus.</summary>
+    public void RegisterSeenGame(GameEntry game, string state, string? keptPath)
+    {
+        if (string.IsNullOrWhiteSpace(game.ExecutablePath))
+            return;
+        string title = DuplicateGameRules.CanonicalTitle(game);
+        if (title.Length == 0)
+            return;
+        var record = new SeenGameRecord
+        {
+            CanonicalTitle = title,
+            ExecutablePath = game.ExecutablePath,
+            DisplayName = game.Name,
+            KeptExecutablePath = keptPath,
+            State = state,
+            InstallPath = game.InstallPath,
+            Publisher = game.Publisher,
+            Developer = game.Developer,
+            InstalledPublisher = game.InstalledPublisher,
+            ReleaseYear = game.ReleaseYear,
+            Platform = game.Platform,
+            PlatformGameId = game.PlatformGameId,
+            IgdbGameId = game.IgdbGameId,
+            CoverImageUrl = game.CoverImageUrl,
+            IsManuallyAdded = game.IsManuallyAdded
+        };
+        _database.UpsertSeenGame(record);
+        var existing = Data.SeenGames.FirstOrDefault(r =>
+            SamePath(r.ExecutablePath, record.ExecutablePath));
+        if (existing is null)
+            Data.SeenGames.Add(record);
+        else
+        {
+            existing.CanonicalTitle = record.CanonicalTitle;
+            existing.DisplayName = record.DisplayName ?? existing.DisplayName;
+            existing.KeptExecutablePath = record.KeptExecutablePath;
+            existing.State = record.State;
+            existing.Publisher ??= record.Publisher;
+            existing.Developer ??= record.Developer;
+            existing.ReleaseYear ??= record.ReleaseYear;
+            existing.Platform ??= record.Platform;
+            existing.PlatformGameId ??= record.PlatformGameId;
+            existing.IgdbGameId ??= record.IgdbGameId;
+            existing.CoverImageUrl ??= record.CoverImageUrl;
+            existing.IsManuallyAdded |= record.IsManuallyAdded;
+        }
+    }
+
+    /// <summary>
+    /// Vrai si ce candidat est une deuxième copie d'un jeu déjà vu :
+    /// en bibliothèque ou dans le registre caché (copie écartée ou
+    /// jeu retiré par l'utilisateur). Homonymes/éditions distinctes
+    /// ne sont pas des doublons (DuplicateGameRules).
+    /// </summary>
+    public bool IsDuplicateOfKnown(GameEntry candidate, out GameEntry? known)
+    {
+        known = Data.Games.FirstOrDefault(existing =>
+            DuplicateGameRules.AreDuplicates(existing, candidate));
+        if (known is not null)
+            return true;
+        foreach (var seen in Data.SeenGames)
+        {
+            var seenEntry = seen.ToGameEntry();
+            if (DuplicateGameRules.AreDuplicates(seenEntry, candidate))
+            {
+                known = seenEntry;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Écarte durablement une deuxième copie : chemin ignoré pour ne
+    /// jamais revenir, accès noté « duplicate » (ou « removed » si le
+    /// jeu gardé avait été retiré par l'utilisateur) dans le
+    /// registre caché. Retourne true si c'était bien un doublon.
+    /// </summary>
+    public bool SuppressDuplicateCandidate(GameEntry candidate)
+    {
+        if (!IsDuplicateOfKnown(candidate, out var known) || known is null)
+            return false;
+        // Fusionner jaquette/épinglage/manuel dans la plaquette gardée.
+        var kept = Data.Games.FirstOrDefault(g =>
+            DuplicateGameRules.AreDuplicates(g, candidate));
+        if (kept is not null)
+        {
+            DuplicateGameRules.MergeInto(kept, candidate);
+            _database.UpsertGame(kept);
+            RegisterSeenGame(kept, "present", kept.ExecutablePath);
+        }
+        if (!string.IsNullOrWhiteSpace(candidate.ExecutablePath) &&
+            (kept is null || !SamePath(candidate.ExecutablePath, kept.ExecutablePath)))
+        {
+            IgnoreApplication(candidate.ExecutablePath, candidate.Name);
+            bool removed = kept is null && Data.SeenGames.Any(r =>
+                r.State == "removed" &&
+                DuplicateGameRules.AreDuplicates(r.ToGameEntry(), candidate));
+            RegisterSeenGame(candidate, removed ? "removed" : "duplicate",
+                kept?.ExecutablePath ?? known.ExecutablePath);
+        }
+        Data.LastSaved = DateTime.Now;
+        return true;
+    }
 
     /// <summary>
     /// Sauvegarde complète assumée (upserts + suppression ciblée des jeux
@@ -46,17 +160,38 @@ public class GameLibraryService
     {
         ArgumentNullException.ThrowIfNull(game);
 
-        bool exists = Data.Games.Any(existing =>
+        // Même chemin déjà en bibliothèque : fusionner les
+        // métadonnées/jaquette/manuel/épinglé, jamais un doublon.
+        var samePath = Data.Games.FirstOrDefault(existing =>
             existing.Id == game.Id ||
             SamePath(existing.ExecutablePath, game.ExecutablePath));
-
-        if (exists)
+        if (samePath is not null)
+        {
+            DuplicateGameRules.MergeInto(samePath, game);
+            _database.UpsertGame(samePath);
+            RegisterSeenGame(samePath, "present", samePath.ExecutablePath);
+            if (!string.IsNullOrWhiteSpace(samePath.ExecutablePath))
+                RecordDecision(samePath.ExecutablePath,
+                    GameDecisionKind.Confirmed, samePath.Name);
+            Data.LastSaved = DateTime.Now;
             return false;
+        }
 
-        // Doublon d'accès (v0.9.9 : Minecraft Store + Minecraft
-        // Launcher) : un seul jeu reste, l'entrée au lancement le
-        // plus fiable est gardée, jaquette et épinglage fusionnés,
-        // et le chemin écarté est ignoré pour ne jamais revenir.
+        // Jeu retiré explicitement par l'utilisateur : une autre
+        // copie du même titre ne le ré-ajoute pas toute seule. Un
+        // ajout manuel explicite, lui, fait foi et réactive le jeu.
+        if (!game.IsManuallyAdded &&
+            Data.SeenGames.Any(r => r.State == "removed" &&
+                DuplicateGameRules.AreDuplicates(r.ToGameEntry(), game)))
+        {
+            SuppressDuplicateCandidate(game);
+            return false;
+        }
+
+        // Deuxième copie du même jeu (v1.1, toutes sources) : un
+        // seul jeu reste, l'accès le plus fiable est gardé,
+        // jaquette/épinglage/manuel fusionnés, copie écartée ignorée
+        // et notée dans le registre caché pour ne jamais revenir.
         var duplicate = Data.Games.FirstOrDefault(existing =>
             DuplicateGameRules.AreDuplicates(existing, game));
         if (duplicate is not null)
@@ -66,21 +201,21 @@ public class GameLibraryService
             DuplicateGameRules.MergeInto(kept, dropped);
             if (ReferenceEquals(kept, game))
             {
-                // Le nouvel accès lance mieux : il remplace l'ancien
-                // en gardant son Id (épinglage déjà fusionné).
                 game.Id = duplicate.Id;
                 int index = Data.Games.IndexOf(duplicate);
                 Data.Games[index] = game;
                 _database.UpsertGame(game);
-                if (!string.IsNullOrWhiteSpace(duplicate.ExecutablePath) &&
-                    !SamePath(duplicate.ExecutablePath, game.ExecutablePath))
-                    IgnoreApplication(duplicate.ExecutablePath, duplicate.Name);
             }
             else
             {
                 _database.UpsertGame(duplicate);
-                if (!string.IsNullOrWhiteSpace(game.ExecutablePath))
-                    IgnoreApplication(game.ExecutablePath, game.Name);
+            }
+            RegisterSeenGame(kept, "present", kept.ExecutablePath);
+            if (!string.IsNullOrWhiteSpace(dropped.ExecutablePath) &&
+                !SamePath(dropped.ExecutablePath, kept.ExecutablePath))
+            {
+                IgnoreApplication(dropped.ExecutablePath, dropped.Name);
+                RegisterSeenGame(dropped, "duplicate", kept.ExecutablePath);
             }
             if (!string.IsNullOrWhiteSpace(kept.ExecutablePath))
                 RecordDecision(kept.ExecutablePath, GameDecisionKind.Confirmed, kept.Name);
@@ -90,6 +225,7 @@ public class GameLibraryService
 
         Data.Games.Add(game);
         _database.UpsertGame(game);
+        RegisterSeenGame(game, "present", game.ExecutablePath);
         if (!string.IsNullOrWhiteSpace(game.ExecutablePath))
             RecordDecision(game.ExecutablePath, GameDecisionKind.Confirmed, game.Name);
         Data.LastSaved = DateTime.Now;
@@ -121,11 +257,22 @@ public class GameLibraryService
             game.CoverImagePath = existing.CoverImagePath;
         if (string.IsNullOrWhiteSpace(game.CoverImageUrl))
             game.CoverImageUrl = existing.CoverImageUrl;
+        // Identités et métadonnées déjà connues jamais effacées.
+        game.IgdbGameId ??= existing.IgdbGameId;
+        game.PlatformGameId ??= existing.PlatformGameId;
+        game.Platform ??= existing.Platform;
+        game.Publisher ??= existing.Publisher;
+        game.Developer ??= existing.Developer;
+        game.ReleaseYear ??= existing.ReleaseYear;
         int index = Data.Games.IndexOf(existing);
         Data.Games[index] = game;
         _database.UpsertGame(game);
+        RegisterSeenGame(game, "present", game.ExecutablePath);
         if (!string.IsNullOrWhiteSpace(game.ExecutablePath))
             RecordDecision(game.ExecutablePath, GameDecisionKind.Confirmed, game.Name);
+        // La mise à jour peut révéler un doublon déjà présent
+        // (même titre/identité par une autre source) : fusion.
+        MergeDuplicateGames();
         Data.LastSaved = DateTime.Now;
         return false;
     }
@@ -192,27 +339,50 @@ public class GameLibraryService
     }
 
     /// <summary>
-    /// Nettoyage des doublons déjà en bibliothèque (v0.9.9 :
-    /// Minecraft Microsoft Store + Minecraft Launcher comptés deux
-    /// fois chez Liam). Pour chaque famille doublon, l'entrée au
-    /// lancement le plus fiable est gardée, l'autre est fusionnée
-    /// (jaquette, épinglage) puis retirée et ignorée pour ne
-    /// jamais revenir au scan. Un doublon ajouté manuellement n'est
-    /// fusionné que dans l'entrée gardée (son statut manuel suit),
-    /// jamais perdu silencieusement. Retourne le nombre retiré.
+    /// Retrait explicite par l'utilisateur (Paramètres) : la
+    /// plaquette part, son chemin est ignoré durablement et le
+    /// registre caché note le titre « removed » pour qu'une autre
+    /// copie du même jeu ne le ré-ajoute pas toute seule. Un ajout
+    /// manuel explicite reste possible et réactive le jeu.
+    /// </summary>
+    public bool RemoveGameAndSuppress(string gameId)
+    {
+        var game = Data.Games.FirstOrDefault(g => g.Id == gameId);
+        if (game is null)
+            return false;
+        if (!RemoveGame(gameId))
+            return false;
+        if (!string.IsNullOrWhiteSpace(game.ExecutablePath))
+        {
+            IgnoreApplication(game.ExecutablePath, game.Name);
+            RegisterSeenGame(game, "removed", null);
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Nettoyage des doublons déjà en bibliothèque (v1.1, tous les
+    /// jeux et toutes les sources ; avant : Minecraft seulement).
+    /// Chaque grappe de doublons devient une seule plaquette :
+    /// l'accès au lancement le plus fiable est gardé à la place de
+    /// la première copie, les autres sont fusionnées
+    /// (jaquette/épinglage/manuel/ids), retirées, ignorées et
+    /// notées « duplicate » dans le registre caché des titres vus
+    /// pour ne jamais revenir au scan. Homonymes et éditions
+    /// distinctes ne sont pas fusionnés. Retourne le nombre retiré.
     /// </summary>
     public int MergeDuplicateGames()
     {
         int removed = 0;
-        foreach (var group in Data.Games
-                     .GroupBy(g => DuplicateGameRules.DuplicateFamilyKey(g))
-                     .Where(g => g.Key is not null && g.Count() > 1)
-                     .ToList())
+        foreach (var group in DuplicateGameRules
+                     .GroupDuplicates(Data.Games.ToList())
+                     .Where(g => g.Count > 1))
         {
             var ordered = group
                 .OrderByDescending(DuplicateGameRules.LaunchPreferenceScore)
                 .ToList();
             var kept = ordered[0];
+            int firstIndex = group.Min(g => Data.Games.IndexOf(g));
             foreach (var duplicate in ordered.Skip(1))
             {
                 DuplicateGameRules.MergeInto(kept, duplicate);
@@ -220,9 +390,16 @@ public class GameLibraryService
                     removed++;
                 if (!string.IsNullOrWhiteSpace(duplicate.ExecutablePath) &&
                     !SamePath(duplicate.ExecutablePath, kept.ExecutablePath))
+                {
                     IgnoreApplication(duplicate.ExecutablePath, duplicate.Name);
+                    RegisterSeenGame(duplicate, "duplicate", kept.ExecutablePath);
+                }
             }
+            // La plaquette gardée prend la place de la première copie.
+            Data.Games.Remove(kept);
+            Data.Games.Insert(Math.Min(firstIndex, Data.Games.Count), kept);
             _database.UpsertGame(kept);
+            RegisterSeenGame(kept, "present", kept.ExecutablePath);
             if (!string.IsNullOrWhiteSpace(kept.ExecutablePath))
                 RecordDecision(kept.ExecutablePath, GameDecisionKind.Confirmed, kept.Name);
         }

@@ -81,15 +81,41 @@ public static class GameScanPlanner
             .GroupBy(app => LumizDatabase.NormalizePath(app.ExecutablePath))
             .Select(group => group.First())
             .ToList();
-        // Doublons d'accès (v0.9.9 : Minecraft Store + Minecraft
-        // Launcher découverts ensemble) : un seul candidat analysé,
-        // celui au lancement le plus fiable.
-        return selected
-            .GroupBy(app => DuplicateGameRules.DuplicateFamilyKey(app)
-                            ?? LumizDatabase.NormalizePath(app.ExecutablePath))
-            .Select(group => group
-                .OrderByDescending(DuplicateGameRules.LaunchPreferenceScore)
-                .First())
+
+        // Registre caché des titres vus (v1.1) : une deuxième copie
+        // d'un jeu déjà en bibliothèque, déjà écartée ou retirée par
+        // l'utilisateur est supprimée avant toute requête IGDB et
+        // notée/ignorée durablement. L'accès exact déjà en
+        // bibliothèque reste candidat en réindexation complète
+        // pour mettre ses métadonnées à jour.
+        var fresh = new List<GameEntry>();
+        foreach (var app in selected)
+        {
+            bool exactLibraryPath = library.Data.Games.Any(g =>
+                string.Equals(
+                    LumizDatabase.NormalizePath(g.ExecutablePath),
+                    LumizDatabase.NormalizePath(app.ExecutablePath),
+                    StringComparison.Ordinal));
+            if (!exactLibraryPath && library.SuppressDuplicateCandidate(app))
+                continue;
+            fresh.Add(app);
+        }
+
+        // Doublons entre candidats du même scan (toutes sources) :
+        // un seul analysé, l'accès le plus fiable, métadonnées des
+        // copies fusionnées dedans. Les autres accès seront écartés
+        // au scan suivant via le registre, une fois le jeu confirmé.
+        return DuplicateGameRules.GroupDuplicates(fresh)
+            .Select(group =>
+            {
+                var ordered = group
+                    .OrderByDescending(DuplicateGameRules.LaunchPreferenceScore)
+                    .ToList();
+                var kept = ordered[0];
+                foreach (var duplicate in ordered.Skip(1))
+                    DuplicateGameRules.MergeInto(kept, duplicate);
+                return kept;
+            })
             .ToList();
     }
 

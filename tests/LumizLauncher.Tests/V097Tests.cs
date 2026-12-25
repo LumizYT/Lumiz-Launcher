@@ -73,7 +73,7 @@ public sealed class V097Tests : IDisposable
             "</IncludeNativeLibrariesForSelfExtract>", csproj);
         Assert.Contains("<PublishTrimmed>false</PublishTrimmed>", csproj);
         Assert.DoesNotContain("<PublishTrimmed>true</PublishTrimmed>", csproj);
-        Assert.Contains("<Version>1.0.0</Version>", csproj);
+        Assert.Contains("<Version>1.1.0</Version>", csproj);
     }
 
     [Fact]

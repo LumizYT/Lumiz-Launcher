@@ -438,9 +438,11 @@ public sealed class V083Tests : IDisposable
         library.AddGame(played);
 
         int removed = GameScanService.RemoveEstablishedFalsePositives(library);
-        Assert.Equal(2, removed);
+        // v1.1 : la copie Windhawk non jouée a déjà fusionné dans le
+        // Windhawk joué (même titre), il ne reste que Photos à retirer.
+        Assert.Equal(1, removed);
         Assert.Equal(
-            new[] { "Stumble Guys", "Genshin Impact", "Windhawk" },
+            new[] { "Windhawk", "Stumble Guys", "Genshin Impact" },
             library.Data.Games.Select(g => g.Name));
         Assert.True(library.IsIgnored(
             @"C:\Program Files\WindowsApps\Microsoft.Windows.Photos_1.0\Microsoft.Photos.exe"));
@@ -485,9 +487,9 @@ public sealed class V083Tests : IDisposable
         })
         {
             string text = File.ReadAllText(Path.Combine(root, csproj));
-            Assert.Contains("<Version>1.0.0</Version>", text);
-            Assert.Contains("<AssemblyVersion>1.0.0.0</AssemblyVersion>", text);
-            Assert.Contains("<FileVersion>1.0.0.0</FileVersion>", text);
+            Assert.Contains("<Version>1.1.0</Version>", text);
+            Assert.Contains("<AssemblyVersion>1.1.0.0</AssemblyVersion>", text);
+            Assert.Contains("<FileVersion>1.1.0.0</FileVersion>", text);
         }
         // Découverte multi-sources en lecture seule.
         string discovery = File.ReadAllText(Path.Combine(root,

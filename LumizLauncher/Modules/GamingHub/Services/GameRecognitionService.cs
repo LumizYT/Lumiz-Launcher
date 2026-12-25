@@ -452,8 +452,14 @@ public class GameRecognitionService : IGameRecognizer
         metadata.InstalledDisplayVersion = application.InstalledDisplayVersion;
         metadata.DiscoverySource = application.DiscoverySource;
         metadata.IsManuallyAdded = application.IsManuallyAdded;
-        if (!string.IsNullOrWhiteSpace(application.PlatformGameId))
-            metadata.PlatformGameId = application.PlatformGameId;
+        metadata.IsPinned = application.IsPinned;
+        // v1.1 : l'id boutique et l'id IGDB vivent dans deux champs
+        // distincts. Avant, l'appid Steam écrasait l'id IGDB (ou
+        // l'inverse selon la source), ce qui empêchait de reconnaître
+        // le même jeu découvert par deux sources comme un doublon.
+        metadata.PlatformGameId = application.PlatformGameId;
+        if (!string.IsNullOrWhiteSpace(application.Platform))
+            metadata.Platform = application.Platform;
         return metadata;
     }
 

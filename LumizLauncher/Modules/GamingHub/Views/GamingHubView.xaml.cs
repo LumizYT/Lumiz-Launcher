@@ -55,6 +55,7 @@ public partial class GamingHubView : UserControl
         }
         if (!_initialized) return;
         _libraryService.Load();
+        _libraryService.MergeDuplicateGames();
         RefreshGamesAndReviews();
     }
 
@@ -88,6 +89,9 @@ public partial class GamingHubView : UserControl
         {
             // Restauration depuis la base : aucune réindexation au lancement.
             _libraryService.Load();
+            // Doublons déjà présents (v1.1, tous jeux/sources) :
+            // fusionnés en une seule plaquette dès l'ouverture.
+            _libraryService.MergeDuplicateGames();
             RefreshGamesAndReviews();
             CreateScanButton();
         }

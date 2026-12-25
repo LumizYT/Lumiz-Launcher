@@ -459,6 +459,7 @@ public partial class SettingsView : UserControl
     {
         var library = new GameLibraryService(LumizDatabase.Shared);
         library.Load();
+        library.MergeDuplicateGames();
         var games = library.Data.Games
             .OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -483,12 +484,8 @@ public partial class SettingsView : UserControl
                 confirmLabel: "Retirer", cancelLabel: "Annuler",
                 danger: true))
             return;
-        if (library.RemoveGame(game.Id))
-        {
-            if (!string.IsNullOrWhiteSpace(game.ExecutablePath))
-                library.IgnoreApplication(game.ExecutablePath, game.Name);
+        if (library.RemoveGameAndSuppress(game.Id))
             status.Text = $"« {game.Name} » retiré de ta bibliothèque.";
-        }
     }
 
     /// <summary>

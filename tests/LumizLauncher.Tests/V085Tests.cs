@@ -224,9 +224,9 @@ public sealed class V085Tests : IDisposable
         // dossier aligné en 0.9.0 à l'intégration finale).
         string text = File.ReadAllText(Path.Combine(repoRoot,
             "LumizLauncher/LumizLauncher.csproj"));
-        Assert.Contains("<Version>1.0.0</Version>", text);
-        Assert.Contains("<AssemblyVersion>1.0.0.0</AssemblyVersion>", text);
-        Assert.Contains("<FileVersion>1.0.0.0</FileVersion>", text);
+        Assert.Contains("<Version>1.1.0</Version>", text);
+        Assert.Contains("<AssemblyVersion>1.1.0.0</AssemblyVersion>", text);
+        Assert.Contains("<FileVersion>1.1.0.0</FileVersion>", text);
     }
 
     private static string FindRepoRoot()

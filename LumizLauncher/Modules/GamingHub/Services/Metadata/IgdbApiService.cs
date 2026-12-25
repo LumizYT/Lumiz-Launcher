@@ -465,7 +465,7 @@ public sealed class IgdbApiService
                 IgdbCategory = GetInt(item, "category"),
                 WebsiteUrl = FirstWebsite(item),
                 Platform = "IGDB",
-                PlatformGameId = item.TryGetProperty("id", out var id)
+                IgdbGameId = item.TryGetProperty("id", out var id)
                     ? id.GetRawText().Trim('"') : null,
                 VerificationSource = "IGDB",
                 MetadataLastUpdated = DateTime.UtcNow

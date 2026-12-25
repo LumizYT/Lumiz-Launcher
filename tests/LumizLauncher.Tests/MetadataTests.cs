@@ -67,7 +67,8 @@ public sealed class MetadataTests : IDisposable
         Assert.Single(games);
         Assert.Equal("Minecraft", games[0].Name);
         Assert.Equal("Mojang", games[0].Publisher);
-        Assert.Equal("1942", games[0].PlatformGameId);
+        Assert.Equal("1942", games[0].IgdbGameId);
+        Assert.Null(games[0].PlatformGameId);
         Assert.Contains("t_cover_big", games[0].CoverImageUrl);
         int callsAfterFirst = handler.Calls;
 

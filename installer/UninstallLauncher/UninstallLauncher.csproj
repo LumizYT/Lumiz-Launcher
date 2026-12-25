@@ -20,9 +20,9 @@
     <Product>Uninstaller</Product>
     <Description>Désinstallateur de Launcher : retire l'application et ses raccourcis, garde les données par défaut.</Description>
     <Company>Laboratoire Lumiz</Company>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
     <ApplicationIcon>Assets\uninstaller.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>true</InvariantGlobalization>

@@ -176,7 +176,7 @@ public static class GameScanService
         {
             if (!known.Add(LumizDatabase.NormalizePath(review.ExecutablePath)))
                 continue;
-            candidates.Add(new GameEntry
+            var deferred = new GameEntry
             {
                 Name = review.DisplayLabel,
                 ExecutablePath = review.ExecutablePath,
@@ -184,7 +184,14 @@ public static class GameScanService
                     ?? string.Empty,
                 ExecutableName = System.IO.Path.GetFileName(review.ExecutablePath),
                 IsInstalled = true
-            });
+            };
+            // Ancien « À vérifier » devenu doublon d'un jeu connu :
+            // écarté durablement, plus jamais reposé (v1.1).
+            if (library.SuppressDuplicateCandidate(deferred))
+                continue;
+            if (candidates.Any(c => DuplicateGameRules.AreDuplicates(c, deferred)))
+                continue;
+            candidates.Add(deferred);
         }
         return candidates;
     }
@@ -228,6 +235,20 @@ public static class GameScanService
                     LumizDatabase.NormalizePath(g.ExecutablePath),
                     LumizDatabase.NormalizePath(path),
                     StringComparison.Ordinal));
+
+            // Deuxième copie d'un jeu déjà vu (v1.1) : jamais de
+            // « À vérifier » ni de notification pour un doublon,
+            // même si IGDB doute ou est injoignable sur cette copie.
+            bool confirmedGame = recognition.Decision == GameRecognitionDecision.Game &&
+                recognition.Confidence >= AutoAddConfidenceThreshold &&
+                recognition.MatchedGame is not null;
+            if (!inLibrary && !confirmedGame &&
+                library.SuppressDuplicateCandidate(
+                    recognition.MatchedGame ?? application))
+            {
+                skipped++;
+                continue;
+            }
 
             switch (recognition.Decision)
             {

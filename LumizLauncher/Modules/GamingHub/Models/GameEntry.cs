@@ -39,6 +39,14 @@ public class GameEntry
     // Identification de la source
     public string? Platform { get; set; }
     public string? PlatformGameId { get; set; }
+
+    /// <summary>
+    /// Identifiant IGDB, séparé de l'identifiant boutique (v1.1) :
+    /// avant, les deux partageaient PlatformGameId, donc une entrée
+    /// Steam (appid) et la même entrée registre (id IGDB) semblaient
+    /// deux jeux différents. Persisté en base (schéma v7).
+    /// </summary>
+    public string? IgdbGameId { get; set; }
     public string? VerificationSource { get; set; }
     public DateTime? MetadataLastUpdated { get; set; }
 
