@@ -62,7 +62,7 @@ public partial class GamingHubView : UserControl
     private void RefreshGamesAndReviews()
     {
         Games.Clear();
-        // Épinglés toujours en haut (v10.0).
+        // Épinglés toujours en haut (v1.0).
         foreach (var game in _libraryService.GamesForDisplay())
             Games.Add(game);
         ReviewItems.Clear();
@@ -101,7 +101,7 @@ public partial class GamingHubView : UserControl
     }
 
     /// <summary>
-    /// v10.0 : grosse manette uniquement bibliothèque vide. Dès un
+    /// v1.0 : grosse manette uniquement bibliothèque vide. Dès un
     /// jeu, elle disparaît et les actions passent tout en haut.
     /// </summary>
     private void UpdateLibraryLayout()
@@ -252,7 +252,7 @@ public partial class GamingHubView : UserControl
                             : Path.GetDirectoryName(launchPath) ?? Environment.CurrentDirectory
                 };
             Process.Start(startInfo);
-            // Temps de jeu supprimé (v10.0 modifiée) : aucun suivi,
+            // Temps de jeu supprimé (v1.0 modifiée) : aucun suivi,
             // aucune écriture après lancement.
         }
         catch (Exception ex)
@@ -263,7 +263,7 @@ public partial class GamingHubView : UserControl
     }
 
     /// <summary>
-    /// Indexation des plaquettes (v10.0) : seulement les jaquettes
+    /// Indexation des plaquettes (v1.0) : seulement les jaquettes
     /// manquantes, séquentiellement, progression visible, pause
     /// courte entre jeux. Aucun jeu déjà illustré n'est retouché.
     /// </summary>

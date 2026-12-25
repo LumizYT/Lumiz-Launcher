@@ -5,7 +5,7 @@ using Xunit;
 
 namespace LumizLauncher.Tests;
 
-/// <summary>v10.0 (Liam, 25/12) : retrait en Paramètres, manette
+/// <summary>v1.0 (Liam, 25/12) : retrait en Paramètres, manette
 /// seulement bibliothèque vide, indexation jaquettes, fond sobre,
 /// développeur Laboratoire Lumiz.</summary>
 public sealed class V100Tests : IDisposable

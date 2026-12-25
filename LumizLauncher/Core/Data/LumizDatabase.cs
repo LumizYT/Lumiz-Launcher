@@ -288,7 +288,7 @@ public sealed class LumizDatabase
 
     private static void CreateSchemaV6(SqliteConnection c, SqliteTransaction tx)
     {
-        // v10.0 modifiée — épinglage des plaquettes : colonne ajoutée
+        // v1.0 modifiée — épinglage des plaquettes : colonne ajoutée
         // sans perte, jeux existants non épinglés par défaut.
         bool hasGames = false;
         bool hasColumn = false;

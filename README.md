@@ -18,15 +18,15 @@ affiché est personnalisable** : par défaut « Launcher », tu peux le
 remplacer par ton propre nom (voir
 [Personnaliser le nom affiché](#personnaliser-le-nom-affiché)).
 
-- **Version : 10.0.0** (installateur et application)
+- **Version : 1.0.0** (installateur et application)
 - **Plateforme : Windows 10/11, 64 bits**
 - **Développeur : Laboratoire Lumiz**
 - **Dépôt officiel :** [github.com/LumizYT/Lumiz-Launcher](https://github.com/LumizYT/Lumiz-Launcher)
 
-> **Téléchargement officiel — v10.0.0**
+> **Téléchargement officiel — v1.0.0**
 >
-> Télécharge uniquement **[Install Launcher.exe](https://github.com/LumizYT/Lumiz-Launcher/releases/download/v10.0.0/Install%20Launcher.exe)**
-> depuis la [release v10.0.0](https://github.com/LumizYT/Lumiz-Launcher/releases/tag/v10.0.0),
+> Télécharge uniquement **[Install Launcher.exe](https://github.com/LumizYT/Lumiz-Launcher/releases/download/v1.0.0/Install%20Launcher.exe)**
+> depuis la [release v1.0.0](https://github.com/LumizYT/Lumiz-Launcher/releases/tag/v1.0.0),
 > puis lance-le : c'est une installation Windows classique. Il
 > télécharge l'application depuis GitHub Releases, vérifie son
 > empreinte SHA-256 et l'installe dans le dossier que tu choisis
@@ -40,8 +40,8 @@ remplacer par ton propre nom (voir
 > SmartScreen peut afficher « éditeur inconnu » — choisis
 > « Informations complémentaires » puis « Exécuter quand même » si tu
 > fais confiance à cette source.
-> SHA-256 de `Install Launcher.exe` v10.0.0 : voir `SHA256SUMS.txt`
-> de la release v10.0.0.
+> SHA-256 de `Install Launcher.exe` v1.0.0 : voir `SHA256SUMS.txt`
+> de la release v1.0.0.
 
 ---
 
@@ -77,18 +77,18 @@ remplacer par ton propre nom (voir
 - **Jaquettes** téléchargées et mises en cache (IGDB, puis SteamGridDB en
   repli) ; un échec de jaquette n'est jamais bloquant, jamais de fenêtre
   d'erreur pour une image.
-- **Plaquettes épurées (v10.0)** : titre stylé en bas de la jaquette,
+- **Plaquettes épurées (v1.0)** : titre stylé en bas de la jaquette,
   sur dégradé lisible, avec plateforme en accent ; bouton **Lancer**
   gardé et bouton **Épingler** pour garder un jeu en haut de la
   bibliothèque (épinglage persistant, badge « Épinglé »). Plus de
   temps de jeu affiché ni suivi. Plus de bouton « Retirer » sur les
   jeux ; le retrait se fait dans **Paramètres → Général → Retirer un
   jeu…** (liste des jeux, clic, confirmation, réponse durable).
-- **Écran Gaming Hub (v10.0)** : la grande manette ne s'affiche que
+- **Écran Gaming Hub (v1.0)** : la grande manette ne s'affiche que
   bibliothèque vide ; dès un jeu présent, les boutons (nouveautés,
   réindexer, **Indexer les jaquettes** pour les plaquettes sans image)
   passent tout en haut.
-- **Arrière-plan quasi nul (v10.0)** : après le premier scan visible,
+- **Arrière-plan quasi nul (v1.0)** : après le premier scan visible,
   vérifications espacées et plafonnées (25 reconnaissances et
   5 jaquettes par cycle maximum, séquentielles) ; entre cycles, un
   simple minuteur.

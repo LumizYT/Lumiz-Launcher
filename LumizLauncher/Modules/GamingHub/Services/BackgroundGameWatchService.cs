@@ -172,7 +172,7 @@ public sealed class BackgroundGameWatchService : IDisposable
     public const double AutoAddConfidenceThreshold = 0.95;
 
     /// <summary>
-    /// Sobriété arrière-plan (v10.0, comme Lumiz Search) : au plus
+    /// Sobriété arrière-plan (v1.0, comme Lumiz Search) : au plus
     /// 25 reconnaissances et 5 jaquettes par cycle, séquentielles.
     /// Le reste attend le cycle suivant, rien n'est perdu ni reposé.
     /// Entre cycles : simple minuteur, consommation quasi nulle.

@@ -232,7 +232,7 @@ public class GameLibraryService
     }
 
     /// <summary>
-    /// Épingle/désépingle un jeu (v10.0) et persiste immédiatement.
+    /// Épingle/désépingle un jeu (v1.0) et persiste immédiatement.
     /// Retourne le nouvel état, ou null si le jeu est introuvable.
     /// </summary>
     public bool? TogglePinned(string gameId)

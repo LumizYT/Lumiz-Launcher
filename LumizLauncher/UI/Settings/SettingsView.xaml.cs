@@ -437,7 +437,7 @@ public partial class SettingsView : UserControl
         addCover.Click += async (_, _) => await AddManualCoverAsync(status);
         buttons.Children.Add(addCover);
 
-        // Retrait déplacé ici (v10.0) : plus de bouton Retirer sur
+        // Retrait déplacé ici (v1.0) : plus de bouton Retirer sur
         // les plaquettes. Liste des jeux, clic = confirmation puis
         // retrait durable (réponse ignorée, jamais ré-ajouté).
         var removeGame = new Button
@@ -454,7 +454,7 @@ public partial class SettingsView : UserControl
     }
 
 
-    /// <summary>Retrait d'un jeu depuis Paramètres (v10.0).</summary>
+    /// <summary>Retrait d'un jeu depuis Paramètres (v1.0).</summary>
     private void RemoveGameFromSettings(TextBlock status)
     {
         var library = new GameLibraryService(LumizDatabase.Shared);
