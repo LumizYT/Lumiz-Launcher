@@ -1,4 +1,9 @@
-# Launcher v0.9.9
+# Lumiz Launcher v0.9.9
+
+Lumiz Launcher est un lanceur de jeux Windows personnalisable : détection
+automatique de tes jeux PC, jaquettes IGDB / SteamGridDB, projets, notes
+et outils dans une seule application. L'exécutable public s'appelle
+`Launcher.exe` et son nom affiché peut être remplacé par le tien.
 
 ## Jaquettes manuelles, exclusion de soi, Minecraft unique
 
