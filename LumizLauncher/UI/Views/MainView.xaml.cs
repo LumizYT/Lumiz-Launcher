@@ -3,7 +3,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using LumizLauncher.Modules.GamingHub.Views;
+using LumizLauncher.Core.Data;
+using LumizLauncher.Core.Models;
+using LumizLauncher.Core.Services;
+using LumizLauncher.UI.ViewModels;
 using LumizLauncher.Infrastructure.Windows;
 using System.Diagnostics;
 using System.Linq;
@@ -21,14 +24,6 @@ public partial class MainView : UserControl
 private static readonly Duration NavigationDuration =
     new(TimeSpan.FromMilliseconds(180));
 
-    private sealed class LauncherNotification
-{
-    public string Title { get; set; } = "";
-    public string Message { get; set; } = "";
-    public DateTime CreatedAt { get; set; } = DateTime.Now;
-    public bool IsRead { get; set; }
-}
-
 private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
 {
     if (e.OriginalSource is not DependencyObject source)
@@ -38,7 +33,8 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
 
     while (current != null)
     {
-        if (current == GlobalSearchBox)
+        if (current == GlobalSearchBox || current is System.Windows.Controls.Primitives.TextBoxBase
+            || current is ComboBox || current is DataGrid)
             return;
 
         current = current is Visual || current is System.Windows.Media.Media3D.Visual3D
@@ -49,31 +45,171 @@ private void MainView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     Keyboard.ClearFocus();
 }
 
-private readonly List<LauncherNotification> _notifications = new()
-{
-    new LauncherNotification
-    {
-        Title = "Lumiz Launcher est prêt",
-        Message = "Le studio est opérationnel. Bienvenue dans ton espace Lumiz !",
-        CreatedAt = DateTime.Now,
-        IsRead = false
-    }
-};
-
     private static readonly Duration PanelDuration =
         new(TimeSpan.FromMilliseconds(190));
+
+    // Génération de navigation : seul le dernier clic applique sa
+    // transition, les clics rapides ne s'empilent plus (v0.7.2).
+    private int _navigationGeneration;
+
+    // État extrait en ViewModels (v0.4.0) : notifications persistées et navigation.
+    private readonly NotificationsViewModel _notificationsVm;
+    private readonly NavigationViewModel _navigation = new();
+
+    /// <summary>Exposé pour un futur binding XAML (propriétés lecture seule, OneWay).</summary>
+    public NotificationsViewModel NotificationsViewModel => _notificationsVm;
+
+    /// <summary>Exposé pour un futur binding XAML (propriétés lecture seule, OneWay).</summary>
+    public NavigationViewModel NavigationViewModel => _navigation;
+
+    private void RefreshDisplayName()
+    {
+        string displayName = DisplayNameService.Load(
+            AppIdentity.DefaultDataDirectory);
+        BrandLine1Text.Text = AppIdentity.IsPublicFlavor
+            ? displayName.ToUpperInvariant()
+            : AppIdentity.BrandLine1;
+        BrandLine2Text.Text = AppIdentity.BrandLine2;
+        SignatureText.Text = AppIdentity.IsPublicFlavor
+            ? displayName.ToUpperInvariant()
+            : AppIdentity.SignatureLine;
+        CentreEyebrowText.Text = AppIdentity.EyebrowCentre;
+        SearchPlaceholder.Text =
+            DisplayNameService.SearchPlaceholderFor(displayName);
+    }
 
     public MainView()
     {
         InitializeComponent();
-        ModuleContent.RenderTransform = _navigationOffset;
+        // Identité de saveur (v0.9.0) : marque, signature et
+        // placeholder selon la saveur compilée et, en public, le nom
+        // personnalisé. Liam : LUMIZ / LABORATOIRE / Laboratoire
+        // Lumiz, placeholder historique, inchangés.
+        RefreshDisplayName();
+        // Nom changé par terminal app en tray : relu au réaffichage.
+        IsVisibleChanged += (_, e) =>
+        {
+            if (e.NewValue is true) RefreshDisplayName();
+        };
+        AddHandler(UIElement.PreviewMouseWheelEvent,
+            new MouseWheelEventHandler(MainView_PreviewMouseWheel), handledEventsToo: true);
         ModuleContent.RenderTransform = _navigationOffset;
 
         ContextPanel.RenderTransformOrigin = new Point(1, 0);
         ContextPanel.RenderTransform = _panelScale;
 
+        // Notifications : non lues persistées, bienvenue semée une
+        // seule fois dans la base (v0.8.1). Plus de message de session
+        // recréé quand la liste est vide : lu ou effacé, rien ne
+        // revient au lancement suivant.
+        // Une base illisible ne doit jamais empêcher l'app de démarrer.
+        try
+        {
+            _notificationsVm = new NotificationsViewModel(LumizDatabase.Shared);
+            _notificationsVm.LoadPersisted();
+        }
+        catch (Exception)
+        {
+            _notificationsVm = new NotificationsViewModel();
+        }
+        _notificationsVm.Changed += HandleNotificationsChanged;
+        NotificationCenter.Published += HandleNotificationPublished;
+        // Effacement depuis les Paramètres : vider aussi l'écran.
+        NotificationCenter.HistoryCleared += HandleNotificationHistoryCleared;
+
+        // Navigation : fabriques des modules, contenu opaque pour le ViewModel.
+        _navigation.Register("gaming-hub",
+            () => new LumizLauncher.Modules.GamingHub.Views.GamingHubView());
+        _navigation.Register("project-manager",
+            () => new LumizLauncher.Modules.ProjectManager.Views.ProjectManagerView());
+        _navigation.Register("notes",
+            () => new LumizLauncher.Modules.Notes.Views.NotesView());
+        _navigation.Register("file-manager",
+            () => new LumizLauncher.Modules.FileManager.Views.FileManagerView());
+        _navigation.Register("network-monitor",
+            () => new LumizLauncher.Modules.NetworkMonitor.Views.NetworkMonitorView());
+        _navigation.Register("backup-manager",
+            () => new LumizLauncher.Modules.BackupManager.Views.BackupManagerView());
+        _navigation.Register("toolbox",
+            () => new LumizLauncher.Modules.Toolbox.Views.ToolboxView());
+        _navigation.Register("system-cleaner",
+            () => new LumizLauncher.Modules.SystemCleaner.Views.SystemCleanerView());
+        _navigation.Register("hardware-monitor",
+            () => new LumizLauncher.Modules.HardwareMonitor.Views.HardwareMonitorView());
+        _navigation.Register("settings",
+            () => new LumizLauncher.UI.Settings.SettingsView());
+        _navigation.NavigationRequested += (moduleId, content) =>
+        {
+            UpdateNavHighlight(moduleId);
+            NavigateTo((UserControl)content);
+        };
+
         ShowGamingHub();
         UpdateNotificationBadge();
+    }
+
+
+    /// <summary>
+    /// Molette / pavé tactile : si le ScrollViewer le plus interne sous le
+    /// curseur ne peut pas défiler dans le sens demandé (liste non
+    /// défilable, champ texte, grille en butée…), on transmet le
+    /// défilement au premier ScrollViewer parent qui le peut, au lieu de
+    /// laisser l'événement mourir dans le contrôle interne.
+    /// </summary>
+    private void MainView_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (e.Delta == 0 || e.OriginalSource is not DependencyObject source)
+            return;
+
+        var viewers = new List<ScrollViewer>();
+        DependencyObject? current = source;
+        while (current is not null)
+        {
+            if (current is ScrollViewer viewer)
+                viewers.Add(viewer);
+            current = current is Visual || current is System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(current)
+                : LogicalTreeHelper.GetParent(current);
+        }
+
+        foreach (var viewer in viewers)
+        {
+            bool canScroll = e.Delta > 0
+                ? viewer.VerticalOffset > 0
+                : viewer.VerticalOffset < viewer.ScrollableHeight;
+            if (!canScroll)
+                continue;
+            if (viewer == viewers[0])
+                return; // le plus interne peut défiler : comportement normal
+            double lines = Math.Max(1, Math.Abs(e.Delta) / 40.0);
+            double offset = viewer.VerticalOffset - Math.Sign(e.Delta) * lines * 16;
+            viewer.ScrollToVerticalOffset(Math.Clamp(offset, 0, viewer.ScrollableHeight));
+            e.Handled = true;
+            return;
+        }
+    }
+
+    /// <summary>
+    /// Surlignage violet de la navigation (v0.7.0) : suit le module
+    /// actif au lieu de rester figé sur Gaming Hub, dont le style actif
+    /// était codé en dur dans le XAML. Paramètres (hors barre latérale)
+    /// n'allume aucun bouton.
+    /// </summary>
+    private void UpdateNavHighlight(string moduleId)
+    {
+        var buttons = new[]
+        {
+            NavGamingHub, NavProjectManager, NavNotes, NavFileManager,
+            NavNetworkMonitor, NavBackupManager, NavToolbox,
+            NavSystemCleaner, NavHardwareMonitor
+        };
+        foreach (var button in buttons)
+        {
+            bool active = string.Equals(
+                button.Tag?.ToString(), moduleId, StringComparison.OrdinalIgnoreCase);
+            button.Style = (Style)FindResource(
+                active ? "SidebarButtonActive" : "SidebarButton");
+        }
     }
 
     private void GamingHub_Click(object sender, RoutedEventArgs e)
@@ -82,52 +218,49 @@ private readonly List<LauncherNotification> _notifications = new()
         ClosePanel();
     }
 
+    /// <summary>
+    /// Transition de module sans traces (v0.7.2, même correctif que les
+    /// Paramètres) : remplacement immédiat du contenu, seule la
+    /// nouvelle page entre en fondu, horloges d'animation retirées à
+    /// la fin. L'ancien enchaînement fondu sortant puis entrant
+    /// laissait l'autre page en transparence et faisait clignoter les
+    /// menus déroulants et cases à cocher sous le calque animé.
+    /// </summary>
     private void NavigateTo(UserControl newContent)
-{
-    if (ModuleContent.Content is not null)
     {
-        var fadeOut = new DoubleAnimation(1, 0,
-            TimeSpan.FromMilliseconds(90));
+        int generation = ++_navigationGeneration;
 
-        fadeOut.EasingFunction = new CubicEase
-        {
-            EasingMode = EasingMode.EaseIn
-        };
+        ModuleContent.BeginAnimation(UIElement.OpacityProperty, null);
+        _navigationOffset.BeginAnimation(TranslateTransform.YProperty, null);
 
-        fadeOut.Completed += (_, _) =>
-        {
-            ModuleContent.Content = newContent;
-            ModuleContent.Opacity = 0;
-            _navigationOffset.Y = 10;
-
-            var fadeIn = new DoubleAnimation(0, 1, NavigationDuration);
-            var slideIn = new DoubleAnimation(10, 0, NavigationDuration);
-
-            fadeIn.EasingFunction = new CubicEase
-            {
-                EasingMode = EasingMode.EaseOut
-            };
-
-            slideIn.EasingFunction = new CubicEase
-            {
-                EasingMode = EasingMode.EaseOut
-            };
-
-            ModuleContent.BeginAnimation(UIElement.OpacityProperty, fadeIn);
-            _navigationOffset.BeginAnimation(TranslateTransform.YProperty, slideIn);
-        };
-
-        ModuleContent.BeginAnimation(UIElement.OpacityProperty, fadeOut);
-    }
-    else
-    {
         ModuleContent.Content = newContent;
+        ModuleContent.Opacity = 0;
+        _navigationOffset.Y = 10;
+
+        var fadeIn = new DoubleAnimation(0, 1, NavigationDuration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        var slideIn = new DoubleAnimation(10, 0, NavigationDuration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        fadeIn.Completed += (_, _) =>
+        {
+            if (generation != _navigationGeneration) return;
+            ModuleContent.BeginAnimation(UIElement.OpacityProperty, null);
+            _navigationOffset.BeginAnimation(TranslateTransform.YProperty, null);
+            ModuleContent.Opacity = 1;
+            _navigationOffset.Y = 0;
+        };
+
+        ModuleContent.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+        _navigationOffset.BeginAnimation(TranslateTransform.YProperty, slideIn);
     }
-}
 
 private void ShowGamingHub()
 {
-    NavigateTo(new GamingHubView());
+    _navigation.TryNavigate("gaming-hub");
 }
 
     private void GlobalSearchBox_TextChanged(
@@ -161,13 +294,9 @@ private void ShowGamingHub()
     }
 private void UpdateNotificationBadge()
 {
-    int unreadCount = _notifications.Count(n => !n.IsRead);
-
-    if (unreadCount > 0)
+    if (_notificationsVm.HasUnread)
     {
-        NotificationBadgeText.Text =
-            unreadCount > 99 ? "99+" : unreadCount.ToString();
-
+        NotificationBadgeText.Text = _notificationsVm.BadgeText;
         NotificationBadge.Visibility = Visibility.Visible;
     }
     else
@@ -207,13 +336,13 @@ recentTitle.VerticalAlignment = VerticalAlignment.Center;
 
 var counter = new Border
 {
-    Background = new SolidColorBrush(Color.FromRgb(41, 37, 31)),
-    BorderBrush = new SolidColorBrush(Color.FromRgb(105, 80, 45)),
+    Background = new SolidColorBrush(Color.FromRgb(30, 27, 56)),
+    BorderBrush = new SolidColorBrush(Color.FromRgb(91, 75, 214)),
     BorderThickness = new Thickness(1),
     CornerRadius = new CornerRadius(7),
     Padding = new Thickness(9, 5, 9, 5),
     Child = CreateText(
-     $"{_notifications.FindAll(n => !n.IsRead).Count} NON LUES",
+     $"{_notificationsVm.UnreadCount} NON LUES",
         9,
         ThemeBrush("LumizAccentLight"),
         FontWeights.Bold)
@@ -233,7 +362,7 @@ var clearButton = new Button
 
 clearButton.Click += (_, _) =>
 {
-    _notifications.Clear();
+    _notificationsVm.Clear();
     ContextPanelContent.Content = BuildNotificationsContent();
 };
 
@@ -247,9 +376,9 @@ header.Children.Add(clearButton);
 
 container.Children.Add(header);
 
-if (_notifications.Count > 0)
+if (_notificationsVm.Notifications.Count > 0)
 {
-    foreach (var notification in _notifications)
+    foreach (var notification in _notificationsVm.Notifications)
     {
         var notificationCard = new Border
         {
@@ -300,7 +429,7 @@ if (!notification.IsRead)
 
     readButton.Click += (_, _) =>
     {
-        notification.IsRead = true;
+        _notificationsVm.MarkRead(notification);
         ContextPanelContent.Content = BuildNotificationsContent();
     };
 
@@ -313,7 +442,7 @@ if (!notification.IsRead)
 }
 
         // Carte d'état vide
-        if (_notifications.Count == 0)
+        if (_notificationsVm.Notifications.Count == 0)
 {
         var emptyCard = new Border
         {
@@ -337,9 +466,9 @@ if (!notification.IsRead)
             Height = 48,
             CornerRadius = new CornerRadius(15),
             Background = new SolidColorBrush(
-                Color.FromRgb(41, 37, 27)),
+                Color.FromRgb(30, 27, 56)),
             BorderBrush = new SolidColorBrush(
-                Color.FromRgb(105, 80, 45)),
+                Color.FromRgb(91, 75, 214)),
             BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Center,
             Child = new TextBlock
@@ -631,7 +760,7 @@ private void QuickActions_Click(object sender, RoutedEventArgs e)
             Height = 32,
             CornerRadius = new CornerRadius(9),
             Background = new SolidColorBrush(
-                Color.FromRgb(48, 42, 31)),
+                Color.FromRgb(35, 32, 64)),
             BorderBrush = ThemeBrush("LumizAccentDark"),
             BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -811,7 +940,7 @@ private UIElement BuildProfileContent()
     identity.Children.Add(logo);
 
     var studioName = CreateText(
-        "LABORATOIRE LUMIZ",
+        AppIdentity.SignatureLine.ToUpperInvariant(),
         14,
         ThemeBrush("LumizText"),
         FontWeights.Bold);
@@ -820,7 +949,7 @@ private UIElement BuildProfileContent()
     identity.Children.Add(studioName);
 
     identity.Children.Add(CreateText(
-        "Studio de développement",
+        AppIdentity.IsPublicFlavor ? "Espace personnel" : "Studio de développement",
         11,
         ThemeBrush("LumizSecondaryText"),
         FontWeights.Normal));
@@ -842,7 +971,7 @@ private UIElement BuildProfileContent()
     var appInfo = new StackPanel();
 
     appInfo.Children.Add(CreateText(
-        "LUMIZ LAUNCHER",
+        AppIdentity.DefaultDisplayName.ToUpperInvariant(),
         10,
         ThemeBrush("LumizAccent"),
         FontWeights.Bold));
@@ -854,7 +983,9 @@ private UIElement BuildProfileContent()
         FontWeights.SemiBold));
 
     appInfo.Children.Add(CreateText(
-        "Votre espace de travail signé Laboratoire Lumiz.",
+        AppIdentity.IsPublicFlavor
+        ? "Votre espace de travail personnel."
+        : "Votre espace de travail signé " + AppIdentity.PublisherName + ".",
         10,
         ThemeBrush("LumizSecondaryText"),
         FontWeights.Normal));
@@ -876,7 +1007,7 @@ private UIElement BuildProfileContent()
      settingsButton.Click += (_, _) =>
 {
     ClosePanel();
-    NavigateTo(new LumizLauncher.UI.Settings.SettingsView());
+    _navigation.TryNavigate("settings");
 };
 
     container.Children.Add(settingsButton);

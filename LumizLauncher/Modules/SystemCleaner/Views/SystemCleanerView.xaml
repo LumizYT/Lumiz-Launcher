@@ -1,0 +1,60 @@
+<UserControl x:Class="LumizLauncher.Modules.SystemCleaner.Views.SystemCleanerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:core="clr-namespace:LumizLauncher.Core.Services">
+    <Grid Margin="32,28,32,30">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <StackPanel Margin="0,0,0,24">
+            <TextBlock Text="{x:Static core:AppIdentity.EyebrowSystem}" Style="{StaticResource LumizEyebrowStyle}"/>
+            <TextBlock Text="System Cleaner" Style="{StaticResource LumizTitleStyle}" Margin="0,8,0,0"/>
+            <TextBlock Text="Nettoie avec prudence les anciens fichiers temporaires de ta session Windows."
+                       Style="{StaticResource LumizSubtitleStyle}" Margin="0,8,0,0"/>
+        </StackPanel>
+
+        <Border Grid.Row="1" Style="{StaticResource LumizPanelStyle}"
+                Padding="24" MaxWidth="780"
+                HorizontalAlignment="Left" VerticalAlignment="Top">
+            <StackPanel>
+                <Border Style="{StaticResource LumizInsetStyle}" Padding="17">
+                    <StackPanel>
+                        <TextBlock Text="ZONE ANALYSÉE"
+                                   Style="{StaticResource LumizEyebrowStyle}" FontSize="9"/>
+                        <TextBlock x:Name="TempPathText"
+                                   Foreground="{StaticResource LumizText}"
+                                   FontSize="13" FontWeight="SemiBold"
+                                   Margin="0,9,0,0" TextWrapping="Wrap"/>
+                        <TextBlock Text="Seuls les fichiers situés directement dans ce dossier et datant d'au moins 7 jours sont concernés. Les sous-dossiers et les documents personnels ne sont jamais parcourus."
+                                   Style="{StaticResource LumizCaptionStyle}"
+                                   Margin="0,9,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="RÉSULTAT DE L'ANALYSE"
+                           Style="{StaticResource LumizEyebrowStyle}"
+                           Margin="0,24,0,10"/>
+                <TextBlock x:Name="PreviewCountText" Text="Analyse non effectuée"
+                           FontFamily="{StaticResource LumizDisplayFontFamily}"
+                           Foreground="{StaticResource LumizText}"
+                           FontSize="22" FontWeight="SemiBold"/>
+                <TextBlock x:Name="PreviewSizeText"
+                           Text="Lance une analyse pour estimer l'espace récupérable."
+                           Style="{StaticResource LumizCaptionStyle}" Margin="0,7,0,0"/>
+
+                <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
+                    <Button Content="Analyser" Click="Scan_Click"
+                            Padding="18,10" Margin="0,0,10,0"/>
+                    <Button x:Name="CleanButton" Content="Nettoyer les anciens fichiers"
+                            Click="Clean_Click" IsEnabled="False"
+                            Style="{StaticResource LumizPrimaryButtonStyle}"
+                            Padding="18,10"/>
+                </StackPanel>
+                <TextBlock x:Name="StatusText"
+                           Foreground="{StaticResource LumizSecondaryText}"
+                           FontSize="11" Margin="0,18,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

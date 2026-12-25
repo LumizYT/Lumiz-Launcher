@@ -1,0 +1,32 @@
+name: Build Lumiz Launcher
+
+on:
+  push:
+    branches:
+      - main
+      - lumiz/final-version
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: lumiz-launcher-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore LumizLauncher/LumizLauncher.csproj
+
+      - name: Build
+        run: dotnet build LumizLauncher/LumizLauncher.csproj --configuration Release --no-restore

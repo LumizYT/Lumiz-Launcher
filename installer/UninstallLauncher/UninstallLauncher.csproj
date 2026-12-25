@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Désinstallateur public « Uninstaller.exe », installé par
+    l'installateur à côté de l'application. WinForms minimal,
+    aucune dépendance NuGet, logique pure partagée en lien depuis
+    l'installateur. Icône propre, très différente de celle de
+    l'installateur et de celle de l'application.
+    Aucune marque du laboratoire dans cette version publique.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Uninstaller</AssemblyName>
+    <RootNamespace>UninstallLauncher</RootNamespace>
+    <Product>Uninstaller</Product>
+    <Description>Désinstallateur de Launcher : retire l'application et ses raccourcis, garde les données par défaut.</Description>
+    <Company>Laboratoire Lumiz</Company>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <ApplicationIcon>Assets\uninstaller.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Publication : fichier unique autonome, compressé,
+         bibliothèques natives incluses (auto-extraction).
+         PublishTrimmed=false VOLONTAIREMENT (v0.9.4, même correctif
+         que l'installateur) : WinForms ne supporte pas le trimming,
+         qui pouvait fermer le programme silencieusement au
+         double-clic. Ne jamais réactiver le trimming ici. -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>false</PublishTrimmed>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\InstallLauncher\Core\DestinationPolicy.cs" Link="Core\DestinationPolicy.cs" />
+    <Compile Include="..\InstallLauncher\Core\Manifest.cs" Link="Core\Manifest.cs" />
+    <Compile Include="..\InstallLauncher\Core\InstallRecord.cs" Link="Core\InstallRecord.cs" />
+    <Compile Include="..\InstallLauncher\Core\InstallerEngine.cs" Link="Core\InstallerEngine.cs" />
+    <Compile Include="..\InstallLauncher\Core\LauncherDialog.cs" Link="Core\LauncherDialog.cs" />
+    <Compile Include="..\InstallLauncher\Core\WindowsIntegration.cs" Link="Core\WindowsIntegration.cs" />
+    <Compile Include="..\InstallLauncher\Core\AppQuitSignal.cs" Link="Core\AppQuitSignal.cs" />
+    <Compile Include="..\InstallLauncher\Core\UninstallerLifecycle.cs" Link="Core\UninstallerLifecycle.cs" />
+  </ItemGroup>
+
+</Project>

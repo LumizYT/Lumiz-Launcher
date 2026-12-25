@@ -1,448 +1,338 @@
-﻿<UserControl x:Class="LumizLauncher.Modules.GamingHub.Views.GamingHubView"
+<UserControl x:Class="LumizLauncher.Modules.GamingHub.Views.GamingHubView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:core="clr-namespace:LumizLauncher.Core.Services">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto"
-              HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer Style="{StaticResource LumizScrollViewerStyle}"
+                  VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="32,28,32,30">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
 
-    <Grid Background="Transparent" Margin="30,26,30,30">
-
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-
-        <!-- EN-TÊTE -->
-        <Grid Grid.Row="0" Margin="0,0,0,34">
-
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-
-            <StackPanel VerticalAlignment="Center">
-
-                <StackPanel Orientation="Horizontal"
-                            Margin="0,0,0,9">
-
-                    <Ellipse Width="6"
-                             Height="6"
-                             Fill="{StaticResource LumizAccent}"
-                             VerticalAlignment="Center"
-                             Margin="0,0,9,0"/>
-
-                    <TextBlock Text="LUMIZ / GAMING"
-                               Foreground="{StaticResource LumizAccent}"
-                               FontSize="10"
-                               FontWeight="Bold"/>
+            <!-- En-tête -->
+            <Grid Grid.Row="0" Margin="0,0,0,26">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{x:Static core:AppIdentity.EyebrowGaming}" Style="{StaticResource LumizEyebrowStyle}"/>
+                    <TextBlock Text="Gaming Hub" Style="{StaticResource LumizTitleStyle}"
+                               FontSize="32" Margin="0,8,0,0"/>
+                    <TextBlock Text="Tout ton univers gaming, réuni au même endroit."
+                               Style="{StaticResource LumizSubtitleStyle}" Margin="0,8,0,0"/>
                 </StackPanel>
+                <Border Grid.Column="1" Style="{StaticResource LumizChipStyle}"
+                        VerticalAlignment="Center" Padding="13,7">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="7" Height="7" Fill="{StaticResource LumizAccent}"
+                                 VerticalAlignment="Center" Margin="0,0,8,0"
+                                 Effect="{StaticResource LumizGlow}"/>
+                        <TextBlock Text="GAME CENTER" FontSize="9" FontWeight="Bold"
+                                   Foreground="{StaticResource LumizAccentLight}"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
 
-                <TextBlock Text="Gaming Hub"
-                           Foreground="{StaticResource LumizText}"
-                           FontSize="32"
-                           FontWeight="Bold"/>
-
-                <TextBlock Text="Tout ton univers gaming, réuni au même endroit."
-                           Foreground="{StaticResource LumizSecondaryText}"
-                           FontSize="13"
-                           Margin="0,7,0,0"/>
-
-            </StackPanel>
-
-            <!-- SIGNATURE -->
-            <Border Grid.Column="1"
-                    VerticalAlignment="Center"
-                    Background="#171C26"
-                    BorderBrush="#30394A"
-                    BorderThickness="1"
-                    CornerRadius="10"
-                    Padding="13,9">
-
-                <StackPanel Orientation="Horizontal">
-
-                    <Ellipse Width="7"
-                             Height="7"
-                             Fill="{StaticResource LumizAccent}"
-                             VerticalAlignment="Center"
-                             Margin="0,0,8,0"/>
-
-                    <TextBlock Text="GAME CENTER"
-                               Foreground="{StaticResource LumizSecondaryText}"
-                               FontSize="9"
-                               FontWeight="Bold"
+            <!-- Titre bibliothèque -->
+            <Grid Grid.Row="1" Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="3" Height="16" CornerRadius="2"
+                            Background="{StaticResource LumizAccentGradient}"
+                            Margin="0,0,11,0"/>
+                    <TextBlock Text="TA BIBLIOTHÈQUE"
+                               Style="{StaticResource LumizSectionTitleStyle}"
                                VerticalAlignment="Center"/>
-
                 </StackPanel>
-            </Border>
-
-        </Grid>
-
-        <!-- TITRE DE LA BIBLIOTHÈQUE -->
-        <Grid Grid.Row="1"
-              Margin="0,0,0,17">
-
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-
-            <StackPanel Orientation="Horizontal"
-                        VerticalAlignment="Center">
-
-                <Border Width="3"
-                        Height="16"
-                        Background="{StaticResource LumizAccent}"
-                        CornerRadius="2"
-                        Margin="0,0,10,0"/>
-
-                <TextBlock Text="TA BIBLIOTHÈQUE"
-                           Foreground="{StaticResource LumizText}"
-                           FontSize="12"
-                           FontWeight="Bold"
+                <TextBlock Grid.Column="1" Text="COLLECTION PERSONNELLE"
+                           Style="{StaticResource LumizLabelStyle}"
                            VerticalAlignment="Center"/>
+            </Grid>
 
-            </StackPanel>
+            <!-- Actions tout en haut dès qu'un jeu existe (v1.0) -->
+            <WrapPanel x:Name="TopActionsPanel" Grid.Row="2" Margin="0,0,0,18" Visibility="Collapsed"/>
 
-            <TextBlock Grid.Column="1"
-                       Text="COLLECTION PERSONNELLE"
-                       Foreground="#687386"
-                       FontSize="9"
-                       FontWeight="SemiBold"
-                       VerticalAlignment="Center"/>
+            <!-- Scène principale : bibliothèque vide uniquement (v1.0) -->
+            <Border x:Name="HeroPanel" Grid.Row="3" Height="352" CornerRadius="24"
+                    BorderBrush="{StaticResource LumizAccentBorder}"
+                    BorderThickness="1" ClipToBounds="True"
+                    Effect="{StaticResource LumizSoftShadow}">
+                <Grid>
+                    <Grid.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#171C2C" Offset="0"/>
+                            <GradientStop Color="#10131D" Offset="0.55"/>
+                            <GradientStop Color="#0D1019" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Grid.Background>
+                    <Ellipse Width="460" Height="460" HorizontalAlignment="Right"
+                             VerticalAlignment="Center" Margin="0,0,-110,0"
+                             IsHitTestVisible="False">
+                        <Ellipse.Fill>
+                            <RadialGradientBrush>
+                                <GradientStop Color="#307C6CFF" Offset="0"/>
+                                <GradientStop Color="#127C6CFF" Offset="0.45"/>
+                                <GradientStop Color="#007C6CFF" Offset="1"/>
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
 
-        </Grid>
+                    <Grid Margin="48,12" MaxWidth="1120" HorizontalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.1*"/>
+                            <ColumnDefinition Width="0.9*"/>
+                        </Grid.ColumnDefinitions>
 
-        <!-- SCÈNE PRINCIPALE -->
-
-
-       <Border Grid.Row="2"
-        Height="370"
-        VerticalAlignment="Top"
-        CornerRadius="26"
-        BorderBrush="#25384960"
-        BorderThickness="1"
-        ClipToBounds="True">
-
-         <Grid>
-
-                <!-- FOND -->
-                <Grid.Background>
-                    <LinearGradientBrush StartPoint="0,0"
-                                         EndPoint="1,1">
-                        <GradientStop Color="#202D42" Offset="0"/>
-                        <GradientStop Color="#1A2638" Offset="0.55"/>
-                        <GradientStop Color="#141E2E" Offset="1"/>
-                    </LinearGradientBrush>
-                </Grid.Background>
-
-                <!-- LUMIÈRE D'AMBIANCE -->
-                <Ellipse Width="430"
-                         Height="430"
-                         HorizontalAlignment="Right"
-                         VerticalAlignment="Center"
-                         Margin="0,0,-105,0"
-                         IsHitTestVisible="False">
-
-                    <Ellipse.Fill>
-                        <RadialGradientBrush>
-                            <GradientStop Color="#3538BDF8" Offset="0"/>
-                            <GradientStop Color="#1538BDF8" Offset="0.45"/>
-                            <GradientStop Color="#0038BDF8" Offset="1"/>
-                        </RadialGradientBrush>
-                    </Ellipse.Fill>
-                </Ellipse>
-
-<Grid Margin="49,12" MaxWidth="1120"
-      HorizontalAlignment="Center">
-
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.1*"/>
-                        <ColumnDefinition Width="0.9*"/>
-                    </Grid.ColumnDefinitions>
-
-                    <!-- TEXTE D'ACCUEIL -->
-                    <StackPanel Grid.Column="0"
-                                VerticalAlignment="Center"
-                                MaxWidth="420">
-
-                        <Border Background="#172B3A"
-                                BorderBrush="#28536A"
-                                BorderThickness="1"
-                                CornerRadius="7"
-                                Padding="9,5"
-                                HorizontalAlignment="Left">
-
-                            <TextBlock Text="YOUR GAMING SPACE"
-                                       Foreground="{StaticResource LumizAccentLight}"
-                                       FontSize="9"
-                                       FontWeight="Bold"/>
-
-                        </Border>
-
-                        <TextBlock Text="Ton prochain&#10;univers commence ici."
-                                   Foreground="{StaticResource LumizText}"
-                                   FontSize="33"
-                                   FontWeight="Bold"
-                                   TextWrapping="Wrap"
-                                   Margin="0,21,0,0"/>
-
-                        <TextBlock Text="Retrouve tes jeux, organise ta collection et garde tout ton univers gaming à portée de main."
-                                   Foreground="{StaticResource LumizSecondaryText}"
-                                   FontSize="13"
-                                   TextWrapping="Wrap"
-                                   LineHeight="21"
-                                   Margin="0,15,10,0"/>
-
-                        <Border Height="1"
-                                Background="#30394A"
-                                Margin="0,25,25,20"/>
-
-                        <StackPanel Orientation="Horizontal">
-
-                            <Border Width="28"
-                                    Height="28"
-                                    Background="#172B3A"
-                                    BorderBrush="#28536A"
-                                    BorderThickness="1"
-                                    CornerRadius="8">
-
-                                <TextBlock Text="L"
-                                           Foreground="{StaticResource LumizAccent}"
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" MaxWidth="430">
+                            <Border Style="{StaticResource LumizChipStyle}" Padding="11,5">
+                                <TextBlock Text="YOUR GAMING SPACE" FontSize="9"
                                            FontWeight="Bold"
-                                           FontSize="16"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center"/>
+                                           Foreground="{StaticResource LumizAccentLight}"/>
                             </Border>
-
-                            <StackPanel VerticalAlignment="Center"
-                                        Margin="10,0,0,0">
-
-                                <TextBlock Text="PRÉPARE TON ESPACE"
-                                           Foreground="{StaticResource LumizText}"
-                                           FontSize="10"
-                                           FontWeight="Bold"/>
-
-                                <TextBlock x:Name="LibraryStatusText"
-           Text="Initialisation de ta bibliothèque..."
-           Foreground="{StaticResource LumizSecondaryText}"
-           FontSize="10"
-           Margin="0,3,0,0"/>
-
+                            <TextBlock Text="Ton prochain&#10;univers commence ici."
+                                       FontFamily="{StaticResource LumizDisplayFontFamily}"
+                                       Foreground="{StaticResource LumizText}"
+                                       FontSize="34" FontWeight="SemiBold"
+                                       TextWrapping="Wrap" LineHeight="40"
+                                       Margin="0,20,0,0"/>
+                            <TextBlock Text="Retrouve tes jeux, organise ta collection et garde tout ton univers gaming à portée de main."
+                                       Style="{StaticResource LumizSubtitleStyle}"
+                                       Margin="0,14,10,0"/>
+                            <Border Style="{StaticResource LumizDividerStyle}"
+                                    Margin="0,24,25,20"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Image Source="{StaticResource LumizLogoImage}"
+                                       Width="34" Height="34"
+                                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                                <StackPanel VerticalAlignment="Center" Margin="12,0,0,0">
+                                    <TextBlock Text="PRÉPARE TON ESPACE"
+                                               Style="{StaticResource LumizSectionTitleStyle}"
+                                               FontSize="10"/>
+                                    <TextBlock x:Name="LibraryStatusText"
+                                               Text="Initialisation de ta bibliothèque..."
+                                               Foreground="{StaticResource LumizSecondaryText}"
+                                               FontSize="11" Margin="0,4,0,0"/>
+                                </StackPanel>
                             </StackPanel>
                         </StackPanel>
 
-                    </StackPanel>
-
-                    <!-- ILLUSTRATION -->
-<Grid Grid.Column="1"
-      VerticalAlignment="Center"
-      HorizontalAlignment="Center"
-      Width="230"
-      Height="220">
-
-                        <!-- CERCLES DÉCORATIFS -->
-                        <Ellipse Width="220"
-                                 Height="220"
-                                 Stroke="#3538BDF8"
-                                 StrokeThickness="1"
-                                 Opacity="0.6"/>
-
-                        <Ellipse Width="174"
-                                 Height="174"
-                                 Stroke="#2538BDF8"
-                                 StrokeThickness="1"
-                                 Opacity="0.7"/>
-
-                        <Ellipse Width="125"
-                                 Height="125"
-                                 Fill="#14242A35"
-                                 Stroke="#5038BDF8"
-                                 StrokeThickness="1"/>
-
-                        <!-- POINTS LUMINEUX -->
-                        <Ellipse Width="7"
-                                 Height="7"
-                                 Fill="{StaticResource LumizAccent}"
-                                 HorizontalAlignment="Right"
-                                 VerticalAlignment="Top"
-                                 Margin="36,33,0,0"
-                                 Effect="{StaticResource LumizGlow}"/>
-
-                        <Ellipse Width="5"
-                                 Height="5"
-                                 Fill="#7DD3FC"
-                                 HorizontalAlignment="Left"
-                                 VerticalAlignment="Bottom"
-                                 Margin="35,0,0,35"/>
-
-                        <!-- MANETTE STYLISÉE -->
-                        <Viewbox Width="210"
-                                 Height="150">
-
-                            <Canvas Width="220"
-                                    Height="150">
-
-                                <Path Data="M 45,40 C 30,40 23,52 19,70 L 7,112 C 3,128 16,139 29,130 L 63,106 L 157,106 L 191,130 C 204,139 217,128 213,112 L 201,70 C 197,52 190,40 175,40 Z"
-                                      Fill="#242B38"
-                                      Stroke="#38BDF8"
-                                      StrokeThickness="2.2"
-                                      StrokeLineJoin="Round"/>
-
-                                <!-- CROIX DIRECTIONNELLE -->
-                                <Rectangle Canvas.Left="42"
-                                           Canvas.Top="65"
-                                           Width="31"
-                                           Height="9"
-                                           RadiusX="2"
-                                           RadiusY="2"
-                                           Fill="#E7DCC9"/>
-
-                                <Rectangle Canvas.Left="53"
-                                           Canvas.Top="54"
-                                           Width="9"
-                                           Height="31"
-                                           RadiusX="2"
-                                           RadiusY="2"
-                                           Fill="#E7DCC9"/>
-
-                                <!-- BOUTONS -->
-                                <Ellipse Canvas.Left="147"
-                                         Canvas.Top="57"
-                                         Width="12"
-                                         Height="12"
-                                         Fill="#38BDF8"/>
-
-                                <Ellipse Canvas.Left="170"
-                                         Canvas.Top="69"
-                                         Width="12"
-                                         Height="12"
-                                         Fill="#E7DCC9"/>
-
-                                <Ellipse Canvas.Left="147"
-                                         Canvas.Top="81"
-                                         Width="12"
-                                         Height="12"
-                                         Fill="#E7DCC9"/>
-
-                                <Ellipse Canvas.Left="124"
-                                         Canvas.Top="69"
-                                         Width="12"
-                                         Height="12"
-                                         Fill="#38BDF8"/>
-
-                                <!-- JOYSTICKS -->
-                                <Ellipse Canvas.Left="82"
-                                         Canvas.Top="83"
-                                         Width="16"
-                                         Height="16"
-                                         Fill="#11151E"
-                                         Stroke="#687386"
-                                         StrokeThickness="2"/>
-
-                                <Ellipse Canvas.Left="109"
-                                         Canvas.Top="83"
-                                         Width="16"
-                                         Height="16"
-                                         Fill="#11151E"
-                                         Stroke="#687386"
-                                         StrokeThickness="2"/>
-
-                            </Canvas>
-                        </Viewbox>
-
-                        <TextBlock Text="PLAY YOUR WAY"
-                                   Foreground="{StaticResource LumizAccentLight}"
-                                   FontSize="9"
-                                   FontWeight="Bold"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Bottom"
-                                   Margin="0,0,0,4"/>
-
+                        <!-- Illustration manette -->
+                        <Grid Grid.Column="1" VerticalAlignment="Center"
+                              HorizontalAlignment="Center" Width="230" Height="220">
+                            <Ellipse Width="220" Height="220" Stroke="#2E7C6CFF"
+                                     StrokeThickness="1"/>
+                            <Ellipse Width="174" Height="174" Stroke="#207C6CFF"
+                                     StrokeThickness="1"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Ellipse Width="125" Height="125" Fill="#141E1B38"
+                                     Stroke="#4D7C6CFF" StrokeThickness="1"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Ellipse Width="7" Height="7" Fill="{StaticResource LumizAccent}"
+                                     HorizontalAlignment="Right" VerticalAlignment="Top"
+                                     Margin="0,33,36,0" Effect="{StaticResource LumizGlow}"/>
+                            <Ellipse Width="5" Height="5" Fill="{StaticResource LumizAccentLight}"
+                                     HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                     Margin="35,0,0,35"/>
+                            <Viewbox Width="210" Height="150"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Canvas Width="220" Height="150">
+                                    <Path Data="M 45,40 C 30,40 23,52 19,70 L 7,112 C 3,128 16,139 29,130 L 63,106 L 157,106 L 191,130 C 204,139 217,128 213,112 L 201,70 C 197,52 190,40 175,40 Z"
+                                          Fill="#1B2033" Stroke="{StaticResource LumizAccentAlt}"
+                                          StrokeThickness="2.2" StrokeLineJoin="Round"/>
+                                    <Rectangle Canvas.Left="42" Canvas.Top="65" Width="31" Height="9"
+                                               RadiusX="2" RadiusY="2" Fill="#E6EAF6"/>
+                                    <Rectangle Canvas.Left="53" Canvas.Top="54" Width="9" Height="31"
+                                               RadiusX="2" RadiusY="2" Fill="#E6EAF6"/>
+                                    <Ellipse Canvas.Left="147" Canvas.Top="57" Width="12" Height="12"
+                                             Fill="{StaticResource LumizAccent}"/>
+                                    <Ellipse Canvas.Left="170" Canvas.Top="69" Width="12" Height="12"
+                                             Fill="#E6EAF6"/>
+                                    <Ellipse Canvas.Left="147" Canvas.Top="81" Width="12" Height="12"
+                                             Fill="#E6EAF6"/>
+                                    <Ellipse Canvas.Left="124" Canvas.Top="69" Width="12" Height="12"
+                                             Fill="{StaticResource LumizAccentAlt}"/>
+                                    <Ellipse Canvas.Left="82" Canvas.Top="83" Width="16" Height="16"
+                                             Fill="#0D1019" Stroke="{StaticResource LumizMutedText}"
+                                             StrokeThickness="2"/>
+                                    <Ellipse Canvas.Left="109" Canvas.Top="83" Width="16" Height="16"
+                                             Fill="#0D1019" Stroke="{StaticResource LumizMutedText}"
+                                             StrokeThickness="2"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="PLAY YOUR WAY" FontSize="9" FontWeight="Bold"
+                                       Foreground="{StaticResource LumizAccentLight}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                       Margin="0,0,0,2"/>
+                        </Grid>
                     </Grid>
-
                 </Grid>
+            </Border>
 
-            </Grid>
-                </Border>
-
-        <!-- BIBLIOTHÈQUE DES JEUX -->
-        <Grid Grid.Row="2" Margin="0,390,0,0">
-            <ItemsControl ItemsSource="{Binding Games,
-                                      RelativeSource={RelativeSource AncestorType=UserControl}}">
-
+            <!-- Bibliothèque -->
+            <ItemsControl Grid.Row="4" Margin="-7,20,-7,0"
+                          ItemsSource="{Binding Games, Mode=OneWay,
+                                        RelativeSource={RelativeSource AncestorType=UserControl}}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid Columns="4"/>
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="{StaticResource LumizCard}"
+                                BorderBrush="{StaticResource LumizBorder}"
+                                BorderThickness="1" CornerRadius="16"
+                                Margin="7" Padding="10">
+                            <StackPanel>
+                                <!-- Plaquette v1.0 : jaquette pleine, titre
+                                     stylé en bas sur dégradé lisible,
+                                     plateforme en accent cyan. -->
+                                <Border Height="198" CornerRadius="12" ClipToBounds="True">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#2A2350" Offset="0"/>
+                                            <GradientStop Color="#14263A" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Grid>
+                                        <TextBlock Text="{Binding CoverInitial, Mode=OneWay}"
+                                                   FontSize="64" FontWeight="Bold"
+                                                   Foreground="{StaticResource LumizAccentLight}"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   Opacity="0.85"/>
+                                        <Image Source="{Binding DisplayCoverSource, Mode=OneWay}"
+                                               Stretch="UniformToFill"/>
+                                        <!-- Badge épinglé -->
+                                        <Border HorizontalAlignment="Right"
+                                                VerticalAlignment="Top"
+                                                Margin="9" Padding="8,4"
+                                                CornerRadius="9"
+                                                Background="#D9141830"
+                                                BorderBrush="{StaticResource LumizAccentBorder}"
+                                                BorderThickness="1">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsPinned, Mode=OneWay}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="📌 ÉPINGLÉ" FontSize="8"
+                                                       FontWeight="Bold"
+                                                       Foreground="{StaticResource LumizAccentLight}"/>
+                                        </Border>
+                                        <!-- Dégradé bas + titre -->
+                                        <Border VerticalAlignment="Bottom" Padding="13,34,13,12">
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                    <GradientStop Color="#000A0C14" Offset="0"/>
+                                                    <GradientStop Color="#B30A0C14" Offset="0.45"/>
+                                                    <GradientStop Color="#F20A0C14" Offset="1"/>
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                            <StackPanel>
+                                                <Border Width="34" Height="3" CornerRadius="2"
+                                                        Background="{StaticResource LumizAccentGradient}"
+                                                        HorizontalAlignment="Left"
+                                                        Margin="0,0,0,8"/>
+                                                <TextBlock Text="{Binding Name, Mode=OneWay}"
+                                                           FontFamily="{StaticResource LumizDisplayFontFamily}"
+                                                           Foreground="{StaticResource LumizText}"
+                                                           FontSize="17" FontWeight="Bold"
+                                                           LineHeight="20"
+                                                           TextWrapping="Wrap"
+                                                           MaxHeight="42"/>
+                                                <TextBlock Text="{Binding Platform, Mode=OneWay}"
+                                                           Foreground="{StaticResource LumizAccentAlt}"
+                                                           FontSize="9" FontWeight="Bold"
+                                                           Margin="0,5,0,0"
+                                                           TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                    <Button Content="Lancer" Click="LaunchGame_Click" Tag="{Binding}"
+                                            Style="{StaticResource LumizPrimaryButtonStyle}"
+                                            Padding="16,7" Margin="0,0,8,0"/>
+                                    <Button Content="{Binding PinButtonText, Mode=OneWay}"
+                                            Click="TogglePin_Click" Tag="{Binding}"
+                                            ToolTip="Épingler ce jeu en haut de la bibliothèque, ou le désépingler."
+                                            Style="{StaticResource LumizGhostButtonStyle}"
+                                            Padding="13,7"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
-<ItemsControl.ItemTemplate>
-    <DataTemplate>
-
-        <Border Background="#1B2230"
-                BorderBrush="#30394A"
-                BorderThickness="1"
-                CornerRadius="13"
-                Margin="7"
-                Padding="10">
-
-            <StackPanel>
-
-                <!-- JAQUETTE -->
-                <Border Height="175"
-                        Background="#252F40"
-                        CornerRadius="9"
-                        ClipToBounds="True">
-
-                    <Grid>
-
-                        <Image Source="{Binding CoverImagePath}"
-                               Stretch="UniformToFill"/>
-                    </Grid>
-
-                </Border>
-
-                <!-- TITRE -->
-                <TextBlock Text="{Binding Name}"
-                           Foreground="{StaticResource LumizText}"
-                           FontSize="13"
-                           FontWeight="Bold"
-                           Margin="2,12,2,4"
-                           TextTrimming="CharacterEllipsis"/>
-
-                <!-- PLATEFORME -->
-                <TextBlock Text="{Binding Platform}"
-                           Foreground="{StaticResource LumizAccent}"
-                           FontSize="10"
-                           Margin="2,0,2,9"/>
-
-                <Border Height="1"
-                        Background="#30394A"
-                        Margin="0,0,0,8"/>
-
-                <!-- STATISTIQUES -->
-                <TextBlock Text="{Binding PlayTime, StringFormat='Temps : {0}'}"
-                           Foreground="{StaticResource LumizSecondaryText}"
-                           FontSize="10"
-                           Margin="2,0,2,4"/>
-
-                <TextBlock Text="{Binding LastPlayed, StringFormat='Dernière session : {0:dd/MM/yyyy}', TargetNullValue='Jamais lancé'}"
-                           Foreground="{StaticResource LumizSecondaryText}"
-                           FontSize="10"
-                           Margin="2,0,2,2"/>
-
-            </StackPanel>
-
-        </Border>
-
-    </DataTemplate>
-</ItemsControl.ItemTemplate>
-
-
-                        </ItemsControl>
-
+            <!-- À vérifier : applications reportées, jamais re-notifiées,
+                 répondables ici (oui / non / ignorer), réponses durables. -->
+            <Border x:Name="ReviewSection" Grid.Row="5" Margin="0,26,0,0"
+                    Background="{StaticResource LumizCard}"
+                    BorderBrush="{StaticResource LumizBorder}"
+                    BorderThickness="1" CornerRadius="16" Padding="18"
+                    Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="À VÉRIFIER"
+                               Style="{StaticResource LumizSectionTitleStyle}"/>
+                    <TextBlock Text="Ces applications attendent ta réponse. Elles ne te seront jamais re-signalées automatiquement ; ta réponse sera enregistrée définitivement."
+                               Foreground="{StaticResource LumizSecondaryText}"
+                               FontSize="11" TextWrapping="Wrap" Margin="0,6,0,12"/>
+                    <ItemsControl ItemsSource="{Binding ReviewItems, Mode=OneWay,
+                                        RelativeSource={RelativeSource AncestorType=UserControl}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding DisplayLabel, Mode=OneWay}"
+                                                   Foreground="{StaticResource LumizText}"
+                                                   FontSize="13" FontWeight="SemiBold"
+                                                   TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding ExecutablePath, Mode=OneWay}"
+                                                   Foreground="{StaticResource LumizSecondaryText}"
+                                                   FontSize="10"
+                                                   TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                                VerticalAlignment="Center">
+                                        <Button Content="Oui, c'est un jeu" Click="ReviewYes_Click" Tag="{Binding}"
+                                                Style="{StaticResource LumizPrimaryButtonStyle}"
+                                                Padding="13,7" Margin="0,0,8,0"/>
+                                        <Button Content="Non" Click="ReviewNo_Click" Tag="{Binding}"
+                                                Style="{StaticResource LumizGhostButtonStyle}"
+                                                Padding="13,7" Margin="0,0,8,0"/>
+                                        <Button Content="Ignorer" Click="ReviewIgnore_Click" Tag="{Binding}"
+                                                Style="{StaticResource LumizGhostButtonStyle}"
+                                                Padding="13,7"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
         </Grid>
-    </Grid>
-</ScrollViewer>
+    </ScrollViewer>
 </UserControl>

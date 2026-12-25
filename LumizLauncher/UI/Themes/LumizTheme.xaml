@@ -1,142 +1,322 @@
-﻿<ResourceDictionary
+<ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- ================================= -->
-    <!--  LUMIZ NEON — IDENTITÉ VISUELLE   -->
-    <!-- ================================= -->
+    <!-- ============================================================ -->
+    <!--  LUMIZ DESIGN SYSTEM v0.6.1                                   -->
+    <!--  Bleu-noir froid · violet électrique · cyan           -->
+    <!--  Toutes les clés historiques sont conservées.                 -->
+    <!-- ============================================================ -->
 
-        <!-- ================================= -->
-    <!--       LUMIZ AURORA THEME          -->
-    <!-- ================================= -->
+    <!-- ======================= PALETTE ======================= -->
+    <Color x:Key="LumizBackgroundColor">#0A0C14</Color>
+    <Color x:Key="LumizSurfaceColor">#10131D</Color>
+    <Color x:Key="LumizCardColor">#151927</Color>
+    <Color x:Key="LumizRaisedColor">#1B2033</Color>
+    <Color x:Key="LumizInsetColor">#0D1019</Color>
+    <Color x:Key="LumizHoverColor">#232840</Color>
+    <Color x:Key="LumizPressedColor">#2A3050</Color>
+    <Color x:Key="LumizBorderColor">#262C42</Color>
+    <Color x:Key="LumizBorderStrongColor">#39415E</Color>
+    <Color x:Key="LumizAccentColor">#7C6CFF</Color>
+    <Color x:Key="LumizAccentAltColor">#22D3EE</Color>
+    <Color x:Key="LumizAccentLightColor">#C4B5FD</Color>
+    <Color x:Key="LumizAccentDarkColor">#5B4BD6</Color>
+    <Color x:Key="LumizOnAccentColor">#FFFFFF</Color>
+    <Color x:Key="LumizTextColor">#F2F4FA</Color>
+    <Color x:Key="LumizSecondaryTextColor">#A7B0C4</Color>
+    <Color x:Key="LumizMutedTextColor">#7E89A3</Color>
+    <Color x:Key="LumizSuccessColor">#34D399</Color>
+    <Color x:Key="LumizDangerColor">#FB7185</Color>
 
-    <!-- PALETTE -->
-    <Color x:Key="LumizBackgroundColor">#111827</Color>
-    <Color x:Key="LumizSurfaceColor">#1A2435</Color>
-    <Color x:Key="LumizCardColor">#202D42</Color>
-    <Color x:Key="LumizHoverColor">#2B3B54</Color>
-    <Color x:Key="LumizBorderColor">#34445D</Color>
-
-    <Color x:Key="LumizAccentColor">#38BDF8</Color>
-    <Color x:Key="LumizAccentLightColor">#7DD3FC</Color>
-    <Color x:Key="LumizAccentDarkColor">#2563A6</Color>
-
-    <Color x:Key="LumizTextColor">#F3F5FA</Color>
-    <Color x:Key="LumizSecondaryTextColor">#A1AEC2</Color>
-
-    <!-- FONDS -->
-    <LinearGradientBrush x:Key="LumizBackground"
-                         StartPoint="0,0"
-                         EndPoint="1,1">
-        <GradientStop Color="#111827" Offset="0"/>
-        <GradientStop Color="#172338" Offset="0.55"/>
-        <GradientStop Color="#111827" Offset="1"/>
+    <!-- ======================= FONDS ======================= -->
+    <LinearGradientBrush x:Key="LumizBackground" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#0D1019" Offset="0"/>
+        <GradientStop Color="#0A0C14" Offset="0.55"/>
+        <GradientStop Color="#080A12" Offset="1"/>
     </LinearGradientBrush>
-
-    <SolidColorBrush x:Key="LumizSurface"
-                     Color="{StaticResource LumizSurfaceColor}"/>
-
-    <LinearGradientBrush x:Key="LumizCard"
-                         StartPoint="0,0"
-                         EndPoint="1,1">
-        <GradientStop Color="#26364D" Offset="0"/>
-        <GradientStop Color="#1C293D" Offset="1"/>
+    <LinearGradientBrush x:Key="LumizSidebar" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#121627" Offset="0"/>
+        <GradientStop Color="#0C0F1A" Offset="1"/>
     </LinearGradientBrush>
+    <SolidColorBrush x:Key="LumizSurface" Color="{StaticResource LumizSurfaceColor}"/>
+    <SolidColorBrush x:Key="LumizInset" Color="{StaticResource LumizInsetColor}"/>
+    <SolidColorBrush x:Key="LumizRaised" Color="{StaticResource LumizRaisedColor}"/>
+    <SolidColorBrush x:Key="LumizHover" Color="{StaticResource LumizHoverColor}"/>
+    <SolidColorBrush x:Key="LumizPressed" Color="{StaticResource LumizPressedColor}"/>
+    <SolidColorBrush x:Key="LumizBorder" Color="{StaticResource LumizBorderColor}"/>
+    <SolidColorBrush x:Key="LumizBorderStrong" Color="{StaticResource LumizBorderStrongColor}"/>
+    <SolidColorBrush x:Key="LumizBorderSubtle" Color="#1C2133"/>
+    <LinearGradientBrush x:Key="LumizCard" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#171C2C" Offset="0"/>
+        <GradientStop Color="#131827" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="LumizPanel" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#161B2B" Offset="0"/>
+        <GradientStop Color="#111524" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="LumizTopBar" Color="#E60E111C"/>
+    <SolidColorBrush x:Key="LumizFloatingPanel" Color="#F4151A2A"/>
 
-    <SolidColorBrush x:Key="LumizHover"
-                     Color="{StaticResource LumizHoverColor}"/>
+    <!-- ======================= ACCENT ======================= -->
+    <SolidColorBrush x:Key="LumizAccent" Color="{StaticResource LumizAccentColor}"/>
+    <SolidColorBrush x:Key="LumizAccentAlt" Color="{StaticResource LumizAccentAltColor}"/>
+    <SolidColorBrush x:Key="LumizAccentLight" Color="{StaticResource LumizAccentLightColor}"/>
+    <SolidColorBrush x:Key="LumizAccentDark" Color="{StaticResource LumizAccentDarkColor}"/>
+    <SolidColorBrush x:Key="LumizOnAccent" Color="{StaticResource LumizOnAccentColor}"/>
+    <LinearGradientBrush x:Key="LumizAccentGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#A78BFA" Offset="0"/>
+        <GradientStop Color="#7C6CFF" Offset="0.55"/>
+        <GradientStop Color="#22D3EE" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="LumizAccentAltGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#67E8F9" Offset="0"/>
+        <GradientStop Color="#22D3EE" Offset="0.6"/>
+        <GradientStop Color="#0891B2" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="LumizAccentSoft" Color="#247C6CFF"/>
+    <SolidColorBrush x:Key="LumizAccentSoftStrong" Color="#387C6CFF"/>
+    <SolidColorBrush x:Key="LumizAccentBorder" Color="#7322D3EE"/>
+    <SolidColorBrush x:Key="LumizAccentTint" Color="#1E1B38"/>
 
-    <SolidColorBrush x:Key="LumizBorder"
-                     Color="{StaticResource LumizBorderColor}"/>
+    <!-- ======================= TEXTES / ÉTATS ======================= -->
+    <SolidColorBrush x:Key="LumizText" Color="{StaticResource LumizTextColor}"/>
+    <SolidColorBrush x:Key="LumizSecondaryText" Color="{StaticResource LumizSecondaryTextColor}"/>
+    <SolidColorBrush x:Key="LumizMutedText" Color="{StaticResource LumizMutedTextColor}"/>
+    <SolidColorBrush x:Key="LumizSuccess" Color="{StaticResource LumizSuccessColor}"/>
+    <SolidColorBrush x:Key="LumizDanger" Color="{StaticResource LumizDangerColor}"/>
+    <SolidColorBrush x:Key="LumizDangerSoft" Color="#2BFB7185"/>
+    <SolidColorBrush x:Key="LumizSelection" Color="#4D7C6CFF"/>
 
-    <!-- ACCENT CYAN -->
-    <SolidColorBrush x:Key="LumizAccent"
-                     Color="{StaticResource LumizAccentColor}"/>
+    <!-- ======================= LUMIÈRE ======================= -->
+    <DropShadowEffect x:Key="LumizGlow" Color="#7C6CFF" BlurRadius="20" ShadowDepth="0" Opacity="0.32"/>
+    <DropShadowEffect x:Key="LumizSoftShadow" Color="#04050A" BlurRadius="24" ShadowDepth="5" Opacity="0.42"/>
+    <DropShadowEffect x:Key="LumizFocusGlow" Color="#7C6CFF" BlurRadius="12" ShadowDepth="0" Opacity="0.35"/>
+    <DropShadowEffect x:Key="LumizFloatingShadow" Color="#000000" BlurRadius="32" ShadowDepth="8" Opacity="0.55"/>
 
-    <SolidColorBrush x:Key="LumizAccentLight"
-                     Color="{StaticResource LumizAccentLightColor}"/>
+    <!-- ======================= LOGO VECTORIEL ======================= -->
+    <!-- Réutilisable partout : Image Source = ressource LumizLogoImage -->
+    <Geometry x:Key="LumizLogoGeometry">M30,78 L30,30 L46,22 L46,62 L74,62 L66,78 Z</Geometry>
+    <Geometry x:Key="LumizLogoSparkGeometry">M68,18 L72.2,25.8 L80,30 L72.2,34.2 L68,42 L63.8,34.2 L56,30 L63.8,25.8 Z</Geometry>
+    <DrawingImage x:Key="LumizLogoImage">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing>
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="2,2,96,96" RadiusX="24" RadiusY="24"/>
+                    </GeometryDrawing.Geometry>
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#7C6CFF" Offset="0"/>
+                            <GradientStop Color="#4F46E5" Offset="0.55"/>
+                            <GradientStop Color="#0891B2" Offset="1"/>
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="#33FFFFFF" Thickness="1.6"/>
+                    </GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="{StaticResource LumizLogoGeometry}"
+                                 Brush="#FFFFFF"/>
+                <GeometryDrawing Geometry="{StaticResource LumizLogoSparkGeometry}"
+                                 Brush="#A5F3FC"/>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
 
-    <SolidColorBrush x:Key="LumizAccentDark"
-                     Color="{StaticResource LumizAccentDarkColor}"/>
+    <!-- ======================= TYPOGRAPHIE ======================= -->
+    <FontFamily x:Key="LumizFontFamily">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="LumizDisplayFontFamily">Segoe UI Variable Display, Segoe UI Variable Text, Segoe UI</FontFamily>
 
-    <!-- TEXTES -->
-    <SolidColorBrush x:Key="LumizText"
-                     Color="{StaticResource LumizTextColor}"/>
-
-    <SolidColorBrush x:Key="LumizSecondaryText"
-                     Color="{StaticResource LumizSecondaryTextColor}"/>
-
-    <!-- LUMIÈRE -->
-    <DropShadowEffect x:Key="LumizGlow"
-                      Color="#38BDF8"
-                      BlurRadius="22"
-                      ShadowDepth="0"
-                      Opacity="0.28"/>
-
-    <DropShadowEffect x:Key="LumizSoftShadow"
-                      Color="#050914"
-                      BlurRadius="26"
-                      ShadowDepth="6"
-                      Opacity="0.38"/>
-
-    <!-- CARTES -->
-    <Style x:Key="LumizCardStyle" TargetType="Border">
-        <Setter Property="Background"
-                Value="{StaticResource LumizCard}"/>
-        <Setter Property="BorderBrush"
-                Value="{StaticResource LumizBorder}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="16"/>
-        <Setter Property="Padding" Value="20"/>
-        <Setter Property="Effect"
-                Value="{StaticResource LumizSoftShadow}"/>
+    <Style x:Key="LumizEyebrowStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizAccentAlt}"/>
+        <Setter Property="FontSize" Value="10"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="LumizTitleStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource LumizDisplayFontFamily}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
+        <Setter Property="FontSize" Value="30"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="LumizSubtitleStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizSecondaryText}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="LineHeight" Value="19"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="LumizSectionTitleStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="LumizLabelStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizMutedText}"/>
+        <Setter Property="FontSize" Value="9"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="LumizBodyStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="LineHeight" Value="19"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="LumizCaptionStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizSecondaryText}"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="LineHeight" Value="16"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="LumizMetricStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource LumizDisplayFontFamily}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
+        <Setter Property="FontSize" Value="22"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
 
-    <!-- BOUTONS -->
-    <Style x:Key="LumizButtonStyle" TargetType="Button">
-        <Setter Property="Background"
-                Value="{StaticResource LumizCard}"/>
-        <Setter Property="Foreground"
-                Value="{StaticResource LumizText}"/>
-        <Setter Property="BorderBrush"
-                Value="{StaticResource LumizBorder}"/>
+    <!-- ======================= SURFACES ======================= -->
+    <Style x:Key="LumizCardStyle" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource LumizCard}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LumizBorder}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Padding" Value="15,10"/>
+        <Setter Property="CornerRadius" Value="20"/>
+        <Setter Property="Padding" Value="24"/>
+    </Style>
+    <Style x:Key="LumizPanelStyle" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource LumizPanel}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LumizBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="22"/>
+        <Setter Property="Padding" Value="20"/>
+    </Style>
+    <Style x:Key="LumizInsetStyle" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource LumizInset}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LumizBorderSubtle}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="16"/>
+        <Setter Property="Padding" Value="14"/>
+    </Style>
+    <Style x:Key="LumizChipStyle" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource LumizAccentTint}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LumizAccentBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="999"/>
+        <Setter Property="Padding" Value="10,4"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="LumizIconBadgeStyle" TargetType="Border">
+        <Setter Property="Width" Value="42"/>
+        <Setter Property="Height" Value="42"/>
+        <Setter Property="Background" Value="{StaticResource LumizAccentTint}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LumizAccentBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="16"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
+    <Style x:Key="LumizDividerStyle" TargetType="Border">
+        <Setter Property="Height" Value="1"/>
+        <Setter Property="Background" Value="{StaticResource LumizBorderSubtle}"/>
+    </Style>
+
+    <!-- ======================= BASE IMPLICITE ======================= -->
+    <Style TargetType="Window">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
+        <Setter Property="Background" Value="{StaticResource LumizBackground}"/>
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/>
+        <Setter Property="UseLayoutRounding" Value="True"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+    <Style TargetType="UserControl">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/>
+        <Setter Property="UseLayoutRounding" Value="True"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+    <!-- Pas de Foreground ici : il doit hériter du parent (boutons primaires, etc.) -->
+    <Style TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+    </Style>
+    <Style TargetType="Separator">
+        <Setter Property="Background" Value="{StaticResource LumizBorderSubtle}"/>
+        <Setter Property="Height" Value="1"/>
+    </Style>
+    <Style TargetType="ToolTip">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
+        <Setter Property="Background" Value="{StaticResource LumizRaised}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LumizBorderStrong}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="9,5"/>
+    </Style>
+
+    <!-- ======================= BOUTONS ======================= -->
+    <!-- Le survol est un voile translucide : il fonctionne sur toutes
+         les variantes (secondaire, primaire, fantôme, danger, carte). -->
+    <Style x:Key="LumizButtonStyle" TargetType="Button">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="Background" Value="{StaticResource LumizRaised}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LumizBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="20,11"/>
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Surface"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="10"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"/>
-                    </Border>
-
+                    <Grid>
+                        <Border x:Name="Surface"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="14"/>
+                        <Border x:Name="HoverVeil" CornerRadius="14"
+                                Background="#FFFFFF" Opacity="0"
+                                IsHitTestVisible="False"/>
+                        <Border x:Name="PressVeil" CornerRadius="14"
+                                Background="#000000" Opacity="0"
+                                IsHitTestVisible="False"/>
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          RecognizesAccessKey="True"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Surface"
-                                    Property="Background"
-                                    Value="{StaticResource LumizHover}"/>
-                            <Setter TargetName="Surface"
-                                    Property="BorderBrush"
-                                    Value="{StaticResource LumizAccentDark}"/>
+                            <Setter TargetName="HoverVeil" Property="Opacity" Value="0.07"/>
+                            <Setter TargetName="Surface" Property="BorderBrush"
+                                    Value="{StaticResource LumizAccentBorder}"/>
                         </Trigger>
-
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Surface"
-                                    Property="Opacity"
-                                    Value="0.75"/>
+                            <Setter TargetName="PressVeil" Property="Opacity" Value="0.16"/>
+                            <Setter TargetName="HoverVeil" Property="Opacity" Value="0"/>
                         </Trigger>
-
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Surface" Property="BorderBrush"
+                                    Value="{StaticResource LumizAccent}"/>
+                            <Setter TargetName="Surface" Property="Effect"
+                                    Value="{StaticResource LumizFocusGlow}"/>
+                        </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter Property="Opacity" Value="0.4"/>
+                            <Setter Property="Opacity" Value="0.38"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -144,129 +324,770 @@
         </Setter>
     </Style>
 
-    <!-- BOUTONS D'ICÔNES -->
-    <Style x:Key="LumizIconButtonStyle"
-           TargetType="Button"
+    <!-- Bouton implicite : aucun bouton ne retombe sur le gris Windows -->
+    <Style TargetType="Button" BasedOn="{StaticResource LumizButtonStyle}"/>
+
+    <Style x:Key="LumizPrimaryButtonStyle" TargetType="Button"
            BasedOn="{StaticResource LumizButtonStyle}">
-        <Setter Property="Width" Value="44"/>
-        <Setter Property="Height" Value="44"/>
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="Background"
-                Value="{StaticResource LumizSurface}"/>
+        <Setter Property="Background" Value="{StaticResource LumizAccentGradient}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizOnAccent}"/>
+        <Setter Property="BorderBrush" Value="#66A78BFA"/>
+        <Setter Property="FontWeight" Value="Bold"/>
     </Style>
 
-
-    <!-- SCROLLBAR LUMIZ NEON -->
-
-    <Style x:Key="LumizScrollBarStyle"
-           TargetType="{x:Type ScrollBar}">
-
-        <Setter Property="Width" Value="7"/>
+    <Style x:Key="LumizGhostButtonStyle" TargetType="Button"
+           BasedOn="{StaticResource LumizButtonStyle}">
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Foreground" Value="{StaticResource LumizAccent}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizSecondaryText}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LumizBorder}"/>
+    </Style>
 
+    <Style x:Key="LumizDangerButtonStyle" TargetType="Button"
+           BasedOn="{StaticResource LumizButtonStyle}">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizDanger}"/>
+        <Setter Property="BorderBrush" Value="#59FB7185"/>
+    </Style>
+
+    <Style x:Key="LumizIconButtonStyle" TargetType="Button"
+           BasedOn="{StaticResource LumizButtonStyle}">
+        <Setter Property="Width" Value="42"/>
+        <Setter Property="Height" Value="42"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Background" Value="{StaticResource LumizSurface}"/>
+    </Style>
+
+    <!-- Navigation latérale -->
+    <Style x:Key="LumizNavButtonStyle" TargetType="Button"
+           BasedOn="{StaticResource LumizButtonStyle}">
+        <Setter Property="Height" Value="44"/>
+        <Setter Property="Margin" Value="0,2"/>
+        <Setter Property="Padding" Value="14,0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizSecondaryText}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border x:Name="Surface"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="14"/>
+                        <Border x:Name="HoverVeil" CornerRadius="14"
+                                Background="#FFFFFF" Opacity="0"
+                                IsHitTestVisible="False"/>
+                        <Rectangle x:Name="ActiveBar" Width="3" RadiusX="2" RadiusY="2"
+                                   Height="20" HorizontalAlignment="Left"
+                                   VerticalAlignment="Center" Margin="0,0,0,0"
+                                   Fill="{StaticResource LumizAccentGradient}"
+                                   Opacity="0"/>
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="Center"
+                                          RecognizesAccessKey="True"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="HoverVeil" Property="Opacity" Value="0.06"/>
+                            <Setter TargetName="ActiveBar" Property="Opacity" Value="0.55"/>
+                            <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="HoverVeil" Property="Opacity" Value="0.12"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Surface" Property="BorderBrush"
+                                    Value="{StaticResource LumizAccent}"/>
+                            <Setter TargetName="Surface" Property="BorderThickness" Value="1"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.38"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LumizNavButtonActiveStyle" TargetType="Button"
+           BasedOn="{StaticResource LumizNavButtonStyle}">
+        <Setter Property="Background" Value="{StaticResource LumizAccentSoft}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizAccentLight}"/>
+    </Style>
+
+    <!-- ======================= CHAMPS TEXTE ======================= -->
+    <Style x:Key="LumizTextBoxStyle" TargetType="TextBox">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="Background" Value="{StaticResource LumizInset}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LumizBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="12,8"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="MinHeight" Value="38"/>
+        <Setter Property="CaretBrush" Value="{StaticResource LumizAccent}"/>
+        <Setter Property="SelectionBrush" Value="{StaticResource LumizSelection}"/>
+        <Setter Property="SelectionTextBrush" Value="{StaticResource LumizText}"/>
+        <Setter Property="SelectionOpacity" Value="0.45"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="Surface"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="14">
+                        <ScrollViewer x:Name="PART_ContentHost"
+                                      Margin="{TemplateBinding Padding}"
+                                      Foreground="{TemplateBinding Foreground}"
+                                      Background="Transparent"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"
+                                      HorizontalScrollBarVisibility="{TemplateBinding HorizontalScrollBarVisibility}"
+                                      CanContentScroll="False"
+                                      Focusable="False"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Surface" Property="BorderBrush"
+                                    Value="{StaticResource LumizBorderStrong}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Surface" Property="BorderBrush"
+                                    Value="{StaticResource LumizAccent}"/>
+                            <Setter TargetName="Surface" Property="Effect"
+                                    Value="{StaticResource LumizFocusGlow}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.38"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="TextBox" BasedOn="{StaticResource LumizTextBoxStyle}"/>
+
+    <!-- Champ sans cadre : titres éditables, recherche globale -->
+    <Style x:Key="LumizBareTextBoxStyle" TargetType="TextBox"
+           BasedOn="{StaticResource LumizTextBoxStyle}">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="Surface" Background="Transparent"
+                            BorderThickness="0,0,0,1" BorderBrush="Transparent"
+                            CornerRadius="0">
+                        <ScrollViewer x:Name="PART_ContentHost"
+                                      Margin="{TemplateBinding Padding}"
+                                      Foreground="{TemplateBinding Foreground}"
+                                      Background="Transparent"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"
+                                      HorizontalScrollBarVisibility="{TemplateBinding HorizontalScrollBarVisibility}"
+                                      CanContentScroll="False"
+                                      Focusable="False"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Surface" Property="BorderBrush"
+                                    Value="{StaticResource LumizBorderStrong}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Surface" Property="BorderBrush"
+                                    Value="{StaticResource LumizAccent}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.38"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Champ d'édition dans une cellule DataGrid -->
+    <Style x:Key="LumizCellTextBoxStyle" TargetType="TextBox"
+           BasedOn="{StaticResource LumizTextBoxStyle}">
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Padding" Value="10,4"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+
+    <!-- ======================= LISTES DÉROULANTES ======================= -->
+    <Style x:Key="LumizComboBoxItemStyle" TargetType="ComboBoxItem">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
+        <!-- Fond opaque identique au popup : aucun élément translucide
+             ne laisse transparaître le contenu derrière le menu. -->
+        <Setter Property="Background" Value="{StaticResource LumizRaised}"/>
+        <Setter Property="Padding" Value="12,8"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBoxItem">
+                    <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                            CornerRadius="8" Margin="4,2">
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="Surface" Property="Background"
+                                    Value="{StaticResource LumizHover}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <!-- Teinte opaque, pas le voile alpha AccentSoft :
+                                 l'élément sélectionné ne doit pas être
+                                 translucide dans le popup. -->
+                            <Setter TargetName="Surface" Property="Background"
+                                    Value="{StaticResource LumizAccentTint}"/>
+                            <Setter Property="Foreground"
+                                    Value="{StaticResource LumizAccentLight}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.38"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="ComboBoxItem" BasedOn="{StaticResource LumizComboBoxItemStyle}"/>
+
+    <Style x:Key="LumizComboToggleStyle" TargetType="ToggleButton">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="ClickMode" Value="Press"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Surface"
+                            Background="{Binding Background, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                            BorderBrush="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                            BorderThickness="1" CornerRadius="14">
+                        <Path x:Name="Chevron" Data="M0,0 L5,5 L10,0"
+                              Stroke="{StaticResource LumizAccentAlt}"
+                              StrokeThickness="1.8" StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round" Fill="Transparent"
+                              HorizontalAlignment="Right" VerticalAlignment="Center"
+                              Margin="0,0,14,0"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Surface" Property="BorderBrush"
+                                    Value="{StaticResource LumizBorderStrong}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Surface" Property="BorderBrush"
+                                    Value="{StaticResource LumizAccent}"/>
+                            <Setter TargetName="Chevron" Property="Stroke"
+                                    Value="{StaticResource LumizAccent}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LumizComboBoxStyle" TargetType="ComboBox">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="Background" Value="{StaticResource LumizInset}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LumizBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="12,8"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="MinHeight" Value="38"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="ItemContainerStyle" Value="{StaticResource LumizComboBoxItemStyle}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBox">
+                    <Grid>
+                        <ToggleButton Style="{StaticResource LumizComboToggleStyle}"
+                                      IsChecked="{Binding IsDropDownOpen, Mode=TwoWay,
+                                                  RelativeSource={RelativeSource TemplatedParent}}"/>
+                        <!-- Présentateur nommé, masqué en mode éditable :
+                             le texte choisi n'est dessiné qu'une fois,
+                             jamais en fantôme sous le champ (v0.7.3,
+                             conservé en v0.7.4, neutre visuellement). -->
+                        <ContentPresenter x:Name="SelectionContent" IsHitTestVisible="False"
+                                          Content="{TemplateBinding SelectionBoxItem}"
+                                          ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                          ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                                          Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="Center"
+                                          HorizontalAlignment="Left"/>
+                        <TextBox x:Name="PART_EditableTextBox"
+                                 Style="{StaticResource LumizBareTextBoxStyle}"
+                                 IsReadOnly="{TemplateBinding IsReadOnly}"
+                                 Visibility="Collapsed" Focusable="False"
+                                 Margin="{TemplateBinding Padding}"
+                                 VerticalAlignment="Center"/>
+                        <!-- Popup opaque, sans animation ni ombre portée
+                             (v0.7.2) : le fondu + l'effet sur fenêtre
+                             transparente faisaient clignoter le menu et
+                             laissaient voir les cartes en transparence
+                             par-dessus le contenu. AllowsTransparency ne
+                             sert plus qu'aux coins arrondis et à la marge ;
+                             le fond LumizRaised est 100 % opaque. -->
+                        <Popup x:Name="PART_Popup" Placement="Bottom"
+                               IsOpen="{TemplateBinding IsDropDownOpen}"
+                               AllowsTransparency="True" Focusable="False"
+                               PopupAnimation="None">
+                            <Border Background="{StaticResource LumizRaised}"
+                                    BorderBrush="{StaticResource LumizBorderStrong}"
+                                    BorderThickness="1" CornerRadius="12"
+                                    Padding="2,4" Margin="0,6,0,0"
+                                    SnapsToDevicePixels="True"
+                                    UseLayoutRounding="True"
+                                    MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                                    MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                <ScrollViewer SnapsToDevicePixels="True">
+                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEditable" Value="True">
+                            <Setter TargetName="SelectionContent" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="PART_EditableTextBox" Property="Focusable" Value="True"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter Property="BorderBrush" Value="{StaticResource LumizAccent}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.38"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="ComboBox" BasedOn="{StaticResource LumizComboBoxStyle}"/>
+
+    <!-- ======================= CASES À COCHER ======================= -->
+    <Style x:Key="LumizCheckBoxStyle" TargetType="CheckBox">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Grid Background="Transparent">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="Box" Width="20" Height="20" CornerRadius="6"
+                                Background="{StaticResource LumizInset}"
+                                BorderBrush="{StaticResource LumizBorderStrong}"
+                                BorderThickness="1" VerticalAlignment="Center">
+                            <Grid>
+                                <Path x:Name="Check" Data="M4.5,10.5 L8.5,14 L15.5,6"
+                                      Stroke="{StaticResource LumizOnAccent}"
+                                      StrokeThickness="2.4" StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Visibility="Collapsed"/>
+                                <Rectangle x:Name="Dash" Height="2.4" Width="10"
+                                           RadiusX="1.2" RadiusY="1.2"
+                                           Fill="{StaticResource LumizOnAccent}"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" Visibility="Collapsed"/>
+                            </Grid>
+                        </Border>
+                        <ContentPresenter Grid.Column="1" Margin="10,0,0,0"
+                                          VerticalAlignment="Center"
+                                          RecognizesAccessKey="True"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush"
+                                    Value="{StaticResource LumizAccentAlt}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Box" Property="Background"
+                                    Value="{StaticResource LumizAccentGradient}"/>
+                            <Setter TargetName="Box" Property="BorderBrush"
+                                    Value="{StaticResource LumizAccent}"/>
+                            <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="{x:Null}">
+                            <Setter TargetName="Box" Property="Background"
+                                    Value="{StaticResource LumizAccentGradient}"/>
+                            <Setter TargetName="Box" Property="BorderBrush"
+                                    Value="{StaticResource LumizAccent}"/>
+                            <Setter TargetName="Dash" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Box" Property="Effect"
+                                    Value="{StaticResource LumizFocusGlow}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.38"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="CheckBox" BasedOn="{StaticResource LumizCheckBoxStyle}"/>
+
+    <!-- ======================= BARRES DE PROGRESSION ======================= -->
+    <Style x:Key="LumizProgressBarStyle" TargetType="ProgressBar">
+        <Setter Property="Background" Value="#232840"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizAccentGradient}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Height" Value="6"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Grid ClipToBounds="True">
+                        <Border x:Name="PART_Track" CornerRadius="3"
+                                Background="{TemplateBinding Background}"/>
+                        <Border x:Name="PART_Indicator" CornerRadius="3"
+                                HorizontalAlignment="Left"
+                                Background="{TemplateBinding Foreground}"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Orientation" Value="Vertical">
+                            <Setter TargetName="PART_Indicator"
+                                    Property="HorizontalAlignment" Value="Stretch"/>
+                            <Setter TargetName="PART_Indicator"
+                                    Property="VerticalAlignment" Value="Bottom"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="ProgressBar" BasedOn="{StaticResource LumizProgressBarStyle}"/>
+
+    <!-- ======================= LISTES ======================= -->
+    <Style x:Key="LumizListBoxItemStyle" TargetType="ListBoxItem">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                            BorderBrush="Transparent" BorderThickness="1"
+                            CornerRadius="16">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Surface" Property="Background"
+                                    Value="#14FFFFFF"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Surface" Property="Background"
+                                    Value="{StaticResource LumizAccentSoft}"/>
+                            <Setter TargetName="Surface" Property="BorderBrush"
+                                    Value="{StaticResource LumizAccentBorder}"/>
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsSelected" Value="True"/>
+                                <Condition Property="IsMouseOver" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Surface" Property="Background"
+                                    Value="{StaticResource LumizAccentSoftStrong}"/>
+                        </MultiTrigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.38"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="ListBoxItem" BasedOn="{StaticResource LumizListBoxItemStyle}"/>
+
+    <Style x:Key="LumizListBoxStyle" TargetType="ListBox">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="ItemContainerStyle" Value="{StaticResource LumizListBoxItemStyle}"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+        <Setter Property="ScrollViewer.CanContentScroll" Value="False"/>
+        <Setter Property="ScrollViewer.PanningMode" Value="VerticalOnly"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    </Style>
+    <Style TargetType="ListBox" BasedOn="{StaticResource LumizListBoxStyle}"/>
+
+    <!-- ======================= TABLEAUX (DataGrid) ======================= -->
+    <Style x:Key="LumizDataGridColumnHeaderStyle" TargetType="DataGridColumnHeader">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="Background" Value="{StaticResource LumizInset}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizMutedText}"/>
+        <Setter Property="FontSize" Value="10"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Padding" Value="14,0"/>
+        <Setter Property="MinHeight" Value="38"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="DataGridColumnHeader">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{StaticResource LumizBorderSubtle}"
+                            BorderThickness="0,0,0,1">
+                        <Grid>
+                            <ContentPresenter Margin="{TemplateBinding Padding}"
+                                              VerticalAlignment="Center"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                            <Path x:Name="SortArrow" Data="M0,0 L8,0 L4,5 Z"
+                                  Fill="{StaticResource LumizAccentAlt}"
+                                  HorizontalAlignment="Right" VerticalAlignment="Center"
+                                  Margin="0,0,12,0" Visibility="Collapsed"/>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="SortDirection" Value="Ascending">
+                            <Setter TargetName="SortArrow" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="SortArrow" Property="RenderTransform">
+                                <Setter.Value>
+                                    <RotateTransform Angle="180" CenterX="4" CenterY="2.5"/>
+                                </Setter.Value>
+                            </Setter>
+                        </Trigger>
+                        <Trigger Property="SortDirection" Value="Descending">
+                            <Setter TargetName="SortArrow" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource LumizAccentLight}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LumizDataGridCellStyle" TargetType="DataGridCell">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Padding" Value="14,0"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="DataGridCell">
+                    <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                            BorderBrush="Transparent" BorderThickness="1">
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="Center"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Surface" Property="Background"
+                                    Value="{StaticResource LumizAccentSoft}"/>
+                            <Setter Property="Foreground"
+                                    Value="{StaticResource LumizAccentLight}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Setter TargetName="Surface" Property="BorderBrush"
+                                    Value="{StaticResource LumizAccentBorder}"/>
+                        </Trigger>
+                        <Trigger Property="IsEditing" Value="True">
+                            <Setter TargetName="Surface" Property="Background"
+                                    Value="{StaticResource LumizInset}"/>
+                            <Setter TargetName="Surface" Property="BorderBrush"
+                                    Value="{StaticResource LumizAccent}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LumizDataGridRowStyle" TargetType="DataGridRow">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
+        <Setter Property="MinHeight" Value="42"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="DataGridRow">
+                    <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                        <DataGridCellsPresenter ItemsPanel="{TemplateBinding ItemsPanel}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Surface" Property="Background"
+                                    Value="#12FFFFFF"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Surface" Property="Background"
+                                    Value="{StaticResource LumizAccentSoft}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LumizDataGridStyle" TargetType="DataGrid">
+        <Setter Property="FontFamily" Value="{StaticResource LumizFontFamily}"/>
+        <Setter Property="Background" Value="{StaticResource LumizInset}"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizText}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LumizBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="RowHeight" Value="42"/>
+        <Setter Property="ColumnHeaderHeight" Value="38"/>
+        <Setter Property="RowBackground" Value="Transparent"/>
+        <Setter Property="AlternatingRowBackground" Value="#0DFFFFFF"/>
+        <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource LumizBorderSubtle}"/>
+        <Setter Property="VerticalGridLinesBrush" Value="Transparent"/>
+        <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+        <Setter Property="HeadersVisibility" Value="Column"/>
+        <Setter Property="ColumnHeaderStyle" Value="{StaticResource LumizDataGridColumnHeaderStyle}"/>
+        <Setter Property="CellStyle" Value="{StaticResource LumizDataGridCellStyle}"/>
+        <Setter Property="RowStyle" Value="{StaticResource LumizDataGridRowStyle}"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto"/>
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+        <Setter Property="ScrollViewer.CanContentScroll" Value="False"/>
+        <Setter Property="ScrollViewer.PanningMode" Value="VerticalOnly"/>
+    </Style>
+    <Style TargetType="DataGrid" BasedOn="{StaticResource LumizDataGridStyle}"/>
+
+    <!-- ======================= BARRES DE DÉFILEMENT ======================= -->
+    <Style x:Key="LumizScrollBarStyle" TargetType="{x:Type ScrollBar}">
+        <Setter Property="Width" Value="8"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{StaticResource LumizAccentAlt}"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type ScrollBar}">
-                    <Grid Background="Transparent"
-                          Width="7">
-
-                        <Border Background="#171C26"
-                                CornerRadius="4"
-                                Margin="1"/>
-
-                        <Track x:Name="PART_Track"
-                               IsDirectionReversed="True">
-
+                    <Grid x:Name="Root" Background="Transparent">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
                             <Track.DecreaseRepeatButton>
-                                <RepeatButton
-                                    Command="ScrollBar.PageUpCommand"
-                                    Opacity="0"
-                                    IsTabStop="False"/>
+                                <RepeatButton x:Name="DecreaseButton"
+                                              Command="ScrollBar.PageUpCommand"
+                                              Opacity="0" IsTabStop="False" Focusable="False"/>
                             </Track.DecreaseRepeatButton>
-
                             <Track.Thumb>
                                 <Thumb>
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Border x:Name="ThumbBorder"
-                                                    Background="#8D704C"
-                                                    CornerRadius="4"
-                                                    Margin="0,1"/>
-
+                                            <Border x:Name="ThumbBorder" CornerRadius="4"
+                                                    Margin="1" Background="#333A55"/>
                                             <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver"
-                                                         Value="True">
-                                                    <Setter TargetName="ThumbBorder"
-                                                            Property="Background"
-                                                            Value="{StaticResource LumizAccent}"/>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="ThumbBorder" Property="Background"
+                                                            Value="{StaticResource LumizAccentAlt}"/>
                                                 </Trigger>
-
-                                                <Trigger Property="IsDragging"
-                                                         Value="True">
-                                                    <Setter TargetName="ThumbBorder"
-                                                            Property="Background"
-                                                            Value="{StaticResource LumizAccentLight}"/>
+                                                <Trigger Property="IsDragging" Value="True">
+                                                    <Setter TargetName="ThumbBorder" Property="Background"
+                                                            Value="{StaticResource LumizAccent}"/>
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>
                             </Track.Thumb>
-
                             <Track.IncreaseRepeatButton>
-                                <RepeatButton
-                                    Command="ScrollBar.PageDownCommand"
-                                    Opacity="0"
-                                    IsTabStop="False"/>
+                                <RepeatButton x:Name="IncreaseButton"
+                                              Command="ScrollBar.PageDownCommand"
+                                              Opacity="0" IsTabStop="False" Focusable="False"/>
                             </Track.IncreaseRepeatButton>
-
                         </Track>
                     </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Orientation" Value="Horizontal">
+                            <Setter Property="Width" Value="Auto"/>
+                            <Setter Property="Height" Value="8"/>
+                            <Setter TargetName="Root" Property="Height" Value="8"/>
+                            <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False"/>
+                            <Setter TargetName="DecreaseButton" Property="Command"
+                                    Value="ScrollBar.PageLeftCommand"/>
+                            <Setter TargetName="IncreaseButton" Property="Command"
+                                    Value="ScrollBar.PageRightCommand"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
+    <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource LumizScrollBarStyle}"/>
 
-
-    <!-- SCROLLVIEWER LUMIZ NEON -->
-
-    <Style x:Key="LumizScrollViewerStyle"
-           TargetType="{x:Type ScrollViewer}">
-
+    <Style x:Key="LumizScrollViewerStyle" TargetType="{x:Type ScrollViewer}">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
         <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
-
+        <Setter Property="CanContentScroll" Value="False"/>
+        <Setter Property="PanningMode" Value="VerticalOnly"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type ScrollViewer}">
-                    <Grid>
+                    <Grid Background="{TemplateBinding Background}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="9"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-
-                        <ScrollContentPresenter
-                            Grid.Column="0"
-                            Content="{TemplateBinding Content}"
-                            ContentTemplate="{TemplateBinding ContentTemplate}"
-                            CanContentScroll="{TemplateBinding CanContentScroll}"/>
-
-                        <ScrollBar
-                            x:Name="PART_VerticalScrollBar"
-                            Grid.Column="1"
-                            Orientation="Vertical"
-                            Style="{StaticResource LumizScrollBarStyle}"
-                            Maximum="{TemplateBinding ScrollableHeight}"
-                            ViewportSize="{TemplateBinding ViewportHeight}"
-                            Value="{TemplateBinding VerticalOffset}"
-                            Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <ScrollContentPresenter Grid.Column="0" Grid.Row="0"
+                                                Content="{TemplateBinding Content}"
+                                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                CanContentScroll="{TemplateBinding CanContentScroll}"/>
+                        <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1" Grid.Row="0"
+                                   Orientation="Vertical" Width="8" Margin="4,0,0,0"
+                                   Style="{StaticResource LumizScrollBarStyle}"
+                                   Maximum="{TemplateBinding ScrollableHeight}"
+                                   ViewportSize="{TemplateBinding ViewportHeight}"
+                                   Value="{TemplateBinding VerticalOffset}"
+                                   Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+                        <ScrollBar x:Name="PART_HorizontalScrollBar" Grid.Column="0" Grid.Row="1"
+                                   Orientation="Horizontal" Height="8" Margin="0,4,0,0"
+                                   Style="{StaticResource LumizScrollBarStyle}"
+                                   Maximum="{TemplateBinding ScrollableWidth}"
+                                   ViewportSize="{TemplateBinding ViewportWidth}"
+                                   Value="{TemplateBinding HorizontalOffset}"
+                                   Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}"/>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
+
+    <Style TargetType="{x:Type ScrollViewer}" BasedOn="{StaticResource LumizScrollViewerStyle}"/>
 
 </ResourceDictionary>

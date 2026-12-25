@@ -1,0 +1,23 @@
+[Unit]
+Description=Launcher public endpoint (payload statique + rapports de bug)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/launcher-public-server
+Environment=LAUNCHER_BIND=127.0.0.1
+Environment=LAUNCHER_PORT=8765
+Environment=LAUNCHER_PAYLOAD_DIR=%h/launcher-public-server/payload
+Environment=LAUNCHER_DATA_DIR=%h/launcher-public-server/data
+ExecStart=/usr/bin/python3 %h/launcher-public-server/launcher_server.py
+Restart=on-failure
+RestartSec=5
+# Durcissement : service utilisateur isolé, aucun privilège.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=%h/launcher-public-server/data
+ProtectHome=read-only
+
+[Install]
+WantedBy=default.target

@@ -24,12 +24,13 @@ public class GameRecognitionBatchService
 
         var results = await _recognitionService.RecognizeApplicationsAsync(
             applications,
-            cancellationToken);
+            cancellationToken,
+            progress);
 
         cancellationToken.ThrowIfCancellationRequested();
 
         progress?.Report(
-            $"Analyse LaunchBox terminée : {results.Count} applications analysées.");
+            $"Analyse IGDB terminée : {results.Count} applications analysées.");
 
         return results;
     }

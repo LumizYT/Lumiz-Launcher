@@ -1,5 +1,6 @@
 
 using System.Windows;
+using LumizLauncher.Core.Services;
 using LumizLauncher.Modules.GamingHub.Models;
 
 namespace LumizLauncher.Modules.GamingHub.Views;
@@ -13,6 +14,15 @@ public partial class GameConfirmationWindow : Window
         GameRecognitionResult recognition)
     {
         InitializeComponent();
+        // Identité de saveur (v0.9.0) : Liam inchangé, public neutre.
+        Title = AppIdentity.IntelligenceName;
+        EyebrowText.Text = AppIdentity.SignatureLine;
+        IntelligenceTitleText.Text = AppIdentity.IntelligenceName;
+#if PUBLIC_LAUNCHER
+        WhyText.Text = "Pourquoi ce doute ?";
+#else
+        WhyText.Text = "Pourquoi Lumiz hésite ?";
+#endif
 
         GameNameText.Text = game.Name;
         PlatformText.Text = game.Platform ?? "Plateforme inconnue";

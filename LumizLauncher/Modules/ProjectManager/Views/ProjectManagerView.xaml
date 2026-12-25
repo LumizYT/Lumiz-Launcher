@@ -1,0 +1,268 @@
+<UserControl x:Class="LumizLauncher.Modules.ProjectManager.Views.ProjectManagerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:core="clr-namespace:LumizLauncher.Core.Services">
+    <UserControl.Resources>
+        <Style x:Key="StepCheckStyle" TargetType="CheckBox"
+               BasedOn="{StaticResource LumizCheckBoxStyle}">
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="32,28,32,30">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- En-tête -->
+        <StackPanel Margin="0,0,0,24">
+            <TextBlock Text="{x:Static core:AppIdentity.EyebrowWorkspace}" Style="{StaticResource LumizEyebrowStyle}"/>
+            <TextBlock Text="Project Manager" Style="{StaticResource LumizTitleStyle}"
+                       Margin="0,8,0,0"/>
+            <TextBlock Text="Organise tes projets, avance à ton rythme et reprends exactement là où tu t'étais arrêté."
+                       Style="{StaticResource LumizSubtitleStyle}" Margin="0,8,0,0"/>
+        </StackPanel>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="308"/>
+                <ColumnDefinition Width="18"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Liste des projets -->
+            <Border Grid.Column="0" Style="{StaticResource LumizPanelStyle}" Padding="16">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="MES PROJETS" Style="{StaticResource LumizEyebrowStyle}"
+                               Margin="4,2,0,14"/>
+                    <Grid Grid.Row="1" Margin="0,0,0,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="NewProjectNameBox" Height="40"
+                                 VerticalContentAlignment="Center"
+                                 ToolTip="Nom du nouveau projet"/>
+                        <Button Grid.Column="1" Content="+" Width="40" Height="40"
+                                Margin="8,0,0,0" Padding="0" FontSize="20"
+                                Style="{StaticResource LumizPrimaryButtonStyle}"
+                                Click="AddProject_Click"
+                                ToolTip="Créer le projet"/>
+                    </Grid>
+                    <ListBox x:Name="ProjectsList" Grid.Row="2"
+                             SelectionChanged="ProjectsList_SelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource LumizCard}"
+                                        BorderBrush="{StaticResource LumizBorderSubtle}"
+                                        BorderThickness="1" CornerRadius="13"
+                                        Padding="14,12" Margin="2,0,2,9">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name, Mode=OneWay}"
+                                                   Foreground="{StaticResource LumizText}"
+                                                   FontWeight="SemiBold" FontSize="13"
+                                                   TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding StatusLabel, Mode=OneWay}"
+                                                   Foreground="{StaticResource LumizAccentAlt}"
+                                                   FontSize="10" FontWeight="Bold"
+                                                   Margin="0,4,0,0"/>
+                                        <ProgressBar Value="{Binding Progress, Mode=OneWay}"
+                                                     Maximum="100" Height="5"
+                                                     Margin="0,11,0,7"/>
+                                        <TextBlock Text="{Binding Progress, Mode=OneWay, StringFormat={}{0}% terminé}"
+                                                   Foreground="{StaticResource LumizMutedText}"
+                                                   FontSize="10"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+
+            <!-- Détail / éditeur -->
+            <Border Grid.Column="2" Style="{StaticResource LumizPanelStyle}" Padding="26,24">
+                <Grid x:Name="ProjectDetails">
+                    <!-- État vide -->
+                    <StackPanel x:Name="EmptyState" VerticalAlignment="Center"
+                                HorizontalAlignment="Center" MaxWidth="380">
+                        <Image Source="{StaticResource LumizLogoImage}"
+                               Width="72" Height="72" HorizontalAlignment="Center"
+                               RenderOptions.BitmapScalingMode="HighQuality"
+                               Effect="{StaticResource LumizGlow}"/>
+                        <TextBlock Text="Ton prochain projet commence ici."
+                                   FontFamily="{StaticResource LumizDisplayFontFamily}"
+                                   Foreground="{StaticResource LumizText}"
+                                   FontSize="20" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" TextAlignment="Center"
+                                   Margin="0,22,0,0"/>
+                        <TextBlock Text="Crée un projet à gauche, ou sélectionne-en un dans la liste pour reprendre ton travail."
+                                   Style="{StaticResource LumizCaptionStyle}"
+                                   HorizontalAlignment="Center" TextAlignment="Center"
+                                   Margin="0,10,0,0"/>
+                    </StackPanel>
+
+                    <!-- Éditeur -->
+                    <Grid x:Name="Editor" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,18,0">
+                                <TextBox x:Name="ProjectTitleBox"
+                                         Style="{StaticResource LumizBareTextBoxStyle}"
+                                         FontFamily="{StaticResource LumizDisplayFontFamily}"
+                                         FontSize="26" FontWeight="SemiBold"
+                                         Padding="0,2"
+                                         TextChanged="ProjectTitleBox_TextChanged"/>
+                                <TextBlock x:Name="ProjectMetaText"
+                                           Foreground="{StaticResource LumizMutedText}"
+                                           FontSize="11" Margin="0,6,0,0"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                        VerticalAlignment="Top">
+                                <Button x:Name="PauseProjectButton" Content="⏸"
+                                        Width="44" Padding="0,10" FontSize="15"
+                                        Margin="0,0,8,0"
+                                        Style="{StaticResource LumizGhostButtonStyle}"
+                                        Click="PauseProject_Click"
+                                        ToolTip="Mettre le projet en pause / reprendre"/>
+                                <Button Content="Supprimer le projet"
+                                        Style="{StaticResource LumizDangerButtonStyle}"
+                                        Click="DeleteProject_Click"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Progression -->
+                        <Border Grid.Row="1" Style="{StaticResource LumizInsetStyle}"
+                                Padding="18,14" Margin="0,20,0,20">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,22,0">
+                                    <TextBlock Text="PROGRESSION"
+                                               Style="{StaticResource LumizLabelStyle}"/>
+                                    <ProgressBar x:Name="ProjectProgressBar" Maximum="100"
+                                                 Height="8" Margin="0,10,0,0"/>
+                                </StackPanel>
+                                <TextBlock x:Name="ProgressText" Grid.Column="1"
+                                           Style="{StaticResource LumizMetricStyle}"
+                                           Foreground="{StaticResource LumizAccentLight}"
+                                           VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Étapes + notes -->
+                        <Grid Grid.Row="2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="ÉTAPES DU PROJET"
+                                           Style="{StaticResource LumizSectionTitleStyle}"
+                                           VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <Button Content="↑" Width="34" Height="32" Padding="0"
+                                            Margin="3,0" Click="MoveStepUp_Click"
+                                            ToolTip="Monter l'étape"/>
+                                    <Button Content="↓" Width="34" Height="32" Padding="0"
+                                            Margin="3,0" Click="MoveStepDown_Click"
+                                            ToolTip="Descendre l'étape"/>
+                                    <Button Content="Supprimer l'étape" Padding="12,6"
+                                            Margin="6,0,0,0" Click="DeleteStep_Click"
+                                            Style="{StaticResource LumizGhostButtonStyle}"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <DataGrid x:Name="StepsGrid" Grid.Row="1" Margin="0,12,0,14"
+                                      AutoGenerateColumns="False" CanUserAddRows="False"
+                                      SelectionMode="Single" SelectionUnit="FullRow"
+                                      CellEditEnding="StepsGrid_CellEditEnding">
+                                <DataGrid.Columns>
+                                    <DataGridCheckBoxColumn Header="Fait" Width="64"
+                                        Binding="{Binding IsCompleted, UpdateSourceTrigger=PropertyChanged}"
+                                        ElementStyle="{StaticResource StepCheckStyle}"
+                                        EditingElementStyle="{StaticResource StepCheckStyle}"/>
+                                    <DataGridTextColumn Header="Étape" Width="*"
+                                        Binding="{Binding Title, UpdateSourceTrigger=PropertyChanged}"
+                                        EditingElementStyle="{StaticResource LumizCellTextBoxStyle}"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <Grid Grid.Row="2" Margin="0,0,0,18">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="NewStepBox" Height="40"
+                                         VerticalContentAlignment="Center"
+                                         ToolTip="Nouvelle étape"/>
+                                <Button Grid.Column="1" Content="Ajouter une étape"
+                                        Margin="9,0,0,0" Padding="16,0" Height="40"
+                                        Style="{StaticResource LumizPrimaryButtonStyle}"
+                                        Click="AddStep_Click"/>
+                            </Grid>
+
+                            <StackPanel Grid.Row="3">
+                                <TextBlock Text="NOTES IMPORTANTES"
+                                           Style="{StaticResource LumizEyebrowStyle}"
+                                           FontSize="9" Margin="0,0,0,8"/>
+                                <TextBox x:Name="ProjectNotesBox" MinHeight="64" MaxHeight="112"
+                                         AcceptsReturn="True" TextWrapping="Wrap"
+                                         VerticalScrollBarVisibility="Auto"
+                                         Padding="13,11" FontSize="13"
+                                         TextChanged="ProjectNotesBox_TextChanged"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- État automatique (v0.7.0) : en cours par défaut,
+                             terminé quand toutes les étapes sont cochées,
+                             pause/reprendre via le bouton ⏸/▶ en haut. -->
+                        <Grid Grid.Row="3" Margin="0,18,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="ÉTAT DU PROJET (AUTOMATIQUE)"
+                                           Style="{StaticResource LumizLabelStyle}"/>
+                                <TextBlock Text="En cours par défaut, terminé quand toutes les étapes sont cochées. Le bouton ⏸ met en pause, ▶ reprend."
+                                           Foreground="{StaticResource LumizMutedText}"
+                                           FontSize="10" TextWrapping="Wrap"
+                                           Margin="0,4,0,0"/>
+                            </StackPanel>
+                            <TextBlock x:Name="ProjectStatusText" Grid.Column="1"
+                                       Foreground="{StaticResource LumizAccentAlt}"
+                                       FontSize="14" FontWeight="Bold"
+                                       VerticalAlignment="Center"/>
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>
