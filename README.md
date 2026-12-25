@@ -18,15 +18,15 @@ affiché est personnalisable** : par défaut « Launcher », tu peux le
 remplacer par ton propre nom (voir
 [Personnaliser le nom affiché](#personnaliser-le-nom-affiché)).
 
-- **Version : 1.0.0** (installateur et application)
+- **Version : 1.1.0** (installateur et application)
 - **Plateforme : Windows 10/11, 64 bits**
 - **Développeur : Laboratoire Lumiz**
 - **Dépôt officiel :** [github.com/LumizYT/Lumiz-Launcher](https://github.com/LumizYT/Lumiz-Launcher)
 
-> **Téléchargement officiel — v1.0.0**
+> **Téléchargement officiel — v1.1.0**
 >
-> Télécharge uniquement **[Install Launcher.exe](https://github.com/LumizYT/Lumiz-Launcher/releases/download/v1.0.0/Install%20Launcher.exe)**
-> depuis la [release v1.0.0](https://github.com/LumizYT/Lumiz-Launcher/releases/tag/v1.0.0),
+> Télécharge uniquement **[Install Launcher.exe](https://github.com/LumizYT/Lumiz-Launcher/releases/download/v1.1.0/Install%20Launcher.exe)**
+> depuis la [release v1.1.0](https://github.com/LumizYT/Lumiz-Launcher/releases/tag/v1.1.0),
 > puis lance-le : c'est une installation Windows classique. Il
 > télécharge l'application depuis GitHub Releases, vérifie son
 > empreinte SHA-256 et l'installe dans le dossier que tu choisis
@@ -40,8 +40,8 @@ remplacer par ton propre nom (voir
 > SmartScreen peut afficher « éditeur inconnu » — choisis
 > « Informations complémentaires » puis « Exécuter quand même » si tu
 > fais confiance à cette source.
-> SHA-256 de `Install Launcher.exe` v1.0.0 : voir `SHA256SUMS.txt`
-> de la release v1.0.0.
+> SHA-256 de `Install Launcher.exe` v1.1.0 : voir `SHA256SUMS.txt`
+> de la release v1.1.0.
 
 ---
 
@@ -100,10 +100,17 @@ remplacer par ton propre nom (voir
 - **Jaquette manuelle** : bouton **Ajouter une jaquette…** à côté de
   « Ajouter un jeu… » pour les jeux sans jaquette — image sur ton
   ordinateur, URL https, ou recherche automatique IGDB / SteamGridDB.
-- **Pas de doublons ni d'auto-détection** : Launcher ne s'ajoute jamais
-  lui-même comme jeu, et Minecraft (Microsoft Store + Minecraft
-  Launcher) ne compte qu'une seule fois, avec le lancement le plus
-  fiable et sa jaquette.
+- **Pas de doublons ni d'auto-détection (v1.1)** : Launcher ne
+  s'ajoute jamais lui-même comme jeu. Pour tous les jeux et toutes
+  les sources (Steam, Epic, GOG, registre, raccourcis, dossiers,
+  Microsoft Store…), un registre caché note les titres vus pendant
+  l'indexation : la deuxième copie du même titre est fusionnée dans
+  une seule plaquette, avec le lancement le plus fiable, la
+  jaquette, l'épinglage et le statut manuel conservés. Les
+  homonymes (année/éditeur différents) et les éditions distinctes
+  (Deluxe, Remastered, démo…) restent des jeux séparés. Les
+  doublons déjà présents sont fusionnés à l'ouverture, au scan et
+  en arrière-plan.
 - Compteurs honnêtes affichés en fin de scan : applications inspectées,
   jeux ajoutés, ignorées, doutes réels.
 
