@@ -50,17 +50,21 @@ public class GameRecognitionService : IGameRecognizer
     /// </summary>
     public async Task<int> RepairMissingCoversAsync(
         GameLibraryService library,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int maxRepairs = int.MaxValue)
     {
         if (_covers is null)
             return 0;
         int repaired = 0;
+        int attempted = 0;
         foreach (var game in library.Data.Games.ToList())
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!string.IsNullOrWhiteSpace(game.CoverImagePath) &&
                 System.IO.File.Exists(game.CoverImagePath))
                 continue;
+            if (attempted >= maxRepairs) break;
+            attempted++;
             string? path = await _covers.EnsureCoverAsync(game, cancellationToken)
                 .ConfigureAwait(false);
             if (path is null)

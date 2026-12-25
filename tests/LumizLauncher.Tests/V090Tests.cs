@@ -176,7 +176,7 @@ public sealed class V090Tests : IDisposable
         Assert.Contains("LIAM_LAUNCHER", csproj);
         Assert.Contains("<AssemblyName>Launcher</AssemblyName>", csproj);
         Assert.Contains("<AssemblyName>LumizLauncher</AssemblyName>", csproj);
-        Assert.Contains("<Version>0.9.9</Version>", csproj);
+        Assert.Contains("<Version>10.0.0</Version>", csproj);
         // Secrets distincts par saveur.
         Assert.Contains("971992a4-7e6a-44c4-b568-7336591d5983", csproj);
         Assert.Contains("29da673b-0b05-46ca-896d-05aa1aa58d1a", csproj);
@@ -186,7 +186,9 @@ public sealed class V090Tests : IDisposable
         string publicBranch = identity[
             identity.IndexOf("#if PUBLIC_LAUNCHER", StringComparison.Ordinal)..
             identity.IndexOf("#else", StringComparison.Ordinal)];
-        Assert.DoesNotContain("Lumiz", publicBranch);
+        // v10.0 : seule trace Lumiz publique = développeur Laboratoire Lumiz.
+        Assert.Contains("PublisherName = \"Laboratoire Lumiz\"", publicBranch);
+        Assert.DoesNotContain("Lumiz Launcher", publicBranch);
         Assert.Contains("\"Launcher\"", publicBranch);
         Assert.Contains("BugReportEnabled = true", publicBranch);
 
@@ -468,9 +470,9 @@ public sealed class V090Tests : IDisposable
                  })
         {
             string csproj = ReadRepo(parts);
-            Assert.Contains("<Version>0.9.9</Version>", csproj);
-            Assert.Contains("<AssemblyVersion>0.9.9.0</AssemblyVersion>", csproj);
-            Assert.Contains("<FileVersion>0.9.9.0</FileVersion>", csproj);
+            Assert.Contains("<Version>10.0.0</Version>", csproj);
+            Assert.Contains("<AssemblyVersion>10.0.0.0</AssemblyVersion>", csproj);
+            Assert.Contains("<FileVersion>10.0.0.0</FileVersion>", csproj);
         }
 
         // Aucune boîte système Windows dans l'installateur ni le

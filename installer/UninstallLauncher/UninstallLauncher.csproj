@@ -19,10 +19,10 @@
     <RootNamespace>UninstallLauncher</RootNamespace>
     <Product>Uninstaller</Product>
     <Description>Désinstallateur de Launcher : retire l'application et ses raccourcis, garde les données par défaut.</Description>
-    <Company>Launcher</Company>
-    <Version>0.9.9</Version>
-    <AssemblyVersion>0.9.9.0</AssemblyVersion>
-    <FileVersion>0.9.9.0</FileVersion>
+    <Company>Laboratoire Lumiz</Company>
+    <Version>10.0.0</Version>
+    <AssemblyVersion>10.0.0.0</AssemblyVersion>
+    <FileVersion>10.0.0.0</FileVersion>
     <ApplicationIcon>Assets\uninstaller.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>true</InvariantGlobalization>

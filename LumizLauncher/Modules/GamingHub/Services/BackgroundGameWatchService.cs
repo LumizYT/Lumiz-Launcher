@@ -171,6 +171,15 @@ public sealed class BackgroundGameWatchService : IDisposable
     /// <summary>Confiance minimale pour un ajout automatique, identique au scan manuel.</summary>
     public const double AutoAddConfidenceThreshold = 0.95;
 
+    /// <summary>
+    /// Sobriété arrière-plan (v10.0, comme Lumiz Search) : au plus
+    /// 25 reconnaissances et 5 jaquettes par cycle, séquentielles.
+    /// Le reste attend le cycle suivant, rien n'est perdu ni reposé.
+    /// Entre cycles : simple minuteur, consommation quasi nulle.
+    /// </summary>
+    public const int MaxCandidatesPerBackgroundCycle = 25;
+    public const int MaxCoverRepairsPerBackgroundCycle = 5;
+
     private readonly LumizDatabase _database;
     private readonly IGameDiscovery _discovery;
     private readonly IGameRecognizer _recognizer;
@@ -434,7 +443,7 @@ public sealed class BackgroundGameWatchService : IDisposable
             GameScanService.RepairLaunchPaths(library);
             // Jaquettes manquantes (Genshin carte noire) réparées.
             if (_recognizer is GameRecognitionService recognition)
-                await recognition.RepairMissingCoversAsync(library, cancellationToken)
+                await recognition.RepairMissingCoversAsync(library, cancellationToken, MaxCoverRepairsPerBackgroundCycle)
                     .ConfigureAwait(false);
 
             var applications = await _discovery.DiscoverAsync(cancellationToken)
@@ -446,8 +455,10 @@ public sealed class BackgroundGameWatchService : IDisposable
             int missing = GameScanPlanner.ApplyInstalledChanges(applications, library);
             bool reclassify = string.IsNullOrWhiteSpace(
                 _database.GetSetting(LumizSettingKeys.IgdbReclassificationV082DoneAt));
-            var candidates = GameScanService.BuildCandidates(
+            var allCandidates = GameScanService.BuildCandidates(
                 applications, library, reclassifyDeferred: reclassify);
+            var candidates = allCandidates
+                .Take(MaxCandidatesPerBackgroundCycle).ToList();
 
             if (candidates.Count == 0)
             {
@@ -485,9 +496,9 @@ public sealed class BackgroundGameWatchService : IDisposable
 
             // Reclassification terminée seulement si IGDB a répondu
             // pour tout le monde ; sinon on retentera au prochain cycle.
-            if (cleanupV083 && counters.Unavailable == 0)
+            if (cleanupV083 && counters.Unavailable == 0 && candidates.Count == allCandidates.Count)
                 MarkCleanupV083Done();
-            if (reclassify && counters.Unavailable == 0)
+            if (reclassify && counters.Unavailable == 0 && candidates.Count == allCandidates.Count)
                 MarkReclassificationDone();
 
             return new BackgroundWatchResult(

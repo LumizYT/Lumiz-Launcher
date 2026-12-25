@@ -31,9 +31,9 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon Condition="Exists('Assets\Icône.ico')">Assets\Icône.ico</ApplicationIcon>
-    <Version>0.9.9</Version>
-    <AssemblyVersion>0.9.9.0</AssemblyVersion>
-    <FileVersion>0.9.9.0</FileVersion>
+    <Version>10.0.0</Version>
+    <AssemblyVersion>10.0.0.0</AssemblyVersion>
+    <FileVersion>10.0.0.0</FileVersion>
   </PropertyGroup>
 
   <!-- Publication verrouillée (v0.9.7, bug réel 2026-12-24 : le
@@ -71,7 +71,7 @@
     <AssemblyName>Launcher</AssemblyName>
     <Product>Launcher</Product>
     <Title>Launcher</Title>
-    <Company></Company>
+    <Company>Laboratoire Lumiz</Company>
     <UserSecretsId>29da673b-0b05-46ca-896d-05aa1aa58d1a</UserSecretsId>
   </PropertyGroup>
 

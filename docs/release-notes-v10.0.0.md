@@ -1,0 +1,37 @@
+# Lumiz Launcher v10.0.0
+
+**Développeur : Laboratoire Lumiz**
+
+Lumiz Launcher — lanceur de jeux Windows personnalisable : détection
+automatique, jaquettes IGDB/SteamGridDB, projets, notes et outils.
+L'exécutable public s'appelle `Launcher.exe`, nom affiché personnalisable.
+
+## Nouveautés v10.0
+
+- Bouton « Retirer » retiré des plaquettes de jeux : retrait dans
+  Paramètres → Général → **Retirer un jeu…**, liste des jeux, clic,
+  confirmation, réponse durable (jamais ré-ajouté par la surveillance).
+- Grande manette Gaming Hub uniquement bibliothèque vide ; dès un jeu,
+  elle disparaît et les boutons passent tout en haut.
+- Nouveau bouton **Indexer les jaquettes** : cherche uniquement les
+  jaquettes manquantes des plaquettes (IGDB puis SteamGridDB),
+  progression visible, une par une.
+- Stabilité et sobriété : indexation d'arrière-plan quasi nulle après
+  le premier scan visible, cycles plafonnés (25 reconnaissances et
+  5 jaquettes maximum), simple minuteur entre cycles.
+- Développeur affiché partout : **Laboratoire Lumiz** (Paramètres,
+  métadonnées des exécutables, entrée Applications installées Windows).
+
+## Installation (Windows)
+
+Télécharge uniquement `Install Launcher.exe`, lance-le, choisis le
+dossier. Il télécharge, vérifie (SHA-256) et décompresse
+automatiquement le payload depuis GitHub Releases : ne télécharge pas
+`launcher-payload-10.0.0.zip` ni `manifest.json` à la main, ce sont des
+assets techniques de l'installateur. `Uninstaller.exe` est inclus dans
+le dossier installé, lancé depuis Paramètres Windows → Applications
+installées, données préservées par défaut.
+
+SmartScreen « éditeur inconnu » : Informations complémentaires →
+Exécuter quand même. Antivirus : laisse l'analyse finir, puis ouvrir
+quand même si tu fais confiance à cette source.

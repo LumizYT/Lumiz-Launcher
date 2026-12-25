@@ -13,6 +13,7 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <!-- En-tête -->
@@ -60,8 +61,11 @@
                            VerticalAlignment="Center"/>
             </Grid>
 
-            <!-- Scène principale -->
-            <Border Grid.Row="2" Height="352" CornerRadius="24"
+            <!-- Actions tout en haut dès qu'un jeu existe (v10.0) -->
+            <WrapPanel x:Name="TopActionsPanel" Grid.Row="2" Margin="0,0,0,18" Visibility="Collapsed"/>
+
+            <!-- Scène principale : bibliothèque vide uniquement (v10.0) -->
+            <Border x:Name="HeroPanel" Grid.Row="3" Height="352" CornerRadius="24"
                     BorderBrush="{StaticResource LumizAccentBorder}"
                     BorderThickness="1" ClipToBounds="True"
                     Effect="{StaticResource LumizSoftShadow}">
@@ -177,7 +181,7 @@
             </Border>
 
             <!-- Bibliothèque -->
-            <ItemsControl Grid.Row="3" Margin="-7,20,-7,0"
+            <ItemsControl Grid.Row="4" Margin="-7,20,-7,0"
                           ItemsSource="{Binding Games, Mode=OneWay,
                                         RelativeSource={RelativeSource AncestorType=UserControl}}">
                 <ItemsControl.ItemsPanel>
@@ -234,9 +238,6 @@
                                     <Button Content="Lancer" Click="LaunchGame_Click" Tag="{Binding}"
                                             Style="{StaticResource LumizPrimaryButtonStyle}"
                                             Padding="16,7" Margin="0,0,8,0"/>
-                                    <Button Content="Retirer" Click="RemoveGame_Click" Tag="{Binding}"
-                                            Style="{StaticResource LumizGhostButtonStyle}"
-                                            Padding="13,7"/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -246,7 +247,7 @@
 
             <!-- À vérifier : applications reportées, jamais re-notifiées,
                  répondables ici (oui / non / ignorer), réponses durables. -->
-            <Border x:Name="ReviewSection" Grid.Row="4" Margin="0,26,0,0"
+            <Border x:Name="ReviewSection" Grid.Row="5" Margin="0,26,0,0"
                     Background="{StaticResource LumizCard}"
                     BorderBrush="{StaticResource LumizBorder}"
                     BorderThickness="1" CornerRadius="16" Padding="18"

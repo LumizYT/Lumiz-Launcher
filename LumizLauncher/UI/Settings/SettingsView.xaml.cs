@@ -324,6 +324,7 @@ public partial class SettingsView : UserControl
                 AddBackgroundSettings(panel);
                 AddLibrarySection(panel);
                 AddApiCredentialsSection(panel);
+                AddSection(panel, "Développeur", "Laboratoire Lumiz");
                 AddSection(panel, "Version de l'application",
                     $"{DisplayNameService.Load(DataDirectory)} · {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}");
                 AddSection(panel, "Données locales", DataDirectory);
@@ -435,11 +436,60 @@ public partial class SettingsView : UserControl
         };
         addCover.Click += async (_, _) => await AddManualCoverAsync(status);
         buttons.Children.Add(addCover);
+
+        // Retrait déplacé ici (v10.0) : plus de bouton Retirer sur
+        // les plaquettes. Liste des jeux, clic = confirmation puis
+        // retrait durable (réponse ignorée, jamais ré-ajouté).
+        var removeGame = new Button
+        {
+            Content = "Retirer un jeu…",
+            Style = (Style)FindResource("LumizButtonStyle"),
+            Margin = new Thickness(8, 0, 0, 0)
+        };
+        removeGame.Click += (_, _) => RemoveGameFromSettings(status);
+        buttons.Children.Add(removeGame);
         stack.Children.Add(buttons);
         stack.Children.Add(status);
         panel.Children.Add(CreateCard(stack));
     }
 
+
+    /// <summary>Retrait d'un jeu depuis Paramètres (v10.0).</summary>
+    private void RemoveGameFromSettings(TextBlock status)
+    {
+        var library = new GameLibraryService(LumizDatabase.Shared);
+        library.Load();
+        var games = library.Data.Games
+            .OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        if (games.Count == 0)
+        {
+            AppDialog.ShowInformation(Window.GetWindow(this),
+                "Retirer un jeu", "Ta bibliothèque est vide.");
+            return;
+        }
+        int? index = AppDialog.Choose(Window.GetWindow(this),
+            "Retirer un jeu",
+            "Choisis le jeu à retirer de ta bibliothèque :",
+            games.Select(g => g.Name).ToList());
+        if (index is null) return;
+        var game = games[index.Value];
+        if (!AppDialog.Confirm(Window.GetWindow(this),
+                "Retirer un jeu",
+                $"Retirer « {game.Name} » de ta bibliothèque ?\n\n" +
+                "Le jeu ne sera pas désinstallé. Ta réponse est " +
+                "enregistrée durablement : la surveillance ne le " +
+                "ré-ajoutera pas.",
+                confirmLabel: "Retirer", cancelLabel: "Annuler",
+                danger: true))
+            return;
+        if (library.RemoveGame(game.Id))
+        {
+            if (!string.IsNullOrWhiteSpace(game.ExecutablePath))
+                library.IgnoreApplication(game.ExecutablePath, game.Name);
+            status.Text = $"« {game.Name} » retiré de ta bibliothèque.";
+        }
+    }
 
     /// <summary>
     /// Configuration intégrée des clés API (v0.9.8, correctif racine

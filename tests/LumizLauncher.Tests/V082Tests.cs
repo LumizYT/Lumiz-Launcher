@@ -415,9 +415,9 @@ public sealed class V082Tests : IDisposable
         })
         {
             string text = File.ReadAllText(Path.Combine(root, csproj));
-            Assert.Contains("<Version>0.9.9</Version>", text);
-            Assert.Contains("<AssemblyVersion>0.9.9.0</AssemblyVersion>", text);
-            Assert.Contains("<FileVersion>0.9.9.0</FileVersion>", text);
+            Assert.Contains("<Version>10.0.0</Version>", text);
+            Assert.Contains("<AssemblyVersion>10.0.0.0</AssemblyVersion>", text);
+            Assert.Contains("<FileVersion>10.0.0.0</FileVersion>", text);
         }
         // Découverte complète : vues registre explicites, lecture seule.
         string discovery = File.ReadAllText(Path.Combine(root,

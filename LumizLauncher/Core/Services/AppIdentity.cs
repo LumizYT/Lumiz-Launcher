@@ -25,7 +25,7 @@ public static class AppIdentity
     public const bool IsPublicFlavor = true;
     public const string FlavorName = "public";
     public const string DefaultDisplayName = "Launcher";
-    public const string PublisherName = "";
+    public const string PublisherName = "Laboratoire Lumiz"; // Développeur (v10.0)
     public const string BrandLine1 = "LAUNCHER";
     public const string BrandLine2 = "ESPACE PERSONNEL";
     public const string SignatureLine = "LAUNCHER";

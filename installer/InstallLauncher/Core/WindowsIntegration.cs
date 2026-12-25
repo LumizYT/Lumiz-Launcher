@@ -105,7 +105,7 @@ public sealed record UninstallRegistryEntry(
         {
             new("DisplayName", appName),
             new("DisplayVersion", version),
-            new("Publisher", appName),
+            new("Publisher", "Laboratoire Lumiz"),
             new("InstallLocation", installDirectory),
             new("DisplayIcon", executablePath + ",0"),
             // Windows lance exactement ce désinstallateur depuis les

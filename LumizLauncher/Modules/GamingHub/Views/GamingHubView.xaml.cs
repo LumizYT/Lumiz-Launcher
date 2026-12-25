@@ -27,6 +27,9 @@ public partial class GamingHubView : UserControl
 
     private Button? _scanButton;
     private Button? _reindexButton;
+    private Button? _coverIndexButton;
+    private StackPanel? _actionButtons;
+    private StackPanel? _heroActionHost;
     private bool _initialized;
     private bool _scanInProgress;
 
@@ -70,6 +73,7 @@ public partial class GamingHubView : UserControl
         LibraryStatusText.Text = Games.Count == 0
             ? "Ta bibliothèque est prête à être remplie."
             : $"{Games.Count} jeu(x) dans ta bibliothèque.";
+        UpdateLibraryLayout();
     }
 
     private void GamingHubView_Loaded(object sender, RoutedEventArgs e)
@@ -95,6 +99,24 @@ public partial class GamingHubView : UserControl
         }
     }
 
+    /// <summary>
+    /// v10.0 : grosse manette uniquement bibliothèque vide. Dès un
+    /// jeu, elle disparaît et les actions passent tout en haut.
+    /// </summary>
+    private void UpdateLibraryLayout()
+    {
+        bool hasGames = Games.Count > 0;
+        HeroPanel.Visibility = hasGames ? Visibility.Collapsed : Visibility.Visible;
+        TopActionsPanel.Visibility = hasGames ? Visibility.Visible : Visibility.Collapsed;
+        if (_actionButtons is null) return;
+        if (_actionButtons.Parent is Panel oldParent)
+            oldParent.Children.Remove(_actionButtons);
+        if (hasGames)
+            TopActionsPanel.Children.Add(_actionButtons);
+        else
+            _heroActionHost?.Children.Add(_actionButtons);
+    }
+
     private void CreateScanButton()
     {
         if (_scanButton != null)
@@ -102,6 +124,7 @@ public partial class GamingHubView : UserControl
 
         if (LibraryStatusText.Parent is not StackPanel panel)
             return;
+        _heroActionHost = panel;
 
         Button MakeButton(string content, string toolTip) => new()
         {
@@ -133,10 +156,16 @@ public partial class GamingHubView : UserControl
             "Supprime la base des jeux indexés et les jaquettes (covers), puis réindexe depuis zéro. Jeux manuels, réponses « non »/« ignorer », réglages et secrets préservés.");
         _reindexButton.Click += ReindexButton_Click;
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal };
-        buttons.Children.Add(_scanButton);
-        buttons.Children.Add(_reindexButton);
-        panel.Children.Add(buttons);
+        _coverIndexButton = MakeButton(
+            "INDEXER LES JAQUETTES",
+            "Cherche uniquement les jaquettes manquantes des plaquettes de jeux (IGDB puis SteamGridDB), une par une.");
+        _coverIndexButton.Click += async (_, _) => await IndexMissingCoversAsync();
+
+        _actionButtons = new StackPanel { Orientation = Orientation.Horizontal };
+        _actionButtons.Children.Add(_scanButton);
+        _actionButtons.Children.Add(_reindexButton);
+        _actionButtons.Children.Add(_coverIndexButton);
+        UpdateLibraryLayout();
     }
 
     // ---------- « À vérifier » : réponses durables ----------
@@ -257,26 +286,85 @@ public partial class GamingHubView : UserControl
         }
     }
 
-    private void RemoveGame_Click(object sender, RoutedEventArgs e)
+    /// <summary>
+    /// Indexation des plaquettes (v10.0) : seulement les jaquettes
+    /// manquantes, séquentiellement, progression visible, pause
+    /// courte entre jeux. Aucun jeu déjà illustré n'est retouché.
+    /// </summary>
+    private async Task IndexMissingCoversAsync()
     {
-        if (sender is not Button { Tag: GameEntry game })
-            return;
-
-        if (!AppDialog.Confirm(Window.GetWindow(this),
-                AppIdentity.ModuleTitle("Gaming Hub"),
-                $"Retirer « {game.Name} » de ta bibliothèque ? Le jeu ne sera pas désinstallé.",
-                confirmLabel: "Retirer", cancelLabel: "Annuler",
-                danger: true))
-            return;
-
-        if (_libraryService.RemoveGame(game.Id))
+        if (_scanInProgress) return;
+        _libraryService.Load();
+        var missing = _libraryService.Data.Games.Where(game =>
+            (string.IsNullOrWhiteSpace(game.CoverImagePath) ||
+             !File.Exists(game.CoverImagePath)) &&
+            string.IsNullOrWhiteSpace(game.CoverImageUrl)).ToList();
+        // URL présente mais fichier local absent : téléchargement local aussi.
+        missing.AddRange(_libraryService.Data.Games.Where(game =>
+            !missing.Contains(game) &&
+            (string.IsNullOrWhiteSpace(game.CoverImagePath) ||
+             !File.Exists(game.CoverImagePath))));
+        if (missing.Count == 0)
         {
-            Games.Remove(game);
-            // Retrait volontaire : la surveillance d'arrière-plan ne doit
-            // pas ré-ajouter ce jeu au prochain tick.
-            if (!string.IsNullOrWhiteSpace(game.ExecutablePath))
-                _libraryService.IgnoreApplication(game.ExecutablePath, game.Name);
+            AppDialog.ShowInformation(Window.GetWindow(this),
+                "Indexer les jaquettes",
+                "Toutes les plaquettes de jeux ont déjà une jaquette.");
+            return;
         }
+        _scanInProgress = true;
+        SetActionButtonsEnabled(false);
+        int found = 0;
+        try
+        {
+            var recognition = GameMetadataServices.CreateRecognitionService();
+            var covers = GameMetadataServices.CreateCoverCacheService();
+            for (int i = 0; i < missing.Count; i++)
+            {
+                var game = missing[i];
+                LibraryStatusText.Text =
+                    $"Indexation des jaquettes {i + 1}/{missing.Count} : {game.Name}…";
+                if (string.IsNullOrWhiteSpace(game.CoverImageUrl))
+                {
+                    var enriched = await recognition.EnrichManualCandidateAsync(game);
+                    if (!string.IsNullOrWhiteSpace(enriched.CoverImageUrl))
+                        game.CoverImageUrl = enriched.CoverImageUrl;
+                }
+                string? path = await covers.EnsureCoverAsync(game);
+                if (path is not null)
+                {
+                    game.CoverImagePath = path;
+                    _libraryService.UpdateGame(game);
+                    found++;
+                }
+                if (i + 1 < missing.Count)
+                    await Task.Delay(150);
+            }
+            RefreshGamesAndReviews();
+            AppDialog.ShowInformation(Window.GetWindow(this),
+                "Indexer les jaquettes",
+                $"{found}/{missing.Count} jaquette(s) manquante(s) récupérée(s)." +
+                (found < missing.Count
+                    ? " Les autres restent en placeholder propre ; ajoute-les à la main depuis Paramètres si tu veux."
+                    : string.Empty));
+        }
+        catch (Exception ex)
+        {
+            AppDialog.ShowError(Window.GetWindow(this),
+                "Indexer les jaquettes", ex.Message);
+        }
+        finally
+        {
+            _scanInProgress = false;
+            SetActionButtonsEnabled(true);
+            RefreshGamesAndReviews();
+        }
+    }
+
+    private void SetActionButtonsEnabled(bool enabled)
+    {
+        if (_scanButton != null) _scanButton.IsEnabled = enabled;
+        if (_reindexButton != null) _reindexButton.IsEnabled = enabled;
+        if (_coverIndexButton != null) _coverIndexButton.IsEnabled = enabled;
     }
 
     private async void ScanButton_Click(object sender, RoutedEventArgs e) =>
@@ -315,8 +403,7 @@ public partial class GamingHubView : UserControl
             return;
 
         _scanInProgress = true;
-        if (_scanButton != null) _scanButton.IsEnabled = false;
-        if (_reindexButton != null) _reindexButton.IsEnabled = false;
+SetActionButtonsEnabled(false);
 
         try
         {
@@ -474,8 +561,7 @@ public partial class GamingHubView : UserControl
         finally
         {
             _scanInProgress = false;
-            if (_scanButton != null) _scanButton.IsEnabled = true;
-            if (_reindexButton != null) _reindexButton.IsEnabled = true;
+SetActionButtonsEnabled(true);
         }
     }
 }

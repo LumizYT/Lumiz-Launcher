@@ -262,7 +262,7 @@ Check("registre HKCU ruche et clé",
 Check("registre HKCU DisplayName/Version/Publisher",
     (string)hkcuValues["DisplayName"] == "Launcher"
     && (string)hkcuValues["DisplayVersion"] == "0.9.2"
-    && (string)hkcuValues["Publisher"] == "Launcher");
+    && (string)hkcuValues["Publisher"] == "Laboratoire Lumiz");
 Check("registre HKCU InstallLocation/DisplayIcon",
     (string)hkcuValues["InstallLocation"] == installDir
     && (string)hkcuValues["DisplayIcon"] == installDir + @"\Launcher.exe,0");

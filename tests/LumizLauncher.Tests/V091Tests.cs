@@ -66,7 +66,7 @@ public sealed class V091Tests : IDisposable
             root, "LumizLauncher", "UI", "Settings", "SettingsView.xaml.cs"));
         Assert.Contains("AddBugAdminSection", settings);
         Assert.Contains("Voir les bugs signalés", settings);
-        Assert.Contains("<Version>0.9.9</Version>", csproj);
+        Assert.Contains("<Version>10.0.0</Version>", csproj);
     }
 
     [Theory]
