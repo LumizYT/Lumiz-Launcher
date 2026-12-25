@@ -58,7 +58,10 @@ public sealed class SeenGameRecord
     public string? PlatformGameId { get; set; }
     public string? IgdbGameId { get; set; }
     public string? CoverImageUrl { get; set; }
+    public string? CoverImagePath { get; set; }
     public bool IsManuallyAdded { get; set; }
+    public bool IsPinned { get; set; }
+    public string? DiscoverySource { get; set; }
 
     /// <summary>Entrée comparable pour DuplicateGameRules.</summary>
     public GameEntry ToGameEntry() => new()
@@ -74,7 +77,10 @@ public sealed class SeenGameRecord
         PlatformGameId = PlatformGameId,
         IgdbGameId = IgdbGameId,
         CoverImageUrl = CoverImageUrl,
+        CoverImagePath = CoverImagePath,
         IsManuallyAdded = IsManuallyAdded,
+        IsPinned = IsPinned,
+        DiscoverySource = DiscoverySource,
         VerificationSource = IgdbGameId is null ? null : "IGDB"
     };
 }

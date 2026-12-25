@@ -182,13 +182,20 @@ public static class DuplicateGameRules
                    SameReleaseYear(first, second);
         }
 
-        // Titres différents mais même installation : variante de nom
-        // du même jeu (nom de dossier/exe contre vrai titre), sauf
-        // édition explicite différente déjà écartée par le conflit.
-        if (sameInstall && (sameExeName || sameCover ||
-                            OneTitleIsDerived(first, second)))
+        // Titres différents : variante de nom du même jeu seulement
+        // si les titres sont compatibles (l'un contient l'autre ou
+        // partagent un mot distinctif). Retour réel 25/12 22 h 08 :
+        // une copie Aniimo sous le dossier parent Steam était
+        // fusionnée avec Stumble Guys, Petit Planet avec Genshin
+        // Impact et Among Us avec Fortnite — les DEUX plaquettes
+        // disparaissaient. Un dossier parent de boutique et un nom
+        // d'exe dérivé ne prouvent jamais, à eux seuls, un doublon
+        // entre titres différents.
+        bool titlesCompatible = TitlesCompatible(firstTitle, secondTitle);
+        if (sameInstall && titlesCompatible &&
+            (sameExeName || sameCover || OneTitleIsDerived(first, second)))
             return true;
-        if (sameCover && sameExeName)
+        if (sameCover && sameExeName && titlesCompatible)
             return true;
         return false;
     }
@@ -270,6 +277,31 @@ public static class DuplicateGameRules
                 (game.InstallPath ?? string.Empty).TrimEnd('\\', '/')));
         var tokens = haystack.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return string.Join(' ', VariantTokens.Where(v => tokens.Contains(v)));
+    }
+
+    /// <summary>
+    /// Titres différents mais compatibles : l'un contient l'autre
+    /// (« genshin impact game » / « genshin impact ») ou ils
+    /// partagent un mot distinctif. « Aniimo » et « Stumble Guys »
+    /// ne sont jamais compatibles.
+    /// </summary>
+    private static bool TitlesCompatible(string firstTitle, string secondTitle)
+    {
+        string a = Compact(firstTitle);
+        string b = Compact(secondTitle);
+        if (a.Length == 0 || b.Length == 0)
+            return false;
+        if (a == b)
+            return true;
+        if (Math.Min(a.Length, b.Length) >= 4 &&
+            (a.Contains(b) || b.Contains(a)))
+            return true;
+        var firstTokens = firstTitle.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(t => t.Length >= 4 && !GenericTitles.Contains(t));
+        var secondTokens = secondTitle.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(t => t.Length >= 4 && !GenericTitles.Contains(t))
+            .ToHashSet(StringComparer.Ordinal);
+        return firstTokens.Any(secondTokens.Contains);
     }
 
     private static bool IsDistinctiveTitle(string canonicalTitle)
@@ -381,6 +413,7 @@ public static class DuplicateGameRules
                 return;
             if (isExecutable)
                 normalized = GameLibraryDiscoveryRules.WinDirectoryName(normalized);
+            normalized = CanonicalInstallRoot(normalized);
             if (normalized.Length > 0 && IsSpecificInstallPath(normalized) &&
                 !roots.Contains(normalized))
                 roots.Add(normalized);
@@ -390,6 +423,23 @@ public static class DuplicateGameRules
         return roots;
     }
 
+    /// <summary>
+    /// Racine d'installation canonique : les sous-dossiers binaires
+    /// (Binaries\Win64, Win64, bin, Content Xbox) remontent au
+    /// dossier du jeu. Aucune remontée arbitraire vers un dossier
+    /// parent de boutique : Steam, HoYoPlay ou Epic Games contiennent
+    /// plusieurs jeux distincts (bug réel 25/12 22 h 08).
+    /// </summary>
+    private static string CanonicalInstallRoot(string normalizedPath)
+    {
+        var segments = normalizedPath
+            .Split('\\', StringSplitOptions.RemoveEmptyEntries).ToList();
+        while (segments.Count > 2 &&
+               segments[^1] is "binaries" or "win64" or "win32" or "bin" or "content")
+            segments.RemoveAt(segments.Count - 1);
+        return string.Join("\\", segments);
+    }
+
     private static bool IsSpecificInstallPath(string normalizedPath)
     {
         var segments = normalizedPath.Split('\\', StringSplitOptions.RemoveEmptyEntries);
@@ -397,23 +447,31 @@ public static class DuplicateGameRules
             return false;
         string last = segments[^1];
         // Dossiers conteneurs de plusieurs jeux : jamais une racine
-        // d'installation d'un jeu précis.
+        // d'installation d'un jeu précis. Le dossier parent d'une
+        // boutique (Steam, HoYoPlay, Epic Games…) contient tous les
+        // jeux de la boutique : le traiter comme racine fusionnait
+        // des jeux distincts entre eux.
         return last is not ("games" or "jeux" or "common" or "steamapps"
             or "program files" or "program files (x86)" or "xboxgames"
             or "epic games" or "gog games" or "windowsapps" or "content"
-            or "binaries" or "win64" or "win32" or "bin");
+            or "binaries" or "win64" or "win32" or "bin"
+            or "steam" or "steamlibrary" or "hoyoplay" or "gog galaxy"
+            or "riot games" or "ea games" or "ubisoft game launcher"
+            or "battle.net" or "rockstar games" or "amazon games"
+            or "itch" or "apps" or "users" or "appdata" or "local"
+            or "roaming" or "desktop" or "downloads" or "documents"
+            or "microsoft" or "windows" or "xbox");
     }
 
     private static bool SameInstallRoot(GameEntry first, GameEntry second)
     {
+        // Égalité exacte de la racine canonique uniquement. Un
+        // préfixe ancêtre/descendant (dossier boutique parent contre
+        // dossier d'un jeu) ne prouve pas la même installation.
         foreach (string a in InstallRoots(first))
         foreach (string b in InstallRoots(second))
-        {
-            if (a == b ||
-                a.StartsWith(b + "\\", StringComparison.Ordinal) ||
-                b.StartsWith(a + "\\", StringComparison.Ordinal))
+            if (a == b)
                 return true;
-        }
         return false;
     }
 
@@ -654,28 +712,54 @@ public static class DuplicateGameRules
     }
 
     /// <summary>
-    /// Regroupe une liste en grappes de doublons (union-find) :
-    /// chaque grappe = un seul jeu. Utilisé pour la bibliothèque
-    /// existante, les candidats d'un scan et les sources découvertes.
+    /// Regroupe une liste en grappes de doublons : chaque grappe =
+    /// un seul jeu. Utilisé pour la bibliothèque existante, les
+    /// candidats d'un scan et les sources découvertes.
+    ///
+    /// Anti-chaînage (bug réel 25/12 22 h 08) : pas d'union-find
+    /// transitif. Une copie incomplète qui ressemblerait à deux jeux
+    /// distincts ne doit pas les fusionner en une seule grappe dont
+    /// une seule plaquette survivrait. Un jeu ne rejoint une grappe
+    /// que s'il est doublon de son représentant (premier membre) et
+    /// sans conflit d'identité avec aucun membre.
     /// </summary>
     public static List<List<GameEntry>> GroupDuplicates(
         IReadOnlyList<GameEntry> games)
     {
-        var parent = Enumerable.Range(0, games.Count).ToArray();
-        int Find(int i) => parent[i] == i ? i : parent[i] = Find(parent[i]);
-        void Union(int a, int b)
+        var groups = new List<List<GameEntry>>();
+        foreach (var game in games)
         {
-            int ra = Find(a), rb = Find(b);
-            if (ra != rb) parent[rb] = ra;
+            List<GameEntry>? target = null;
+            foreach (var group in groups)
+            {
+                var representative = group[0];
+                if (!AreDuplicates(representative, game))
+                    continue;
+                bool conflict = group.Any(member =>
+                    HasIdentityConflict(member, game,
+                        CanonicalTitle(member), CanonicalTitle(game)));
+                if (conflict)
+                    continue;
+                // Titre différent du représentant sans identité forte
+                // commune : variante admise seulement si elle est
+                // doublon de chaque membre, jamais un pont entre
+                // deux jeux distincts.
+                bool sameTitleAsRepresentative =
+                    Compact(CanonicalTitle(representative)) ==
+                    Compact(CanonicalTitle(game));
+                bool strongWithRepresentative = StrongIdentityKeys(representative)
+                    .Intersect(StrongIdentityKeys(game)).Any();
+                if (!sameTitleAsRepresentative && !strongWithRepresentative &&
+                    !group.All(member => AreDuplicates(member, game)))
+                    continue;
+                target = group;
+                break;
+            }
+            if (target is null)
+                groups.Add(new List<GameEntry> { game });
+            else
+                target.Add(game);
         }
-        for (int i = 0; i < games.Count; i++)
-        for (int j = i + 1; j < games.Count; j++)
-            if (AreDuplicates(games[i], games[j]))
-                Union(i, j);
-        return games
-            .Select((game, index) => (game, root: Find(index)))
-            .GroupBy(item => item.root)
-            .Select(group => group.Select(item => item.game).ToList())
-            .ToList();
+        return groups;
     }
 }

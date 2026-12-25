@@ -28,6 +28,12 @@ public class GameLibraryService
     public void Load()
     {
         Data = _database.LoadLibrary();
+        // Auto-réparation v1.1 corrigée : une plaquette confirmée
+        // disparue par une fusion fautive (retour réel 25/12 22 h 08,
+        // Aniimo/Meccha/Petit Planet/Among Us absents) est restaurée
+        // depuis le registre caché, exactement une fois. Un retrait
+        // explicite (removed/ignoré/refusé) n'est jamais ressuscité.
+        RestoreMissingSeenGames();
         // Registre caché des titres vus (v1.1) : les jeux déjà en
         // bibliothèque y sont notés, pour reconnaître une deuxième
         // copie du même titre dès le prochain scan, même si elle
@@ -44,6 +50,16 @@ public class GameLibraryService
         string title = DuplicateGameRules.CanonicalTitle(game);
         if (title.Length == 0)
             return;
+        // Un retrait explicite ne se dégrade jamais en simple
+        // doublon : sinon une autre copie pourrait restaurer le jeu
+        // retiré par Liam au scan suivant.
+        var prior = Data.SeenGames.FirstOrDefault(r =>
+            SamePath(r.ExecutablePath, game.ExecutablePath));
+        if (prior is { State: "removed" } && state == "duplicate")
+        {
+            state = "removed";
+            keptPath = null;
+        }
         var record = new SeenGameRecord
         {
             CanonicalTitle = title,
@@ -60,7 +76,10 @@ public class GameLibraryService
             PlatformGameId = game.PlatformGameId,
             IgdbGameId = game.IgdbGameId,
             CoverImageUrl = game.CoverImageUrl,
-            IsManuallyAdded = game.IsManuallyAdded
+            CoverImagePath = game.CoverImagePath,
+            IsManuallyAdded = game.IsManuallyAdded,
+            IsPinned = game.IsPinned,
+            DiscoverySource = game.DiscoverySource
         };
         _database.UpsertSeenGame(record);
         var existing = Data.SeenGames.FirstOrDefault(r =>
@@ -80,8 +99,140 @@ public class GameLibraryService
             existing.PlatformGameId ??= record.PlatformGameId;
             existing.IgdbGameId ??= record.IgdbGameId;
             existing.CoverImageUrl ??= record.CoverImageUrl;
+            existing.CoverImagePath ??= record.CoverImagePath;
             existing.IsManuallyAdded |= record.IsManuallyAdded;
+            existing.IsPinned |= record.IsPinned;
+            existing.DiscoverySource ??= record.DiscoverySource;
+            existing.InstallPath ??= record.InstallPath;
+            existing.InstalledPublisher ??= record.InstalledPublisher;
         }
+    }
+
+    /// <summary>
+    /// Restaure les plaquettes confirmées disparues alors que le
+    /// registre caché les note encore « present » (fusion fautive
+    /// v1.1, retour réel 25/12 22 h 08). Exactement une plaquette
+    /// par jeu : si un doublon du titre est déjà en bibliothèque, ou
+    /// si un retrait explicite existe (removed, ou décision
+    /// ignoré/refusé sur l'accès gardé), rien n'est restauré.
+    /// Lanceurs, fausse application et faux positifs établis ne
+    /// reviennent pas non plus. Retourne le nombre restauré.
+    /// </summary>
+    public int RestoreMissingSeenGames()
+    {
+        int restored = 0;
+        var present = Data.SeenGames
+            .Where(r => r.State == "present")
+            .OrderByDescending(r =>
+                DuplicateGameRules.LaunchPreferenceScore(r.ToGameEntry()))
+            .ToList();
+        foreach (var record in present)
+        {
+            var entry = record.ToGameEntry();
+            if (string.IsNullOrWhiteSpace(entry.ExecutablePath) ||
+                string.IsNullOrWhiteSpace(entry.Name))
+                continue;
+            if (Data.Games.Any(g =>
+                    DuplicateGameRules.AreDuplicates(g, entry)))
+                continue; // déjà une plaquette pour ce jeu
+            if (HasRemovedTombstone(entry))
+                continue; // retrait explicite de Liam : jamais ressuscité
+            if (GetDecision(entry.ExecutablePath) is
+                    GameDecisionKind.Ignored or GameDecisionKind.Rejected)
+                continue; // nettoyage/choix durable sur cet accès
+            if (PlatformLauncherRules.IsPlatformLauncher(entry) ||
+                SelfApplicationRules.IsSelfApplication(entry) ||
+                NonGameSignalRules.IsEstablishedNonGame(entry))
+                continue;
+            // Fusionner les autres accès connus du même jeu
+            // (jaquette locale, épinglage, manuel, ids) dans la
+            // plaquette restaurée, sans créer de deuxième copie.
+            foreach (var other in Data.SeenGames.Where(r =>
+                         !SamePath(r.ExecutablePath, entry.ExecutablePath) &&
+                         r.State != "removed" &&
+                         DuplicateGameRules.AreDuplicates(r.ToGameEntry(), entry)))
+                DuplicateGameRules.MergeInto(entry, other.ToGameEntry());
+            entry.Id = Guid.NewGuid().ToString();
+            entry.IsInstalled = true;
+            if (string.IsNullOrWhiteSpace(entry.ExecutableName))
+                entry.ExecutableName =
+                    GameLibraryDiscoveryRules.WinFileName(entry.ExecutablePath);
+            Data.Games.Add(entry);
+            _database.UpsertGame(entry);
+            RecordDecision(entry.ExecutablePath,
+                GameDecisionKind.Confirmed, entry.Name);
+            RegisterSeenGame(entry, "present", entry.ExecutablePath);
+            restored++;
+        }
+        if (restored > 0)
+            Data.LastSaved = DateTime.Now;
+        return restored;
+    }
+
+    /// <summary>Retrait explicite durable pour ce titre/jeu.</summary>
+    public bool HasRemovedTombstone(GameEntry candidate) =>
+        Data.SeenGames.Any(r => r.State == "removed" &&
+            DuplicateGameRules.AreDuplicates(r.ToGameEntry(), candidate));
+
+    /// <summary>
+    /// Le jeu est de nouveau présent (ajout manuel explicite ou
+    /// plaquette déjà là) : les anciens tombstones « removed » du
+    /// même titre deviennent de simples copies écartées, pour ne
+    /// pas empoisonner les scans suivants.
+    /// </summary>
+    private void ClearRemovedTombstones(GameEntry kept)
+    {
+        foreach (var record in Data.SeenGames.Where(r =>
+                     r.State == "removed" &&
+                     DuplicateGameRules.AreDuplicates(r.ToGameEntry(), kept)))
+        {
+            record.State = "duplicate";
+            record.KeptExecutablePath = kept.ExecutablePath;
+            _database.UpsertSeenGame(record);
+        }
+    }
+
+    /// <summary>
+    /// Candidat de scan pour un jeu disparu : le registre note une
+    /// copie present/duplicate, mais aucune plaquette n'est en
+    /// bibliothèque et aucun retrait explicite n'existe. Ce n'est
+    /// pas un doublon à écarter, c'est le jeu manquant à restaurer
+    /// (et à compter ajouté). Prépare le candidat en levant la
+    /// décision « ignoré » posée par l'ancienne suppression de
+    /// doublon ; un refus explicite reste toujours respecté.
+    /// </summary>
+    public bool PrepareMissingSeenGameCandidate(GameEntry candidate)
+    {
+        if (string.IsNullOrWhiteSpace(candidate.ExecutablePath))
+            return false;
+        if (GetDecision(candidate.ExecutablePath) == GameDecisionKind.Rejected)
+            return false;
+        if (Data.Games.Any(g =>
+                DuplicateGameRules.AreDuplicates(g, candidate)))
+            return false; // déjà une plaquette : vrai doublon
+        if (HasRemovedTombstone(candidate))
+            return false; // retrait explicite : jamais restauré tout seul
+        var staleSeen = Data.SeenGames.Where(r =>
+            r.State is "present" or "duplicate" &&
+            DuplicateGameRules.AreDuplicates(r.ToGameEntry(), candidate)).ToList();
+        if (staleSeen.Count == 0)
+            return false;
+        // Décision « ignoré » sur cet accès exact : levée seulement
+        // si le registre prouve qu'elle vient d'une suppression de
+        // doublon (state=duplicate). Un ignorer explicite sur
+        // l'accès gardé (present) ou sur un accès inconnu reste
+        // durable et ne restaure rien.
+        if (GetDecision(candidate.ExecutablePath) == GameDecisionKind.Ignored &&
+            !staleSeen.Any(r => r.State == "duplicate" &&
+                SamePath(r.ExecutablePath, candidate.ExecutablePath)))
+            return false;
+        if (PlatformLauncherRules.IsPlatformLauncher(candidate) ||
+            SelfApplicationRules.IsSelfApplication(candidate) ||
+            NonGameSignalRules.IsEstablishedNonGame(candidate))
+            return false;
+        if (GetDecision(candidate.ExecutablePath) == GameDecisionKind.Ignored)
+            RemoveApplicationDecision(candidate.ExecutablePath);
+        return true;
     }
 
     /// <summary>
@@ -99,7 +250,26 @@ public class GameLibraryService
         foreach (var seen in Data.SeenGames)
         {
             var seenEntry = seen.ToGameEntry();
-            if (DuplicateGameRules.AreDuplicates(seenEntry, candidate))
+            if (!DuplicateGameRules.AreDuplicates(seenEntry, candidate))
+                continue;
+            // Retrait explicite : bloque toujours.
+            if (seen.State == "removed")
+            {
+                known = seenEntry;
+                return true;
+            }
+            // Copie écartée/present : bloque seulement si la
+            // plaquette gardée est réellement en bibliothèque.
+            // Registre orphelin (gardée disparue par le bug v1.1) :
+            // le candidat est le jeu manquant à restaurer, pas un
+            // doublon à supprimer une deuxième fois.
+            bool keptInLibrary =
+                (!string.IsNullOrWhiteSpace(seen.KeptExecutablePath) &&
+                 Data.Games.Any(g => SamePath(
+                     g.ExecutablePath, seen.KeptExecutablePath))) ||
+                Data.Games.Any(g => SamePath(
+                    g.ExecutablePath, seen.ExecutablePath));
+            if (keptInLibrary)
             {
                 known = seenEntry;
                 return true;
@@ -127,13 +297,13 @@ public class GameLibraryService
             _database.UpsertGame(kept);
             RegisterSeenGame(kept, "present", kept.ExecutablePath);
         }
+        if (kept is null && !HasRemovedTombstone(candidate))
+            return false; // registre orphelin : jeu manquant, pas un doublon
         if (!string.IsNullOrWhiteSpace(candidate.ExecutablePath) &&
             (kept is null || !SamePath(candidate.ExecutablePath, kept.ExecutablePath)))
         {
             IgnoreApplication(candidate.ExecutablePath, candidate.Name);
-            bool removed = kept is null && Data.SeenGames.Any(r =>
-                r.State == "removed" &&
-                DuplicateGameRules.AreDuplicates(r.ToGameEntry(), candidate));
+            bool removed = kept is null;
             RegisterSeenGame(candidate, removed ? "removed" : "duplicate",
                 kept?.ExecutablePath ?? known.ExecutablePath);
         }
@@ -177,17 +347,6 @@ public class GameLibraryService
             return false;
         }
 
-        // Jeu retiré explicitement par l'utilisateur : une autre
-        // copie du même titre ne le ré-ajoute pas toute seule. Un
-        // ajout manuel explicite, lui, fait foi et réactive le jeu.
-        if (!game.IsManuallyAdded &&
-            Data.SeenGames.Any(r => r.State == "removed" &&
-                DuplicateGameRules.AreDuplicates(r.ToGameEntry(), game)))
-        {
-            SuppressDuplicateCandidate(game);
-            return false;
-        }
-
         // Deuxième copie du même jeu (v1.1, toutes sources) : un
         // seul jeu reste, l'accès le plus fiable est gardé,
         // jaquette/épinglage/manuel fusionnés, copie écartée ignorée
@@ -211,6 +370,9 @@ public class GameLibraryService
                 _database.UpsertGame(duplicate);
             }
             RegisterSeenGame(kept, "present", kept.ExecutablePath);
+            // Plaquette présente : un ancien tombstone du même titre
+            // est périmé, il ne doit pas supprimer la gardée ensuite.
+            ClearRemovedTombstones(kept);
             if (!string.IsNullOrWhiteSpace(dropped.ExecutablePath) &&
                 !SamePath(dropped.ExecutablePath, kept.ExecutablePath))
             {
@@ -223,9 +385,20 @@ public class GameLibraryService
             return false;
         }
 
+        // Jeu retiré explicitement par l'utilisateur : une autre
+        // copie du même titre ne le ré-ajoute pas toute seule. Un
+        // ajout manuel explicite, lui, fait foi et réactive le jeu.
+        if (!game.IsManuallyAdded && HasRemovedTombstone(game))
+        {
+            SuppressDuplicateCandidate(game);
+            return false;
+        }
+
         Data.Games.Add(game);
         _database.UpsertGame(game);
         RegisterSeenGame(game, "present", game.ExecutablePath);
+        if (game.IsManuallyAdded)
+            ClearRemovedTombstones(game);
         if (!string.IsNullOrWhiteSpace(game.ExecutablePath))
             RecordDecision(game.ExecutablePath, GameDecisionKind.Confirmed, game.Name);
         Data.LastSaved = DateTime.Now;
@@ -339,6 +512,24 @@ public class GameLibraryService
     }
 
     /// <summary>
+    /// Retire cette occurrence exacte de la bibliothèque. La ligne
+    /// base n'est supprimée que si aucune autre plaquette ne porte
+    /// le même Id (collision héritée entre copies) : la plaquette
+    /// gardée d'une fusion ne peut pas être tuée par l'Id du doublon.
+    /// </summary>
+    private bool RemoveExactGame(GameEntry game)
+    {
+        int index = Data.Games.FindIndex(g => ReferenceEquals(g, game));
+        if (index < 0)
+            return false;
+        Data.Games.RemoveAt(index);
+        if (!Data.Games.Any(g => g.Id == game.Id))
+            _database.DeleteGame(game.Id);
+        Data.LastSaved = DateTime.Now;
+        return true;
+    }
+
+    /// <summary>
     /// Retrait explicite par l'utilisateur (Paramètres) : la
     /// plaquette part, son chemin est ignoré durablement et le
     /// registre caché note le titre « removed » pour qu'une autre
@@ -386,7 +577,11 @@ public class GameLibraryService
             foreach (var duplicate in ordered.Skip(1))
             {
                 DuplicateGameRules.MergeInto(kept, duplicate);
-                if (RemoveGame(duplicate.Id))
+                // Suppression de l'objet exact, jamais par Id seul :
+                // une collision d'id héritée entre copies faisait
+                // supprimer la plaquette gardée (ou laissait les
+                // deux). La gardée survit toujours à la fusion.
+                if (RemoveExactGame(duplicate))
                     removed++;
                 if (!string.IsNullOrWhiteSpace(duplicate.ExecutablePath) &&
                     !SamePath(duplicate.ExecutablePath, kept.ExecutablePath))
@@ -395,11 +590,14 @@ public class GameLibraryService
                     RegisterSeenGame(duplicate, "duplicate", kept.ExecutablePath);
                 }
             }
-            // La plaquette gardée prend la place de la première copie.
+            // La plaquette gardée prend la place de la première copie
+            // et est réécrite en base : exactement une plaquette par
+            // grappe, jamais zéro, jamais deux.
             Data.Games.Remove(kept);
             Data.Games.Insert(Math.Min(firstIndex, Data.Games.Count), kept);
             _database.UpsertGame(kept);
             RegisterSeenGame(kept, "present", kept.ExecutablePath);
+            ClearRemovedTombstones(kept);
             if (!string.IsNullOrWhiteSpace(kept.ExecutablePath))
                 RecordDecision(kept.ExecutablePath, GameDecisionKind.Confirmed, kept.Name);
         }

@@ -35,6 +35,17 @@ L'exécutable public s'appelle `Launcher.exe`, nom affiché personnalisable.
 - Un jeu retiré dans les paramètres ne revient pas tout seul sous
   une autre copie du même titre ; un ajout manuel explicite reste
   possible et réactive le jeu.
+- **Correction du 25/12 au soir, même numéro v1.1.0** : la première
+  déduplication pouvait fusionner des jeux distincts via le dossier
+  parent de leur boutique (Steam, HoYoPlay, Epic Games…) et faire
+  disparaître les deux plaquettes — Aniimo, Meccha Chameleon, Petit
+  Planet et Among Us chez Liam. Désormais : racine d'installation
+  exacte uniquement, aucun chaînage transitif entre jeux distincts,
+  suppression de la copie exacte sans jamais tuer la plaquette
+  gardée, et restauration exactement une fois des jeux confirmés
+  disparus depuis le registre caché (au chargement ou au scan,
+  comptés honnêtement). Un retrait explicite dans les paramètres
+  reste définitif et n'est jamais ressuscité.
 
 Guide dans le `README.md` et dans la description des anciennes
 versions.

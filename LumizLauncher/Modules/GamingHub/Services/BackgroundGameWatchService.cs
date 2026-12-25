@@ -70,14 +70,21 @@ public static class GameScanPlanner
             .Where(app => !string.IsNullOrWhiteSpace(app.ExecutablePath))
             // L'application elle-même n'est jamais un candidat (v0.9.9).
             .Where(app => !SelfApplicationRules.IsSelfApplication(app))
-            .Where(app => fullReindex
-                ? !library.IsRejected(app.ExecutablePath) &&
-                  !library.IsIgnored(app.ExecutablePath)
-                // Incrémental : inconnus seulement, plus — une seule fois,
-                // reclassification v0.8.2 — les anciens reportés, qui ne
-                // sont pas une réponse de l'utilisateur.
-                : !library.IsKnown(app.ExecutablePath) ||
-                  (includeDeferred && library.IsDeferred(app.ExecutablePath)))
+            .Where(app =>
+                // Jeu manquant du registre caché (plaquette disparue
+                // par le bug v1.1, aucun retrait explicite) : candidat
+                // de restauration même si son accès était confirmé ou
+                // ignoré comme doublon, pour revenir exactement une
+                // fois et être compté ajouté.
+                library.PrepareMissingSeenGameCandidate(app) ||
+                (fullReindex
+                    ? !library.IsRejected(app.ExecutablePath) &&
+                      !library.IsIgnored(app.ExecutablePath)
+                    // Incrémental : inconnus seulement, plus — une seule fois,
+                    // reclassification v0.8.2 — les anciens reportés, qui ne
+                    // sont pas une réponse de l'utilisateur.
+                    : !library.IsKnown(app.ExecutablePath) ||
+                      (includeDeferred && library.IsDeferred(app.ExecutablePath))))
             .GroupBy(app => LumizDatabase.NormalizePath(app.ExecutablePath))
             .Select(group => group.First())
             .ToList();

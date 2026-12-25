@@ -290,7 +290,275 @@ public sealed class V110Tests : IDisposable
         Assert.Contains(reloaded.Data.SeenGames,
             r => r.CanonicalTitle == "aniimo" && r.State == "present" &&
                  r.IgdbGameId == "98765");
-        Assert.Equal(7, LumizDatabase.CurrentSchemaVersion);
+        Assert.Equal(8, LumizDatabase.CurrentSchemaVersion);
+    }
+
+    [Fact]
+    public void PhotoLibrary_DistinctGamesAndCopies_ExactlyOnePlaquetteEach()
+    {
+        // Régression retour réel 25/12 22 h 08 : après la v1.1, il ne
+        // restait que Stumble Guys, What The Golf?, Roblox, Minecraft,
+        // Fortnite et Genshin Impact. Aniimo, Meccha Chameleon, Petit
+        // Planet et Among Us avaient disparu — les DEUX copies. Les
+        // copies incomplètes vivaient sous le dossier parent de la
+        // boutique (Steam, HoYoPlay, Epic Games) : ce dossier parent
+        // ne doit jamais fusionner des jeux distincts entre eux.
+        var library = NewLibrary("photo.db");
+        GameEntry Copy(string name, string exe, string install) => new()
+        {
+            Name = name,
+            ExecutablePath = exe,
+            InstallPath = install,
+            DiscoverySource = "Registre"
+        };
+        var games = new List<GameEntry>
+        {
+            SteamGame("Stumble Guys", "Stumble Guys", "1677740"),
+            SteamGame("Aniimo", "Aniimo", "1234560"),
+            SteamGame("Meccha Chameleon", "Meccha Chameleon", "2345670"),
+            new()
+            {
+                Name = "What The Golf?",
+                ExecutablePath = @"C:\GOG Games\What The Golf\WhatTheGolf.exe",
+                InstallPath = @"C:\GOG Games\What The Golf",
+                Platform = "GOG", PlatformGameId = "123", DiscoverySource = "GOG"
+            },
+            new()
+            {
+                Name = "Roblox",
+                ExecutablePath = @"C:\Users\Liam\AppData\Local\Roblox\Versions\version-1\RobloxPlayerBeta.exe",
+                InstallPath = @"C:\Users\Liam\AppData\Local\Roblox\Versions\version-1",
+                Platform = "Dossier portable", DiscoverySource = "Dossier portable"
+            },
+            new()
+            {
+                Name = "Petit Planet",
+                ExecutablePath = @"C:\Program Files\HoYoPlay\games\Petit Planet\PetitPlanet.exe",
+                InstallPath = @"C:\Program Files\HoYoPlay\games\Petit Planet",
+                Platform = "HoYoPlay", DiscoverySource = "HoYoPlay"
+            },
+            new()
+            {
+                Name = "Minecraft",
+                ExecutablePath = @"C:\XboxGames\Minecraft\Content\Minecraft.Windows.exe",
+                InstallPath = @"C:\XboxGames\Minecraft\Content",
+                Platform = "Xbox", DiscoverySource = "Xbox"
+            },
+            new()
+            {
+                Name = "Among Us",
+                ExecutablePath = @"C:\Program Files\Epic Games\AmongUs\Among Us.exe",
+                InstallPath = @"C:\Program Files\Epic Games\AmongUs",
+                Platform = "IGDB", DiscoverySource = "Registre"
+            },
+            new()
+            {
+                Name = "Fortnite",
+                ExecutablePath = @"C:\Program Files\Epic Games\Fortnite\FortniteGame\Binaries\Win64\FortniteClient-Win64-Shipping.exe",
+                InstallPath = @"C:\Program Files\Epic Games\Fortnite",
+                Platform = "Epic Games", PlatformGameId = "Fortnite",
+                DiscoverySource = "Epic Games"
+            },
+            new()
+            {
+                Name = "Genshin Impact",
+                ExecutablePath = @"C:\Program Files\HoYoPlay\games\Genshin Impact game\GenshinImpact.exe",
+                InstallPath = @"C:\Program Files\HoYoPlay\games\Genshin Impact game",
+                Platform = "HoYoPlay", DiscoverySource = "HoYoPlay"
+            },
+            // Deuxièmes copies incomplètes, sous le dossier parent boutique.
+            Copy("Stumble Guys", @"C:\SteamLibrary\StumbleGuys.exe", @"C:\SteamLibrary"),
+            Copy("Aniimo", @"C:\SteamLibrary\Aniimo.exe", @"C:\SteamLibrary"),
+            Copy("Meccha Chameleon", @"C:\SteamLibrary\MecchaChameleon.exe", @"C:\SteamLibrary"),
+            Copy("Petit Planet", @"C:\Program Files\HoYoPlay\PetitPlanet.exe", @"C:\Program Files\HoYoPlay"),
+            Copy("Among Us", @"C:\Program Files\Epic Games\AmongUs.exe", @"C:\Program Files\Epic Games"),
+            Copy("Minecraft Launcher",
+                @"C:\Program Files (x86)\Minecraft Launcher\MinecraftLauncher.exe",
+                @"C:\Program Files (x86)\Minecraft Launcher")
+        };
+        foreach (var game in games)
+            library.Data.Games.Add(game);
+        library.Save(); // plaquettes persistées, comme la vraie bibliothèque
+
+        library.MergeDuplicateGames();
+
+        var names = library.Data.Games.Select(g => g.Name)
+            .OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        Assert.Equal(new[]
+        {
+            "Among Us", "Aniimo", "Fortnite", "Genshin Impact",
+            "Meccha Chameleon", "Minecraft", "Petit Planet", "Roblox",
+            "Stumble Guys", "What The Golf?"
+        }, names);
+        Assert.Equal(10, library.GamesForDisplay().Count);
+        // Idempotent : un deuxième passage ne retire plus rien.
+        Assert.Equal(0, library.MergeDuplicateGames());
+        Assert.Equal(10, library.Data.Games.Count);
+        // Et après rechargement complet, toujours exactement une
+        // plaquette par jeu, compteur compris.
+        var reloaded = NewLibrary("photo.db");
+        reloaded.MergeDuplicateGames();
+        Assert.Equal(10, reloaded.Data.Games.Count);
+        Assert.Equal(10, reloaded.GamesForDisplay().Count);
+    }
+
+    [Theory]
+    [InlineData("Aniimo", "Stumble Guys")]
+    [InlineData("Petit Planet", "Genshin Impact")]
+    [InlineData("Among Us", "Fortnite")]
+    public void DistinctGames_SameParentStoreFolder_AreNotDuplicates(
+        string first, string second)
+    {
+        var copy = RegistryCopy(first,
+            $@"C:\SteamLibrary\{first.Replace(" ", "")}.exe");
+        copy.InstallPath = @"C:\SteamLibrary";
+        var other = SteamGame(second, second, "999");
+        Assert.False(DuplicateGameRules.AreDuplicates(copy, other));
+        Assert.False(DuplicateGameRules.AreDuplicates(other, copy));
+    }
+
+    [Fact]
+    public void GroupDuplicates_BridgeCopy_DoesNotChainDistinctGames()
+    {
+        var stumble = SteamGame("Stumble Guys", "Stumble Guys", "1677740");
+        var aniimoCopy = RegistryCopy("Aniimo", @"C:\SteamLibrary\Aniimo.exe");
+        aniimoCopy.InstallPath = @"C:\SteamLibrary";
+        var aniimo = SteamGame("Aniimo", "Aniimo", "1234560");
+        var groups = DuplicateGameRules.GroupDuplicates(
+            new[] { stumble, aniimoCopy, aniimo });
+        Assert.Equal(2, groups.Count);
+        Assert.Contains(groups, g => g.Count == 1 && g[0].Name == "Stumble Guys");
+        Assert.Contains(groups, g => g.Count == 2 &&
+            g.All(x => x.Name == "Aniimo"));
+    }
+
+    [Fact]
+    public void MergeDuplicateGames_SameIdCopies_KeepsExactlyOneAfterReload()
+    {
+        var library = NewLibrary("same-id.db");
+        var kept = SteamGame("Aniimo", "Aniimo", "1234560");
+        var copy = RegistryCopy("Aniimo", @"D:\Jeux\Aniimo\Aniimo.exe");
+        copy.Id = kept.Id; // collision d'id héritée : ne doit pas tuer la gardée
+        library.Data.Games.Add(kept);
+        library.Data.Games.Add(copy);
+        library.MergeDuplicateGames();
+        Assert.Single(library.Data.Games);
+        var reloaded = NewLibrary("same-id.db");
+        Assert.Single(reloaded.Data.Games);
+        Assert.Equal("Aniimo", reloaded.Data.Games[0].Name);
+    }
+
+    [Fact]
+    public void MissingGame_StaleRegistryDuplicate_ScanRestoresAndCounts()
+    {
+        // État laissé par le bug : plaquette gardée disparue, registre
+        // « present » + « duplicate », copie ignorée. Le scan doit
+        // restaurer exactement une plaquette et la compter ajoutée,
+        // pas écarter la copie comme doublon d'un jeu absent.
+        var library = NewLibrary("missing.db");
+        var kept = SteamGame("Aniimo", "Aniimo", "1234560");
+        Assert.True(library.AddGame(kept));
+        var copy = RegistryCopy("Aniimo", @"D:\Jeux\Aniimo\Aniimo.exe");
+        Assert.True(library.SuppressDuplicateCandidate(copy));
+        Assert.True(library.RemoveGame(kept.Id)); // disparition bug, pas un retrait Liam
+        Assert.Empty(library.Data.Games);
+
+        var reloaded = NewLibrary("missing.db");
+        // Restauration dès le chargement depuis le registre confirmé…
+        Assert.Single(reloaded.Data.Games);
+        Assert.Equal("Aniimo", reloaded.Data.Games[0].Name);
+        // …et le scan ne crée pas de deuxième plaquette.
+        Assert.Empty(GameScanPlanner.SelectCandidates(new[] { copy }, reloaded));
+        Assert.Single(reloaded.Data.Games);
+    }
+
+    [Fact]
+    public void MissingGame_OnlyDuplicateRegistry_ScanCandidateRestoresCounted()
+    {
+        var library = NewLibrary("missing-copy.db");
+        var kept = SteamGame("Meccha Chameleon", "Meccha Chameleon", "2345670");
+        Assert.True(library.AddGame(kept));
+        var copy = RegistryCopy("Meccha Chameleon", @"D:\Jeux\Meccha\MecchaChameleon.exe");
+        Assert.True(library.SuppressDuplicateCandidate(copy));
+        Assert.True(library.RemoveGame(kept.Id));
+        // Simule un registre où seule la ligne duplicate subsiste.
+        library.Data.SeenGames.RemoveAll(r => r.State == "present");
+
+        var candidates = GameScanPlanner.SelectCandidates(new[] { copy }, library);
+        var candidate = Assert.Single(candidates);
+        var counters = GameScanService.ApplyResults(
+            library,
+            new[]
+            {
+                (candidate, new GameRecognitionResult
+                {
+                    Decision = GameRecognitionDecision.Game,
+                    Confidence = 0.98,
+                    Reason = "Certain",
+                    MatchedGame = candidate
+                })
+            },
+            inspected: 1);
+        Assert.Equal(1, counters.Added);
+        Assert.Single(library.Data.Games);
+    }
+
+    [Fact]
+    public void RemovedGame_ExplicitTombstone_ScanNeverRestores()
+    {
+        var library = NewLibrary("removed.db");
+        var game = SteamGame("Petit Planet", "Petit Planet", "555");
+        Assert.True(library.AddGame(game));
+        Assert.True(library.RemoveGameAndSuppress(game.Id));
+        var copy = RegistryCopy("Petit Planet", @"D:\Jeux\PetitPlanet\PetitPlanet.exe");
+        Assert.Empty(GameScanPlanner.SelectCandidates(new[] { copy }, library));
+        Assert.False(library.AddGame(copy));
+        var reloaded = NewLibrary("removed.db");
+        Assert.Empty(reloaded.Data.Games);
+        Assert.Empty(GameScanPlanner.SelectCandidates(new[] { copy }, reloaded));
+    }
+
+    [Fact]
+    public void ManualReaddAfterRemoved_ClearsTombstone_GameStaysSingle()
+    {
+        var library = NewLibrary("manual-readd.db");
+        var game = SteamGame("Among Us", "Among Us", "945360");
+        Assert.True(library.AddGame(game));
+        Assert.True(library.RemoveGameAndSuppress(game.Id));
+        var manual = RegistryCopy("Among Us", @"D:\Jeux\AmongUs\Among Us.exe");
+        manual.IsManuallyAdded = true;
+        Assert.True(library.AddGame(manual));
+        var copy = RegistryCopy("Among Us", @"E:\Games\AmongUs\Among Us.exe");
+        Assert.False(library.AddGame(copy));
+        Assert.Single(library.Data.Games);
+        Assert.DoesNotContain(library.Data.SeenGames,
+            r => r.CanonicalTitle == "among us" && r.State == "removed");
+        var reloaded = NewLibrary("manual-readd.db");
+        Assert.Single(reloaded.Data.Games);
+    }
+
+    [Fact]
+    public void ApplyResults_DuplicateConfirmed_CountsSkippedNotAdded()
+    {
+        var library = NewLibrary();
+        Assert.True(library.AddGame(SteamGame("Aniimo", "Aniimo", "1234560")));
+        var copy = RegistryCopy("Aniimo", @"D:\Jeux\Aniimo\Aniimo.exe");
+        var counters = GameScanService.ApplyResults(
+            library,
+            new[]
+            {
+                (copy, new GameRecognitionResult
+                {
+                    Decision = GameRecognitionDecision.Game,
+                    Confidence = 0.98,
+                    Reason = "Certain",
+                    MatchedGame = copy
+                })
+            },
+            inspected: 1);
+        Assert.Equal(0, counters.Added);
+        Assert.Equal(1, counters.Skipped);
+        Assert.Single(library.Data.Games);
     }
 
     [Fact]

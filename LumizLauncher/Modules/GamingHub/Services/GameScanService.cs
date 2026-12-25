@@ -285,6 +285,13 @@ public static class GameScanService
                         added++;
                         notifyAdded?.Invoke(confirmed);
                     }
+                    else
+                    {
+                        // Doublon confirmé fusionné dans la plaquette
+                        // gardée : compté ignoré, jamais ajouté, pour
+                        // des compteurs honnêtes qui bouclent.
+                        skipped++;
+                    }
                     break;
 
                 case GameRecognitionDecision.Unavailable:
@@ -299,7 +306,10 @@ public static class GameScanService
 
                 default: // NeedsReview, ou Game pas assez certain : doute réel.
                     if (inLibrary)
+                    {
+                        skipped++;
                         break;
+                    }
                     bool wasDeferred = existing == GameDecisionKind.Deferred;
                     library.DeferApplication(path, application.Name);
                     uncertain++;

@@ -17,7 +17,7 @@ namespace LumizLauncher.Core.Data;
 /// </summary>
 public sealed class LumizDatabase
 {
-    public const int CurrentSchemaVersion = 7;
+    public const int CurrentSchemaVersion = 8;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -95,6 +95,7 @@ public sealed class LumizDatabase
             if (version < 5) CreateSchemaV5(connection, tx);
             if (version < 6) CreateSchemaV6(connection, tx);
             if (version < 7) CreateSchemaV7(connection, tx);
+            if (version < 8) CreateSchemaV8(connection, tx);
             using (var cmd = connection.CreateCommand())
             {
                 cmd.Transaction = tx;
@@ -362,6 +363,41 @@ public sealed class LumizDatabase
                 """;
             cmd.ExecuteNonQuery();
         }
+    }
+
+    private static void CreateSchemaV8(SqliteConnection c, SqliteTransaction tx)
+    {
+        // v1.1 corrigée (retour réel 25/12 22 h 08) : le registre
+        // caché garde aussi jaquette locale, épinglage et source de
+        // découverte, pour restaurer fidèlement une plaquette
+        // disparue par une fusion fautive — exactement une, sans
+        // ressusciter un retrait explicite (state='removed').
+        bool hasTable = false;
+        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var check = c.CreateCommand())
+        {
+            check.Transaction = tx;
+            check.CommandText =
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='seen_game_registry';";
+            hasTable = Convert.ToInt64(check.ExecuteScalar() ?? 0L,
+                CultureInfo.InvariantCulture) > 0;
+            if (!hasTable) return;
+            check.CommandText = "PRAGMA table_info(seen_game_registry);";
+            using var reader = check.ExecuteReader();
+            while (reader.Read()) columns.Add(reader.GetString(1));
+        }
+        using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
+        var sql = new System.Text.StringBuilder();
+        if (!columns.Contains("cover_image_path"))
+            sql.Append("ALTER TABLE seen_game_registry ADD COLUMN cover_image_path TEXT;");
+        if (!columns.Contains("is_pinned"))
+            sql.Append("ALTER TABLE seen_game_registry ADD COLUMN is_pinned INTEGER NOT NULL DEFAULT 0;");
+        if (!columns.Contains("discovery_source"))
+            sql.Append("ALTER TABLE seen_game_registry ADD COLUMN discovery_source TEXT;");
+        if (sql.Length == 0) return;
+        cmd.CommandText = sql.ToString();
+        cmd.ExecuteNonQuery();
     }
 
     /// <summary>
@@ -648,8 +684,12 @@ public sealed class LumizDatabase
                 PlatformGameId = S("platform_game_id"),
                 IgdbGameId = S("igdb_game_id"),
                 CoverImageUrl = S("cover_image_url"),
+                CoverImagePath = S("cover_image_path"),
                 IsManuallyAdded = r["is_manually_added"] is not DBNull &&
-                    Convert.ToInt64(r["is_manually_added"], CultureInfo.InvariantCulture) != 0
+                    Convert.ToInt64(r["is_manually_added"], CultureInfo.InvariantCulture) != 0,
+                IsPinned = r["is_pinned"] is not DBNull &&
+                    Convert.ToInt64(r["is_pinned"], CultureInfo.InvariantCulture) != 0,
+                DiscoverySource = S("discovery_source")
             });
         return list;
     }
@@ -678,9 +718,11 @@ public sealed class LumizDatabase
                   kept_executable_path,state,install_path,publisher,developer,
                   installed_publisher,release_year,platform,platform_game_id,
                   igdb_game_id,cover_image_url,is_manually_added,
+                  cover_image_path,is_pinned,discovery_source,
                   first_seen_at,last_seen_at)
                 VALUES($norm,$title,$exe,$name,$kept,$state,$install,$pub,$dev,
-                  $ipub,$year,$platform,$pgid,$igdbid,$cover,$manual,$now,$now)
+                  $ipub,$year,$platform,$pgid,$igdbid,$cover,$manual,
+                  $coverpath,$pinned,$source,$now,$now)
                 ON CONFLICT(normalized_path) DO UPDATE SET
                   canonical_title=excluded.canonical_title,
                   executable_path=excluded.executable_path,
@@ -697,6 +739,9 @@ public sealed class LumizDatabase
                   igdb_game_id=COALESCE(excluded.igdb_game_id, igdb_game_id),
                   cover_image_url=COALESCE(excluded.cover_image_url, cover_image_url),
                   is_manually_added=MAX(is_manually_added, excluded.is_manually_added),
+                  cover_image_path=COALESCE(excluded.cover_image_path, cover_image_path),
+                  is_pinned=MAX(is_pinned, excluded.is_pinned),
+                  discovery_source=COALESCE(excluded.discovery_source, discovery_source),
                   last_seen_at=excluded.last_seen_at;
                 """;
             void P(string n, object? v) => cmd.Parameters.AddWithValue(n, v ?? DBNull.Value);
@@ -716,6 +761,9 @@ public sealed class LumizDatabase
             P("$igdbid", record.IgdbGameId);
             P("$cover", record.CoverImageUrl);
             P("$manual", record.IsManuallyAdded ? 1 : 0);
+            P("$coverpath", record.CoverImagePath);
+            P("$pinned", record.IsPinned ? 1 : 0);
+            P("$source", record.DiscoverySource);
             P("$now", now);
             cmd.ExecuteNonQuery();
         }

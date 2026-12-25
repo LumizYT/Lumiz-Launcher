@@ -110,7 +110,12 @@ remplacer par ton propre nom (voir
   homonymes (année/éditeur différents) et les éditions distinctes
   (Deluxe, Remastered, démo…) restent des jeux séparés. Les
   doublons déjà présents sont fusionnés à l'ouverture, au scan et
-  en arrière-plan.
+  en arrière-plan. Correction v1.1.0 (retour réel du 25/12) : le
+  dossier parent d'une boutique (Steam, HoYoPlay, Epic Games…) ne
+  fusionne plus des jeux distincts entre eux, une copie ne peut
+  plus faire disparaître les deux plaquettes, et un jeu confirmé
+  disparu par une fusion fautive est restauré exactement une fois
+  depuis le registre — jamais après un retrait explicite.
 - Compteurs honnêtes affichés en fin de scan : applications inspectées,
   jeux ajoutés, ignorées, doutes réels.
 
