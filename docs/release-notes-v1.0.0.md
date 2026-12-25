@@ -26,6 +26,7 @@ Cette version intègre de nouvelles fonctions :
 - Correction bibliothèque vide : le bouton « Indexer les
   jaquettes » n'apparaît plus sans jeu (visible dès le premier jeu)
   et les boutons ne dépassent plus de la scène.
+- Installateur allégé : ressources linguistiques limitées au français, environ 5,3 Mo de moins, toujours autonome et sans trimming WinForms.
 - Icône fiabilisée : icône embarquée explicitement dans
   l'exécutable, la fenêtre, la barre des tâches et la zone de
   notification, sans dépendre du cache d'icônes Windows.
