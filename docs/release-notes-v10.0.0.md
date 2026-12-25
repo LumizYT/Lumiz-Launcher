@@ -8,6 +8,11 @@ L'exécutable public s'appelle `Launcher.exe`, nom affiché personnalisable.
 
 ## Nouveautés v10.0
 
+- Plaquettes de jeux : titre stylé en bas de la jaquette sur dégradé
+  lisible, plateforme en accent cyan, bouton **Lancer** gardé et
+  bouton **Épingler / Épinglé** pour garder un jeu en haut de la
+  bibliothèque (persistant après redémarrage, badge sur la jaquette).
+  Temps de jeu supprimé : plus affiché, plus suivi.
 - Bouton « Retirer » retiré des plaquettes de jeux : retrait dans
   Paramètres → Général → **Retirer un jeu…**, liste des jeux, clic,
   confirmation, réponse durable (jamais ré-ajouté par la surveillance).
