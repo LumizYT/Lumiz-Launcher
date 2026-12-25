@@ -1,17 +1,26 @@
-# Launcher
+# Lumiz Launcher
 
-**Ton espace personnel Windows : jeux, projets, notes et outils, au même endroit.**
+**Lumiz Launcher — ton lanceur de jeux Windows et ton espace personnel :
+jeux, projets, notes et outils, au même endroit.**
 
-Launcher est une application Windows de bureau (C# / WPF, .NET) à l'interface
-bleu-noir, violet électrique vers cyan, pensée pour le confort : tout est
-automatique, rien à configurer pour démarrer, et l'application reste légère
-en arrière-plan.
+Lumiz Launcher est une application Windows de bureau (C# / WPF, .NET) qui
+détecte automatiquement tes jeux PC installés (Steam, Epic Games, GOG,
+Microsoft Store, Xbox, Riot, EA, Ubisoft, HoYoPlay, Amazon Games, itch.io,
+jeux portables…), les reconnaît avec IGDB, récupère leurs jaquettes via
+IGDB et SteamGridDB, puis les lance depuis une seule bibliothèque de jeux.
+Elle regroupe aussi projets, notes et outils du quotidien, dans une
+interface bleu-noir, violet électrique vers cyan, pensée pour le confort :
+tout est automatique, rien à configurer pour démarrer, et l'application
+reste légère en arrière-plan.
+
+L'exécutable public téléchargé s'appelle `Launcher.exe` et son **nom
+affiché est personnalisable** : par défaut « Launcher », tu peux le
+remplacer par ton propre nom (voir
+[Personnaliser le nom affiché](#personnaliser-le-nom-affiché)).
 
 - **Version : 0.9.9** (installateur et application)
 - **Plateforme : Windows 10/11, 64 bits**
-- **Dépôt :** [github.com/LumizYT/Lumiz-Launcher](https://github.com/LumizYT/Lumiz-Launcher)
-  *(le nom du dépôt est historique ; l'application publique s'appelle
-  simplement « Launcher »)*
+- **Dépôt officiel :** [github.com/LumizYT/Lumiz-Launcher](https://github.com/LumizYT/Lumiz-Launcher)
 
 > **Téléchargement officiel — v0.9.9**
 >
@@ -37,7 +46,7 @@ en arrière-plan.
 
 ## Sommaire
 
-- [Ce que fait Launcher](#ce-que-fait-launcher)
+- [Ce que fait Lumiz Launcher](#ce-que-fait-lumiz-launcher)
 - [Installation avec Install Launcher](#installation-avec-install-launcher)
 - [Premier lancement](#premier-lancement)
 - [Configurer l'application](#configurer-lapplication)
@@ -52,7 +61,7 @@ en arrière-plan.
 
 ---
 
-## Ce que fait Launcher
+## Ce que fait Lumiz Launcher
 
 ### Gaming Hub — ta bibliothèque de jeux, détectée toute seule
 
