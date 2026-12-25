@@ -23,6 +23,13 @@ Cette version intègre de nouvelles fonctions :
 - Fonctionnalité « Épingler un jeu ».
 - Nouveau bouton pour réindexer les jaquettes.
 
+- Correction bibliothèque vide : le bouton « Indexer les
+  jaquettes » n'apparaît plus sans jeu (visible dès le premier jeu)
+  et les boutons ne dépassent plus de la scène.
+- Icône fiabilisée : icône embarquée explicitement dans
+  l'exécutable, la fenêtre, la barre des tâches et la zone de
+  notification, sans dépendre du cache d'icônes Windows.
+
 Guide dans le `README.md` et dans la description des anciennes
 versions.
 
